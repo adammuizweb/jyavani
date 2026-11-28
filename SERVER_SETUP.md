@@ -281,6 +281,7 @@ DB_SESSION_WAIT_TIMEOUT=
 APP_DEBUG=0
 SESSION_DEBUG=0
 PUBLIC_PATH=/absolute/path/to/project/public
+APP_SITE_URL=https://example.com
 SESSION_SAVE_PATH=/path/to/project/cfg/var/sessions
 THEME_OPERATION_LOCK_DIR=/var/lib/php/[project]-theme-locks
 PLUGIN_DISABLED_JSON=/var/lib/php/[project]-plugin-state/plugins-disabled.json
@@ -316,6 +317,8 @@ PLUGIN_INSTALL_OUTPUT_LIMIT=65536
 ```
 
 `PUBLIC_PATH` boleh dikosongkan agar Core mendeteksi `public/`, `public_html/`, `www/`, atau `htdocs/`. Jika diisi, nilainya harus berupa direktori absolut yang sudah ada. Untuk split deployment, nilainya dapat menunjuk ke sibling web root seperti `/home/account/public_html`; logical release path tetap memakai `public/...`. Arahkan `root` nginx ke direktori yang sama. Jika installer publik tidak dapat menemukan `cfg/` secara relatif, expose `BACKEND_PATH=/absolute/path/to/project/cfg` ke PHP-FPM agar fresh-install bootstrap dapat menemukannya.
+
+`APP_SITE_URL` adalah override origin kanonis khusus deployment. Gunakan URL HTTP/HTTPS lengkap dengan port opsional dan tanpa path, query, fragment, atau kredensial. Nilai ini mengalahkan **Settings > Site > Site URL**, sehingga database yang disalin antara production, staging, dan development tidak menghasilkan redirect atau tautan ke environment lain. Jika dikosongkan, Core memakai `site_url` dari database; setting legacy `site_host` hanya menjadi fallback untuk instalasi lama.
 
 `DB_SESSION_WAIT_TIMEOUT` is optional. When set, it must be an integer from 1 to 31536000 and configures only the current MySQL session's idle timeout.
 

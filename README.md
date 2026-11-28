@@ -66,7 +66,7 @@ cd jyavani
 1. Configure the virtual host document root as the repository's `public/` directory. Never expose the repository root, `cfg/`, `dashboard/`, or `private_files/` directly.
 2. Configure rewrite/fallback handling. Working nginx and environment examples are documented in [`SERVER_SETUP.md`](SERVER_SETUP.md); Apache rules are included in [`public/.htaccess`](public/.htaccess).
 3. Give the PHP process controlled write access to `cfg/`, `cfg/var/`, `private_files/`, and upload destinations. Core files must also be writable if dashboard-managed updates will be used.
-4. Open `/pondasi/` and complete the one-time database, site, and administrator setup. The installer creates `cfg/.env`, generates secrets, loads the schema, and seeds dashboard translations.
+4. Open `/pondasi/` and complete the one-time database, canonical Site URL, and administrator setup. The installer creates `cfg/.env`, generates secrets, loads the schema, and seeds dashboard translations. Set `APP_SITE_URL` in that environment when one database is shared or copied across deployment domains.
 5. Remove `public/pondasi/` after installation and verify HTTPS/session settings.
 6. In **Site Settings → Timezone**, confirm the site timezone and preferred date/time display formats. The compatibility defaults are `Asia/Jakarta`, `F j, Y`, and `H:i`; changing the timezone does not shift existing Core timestamps.
 7. If editors need scheduling, configure the scheduled-publication CLI runner described in [`SERVER_SETUP.md`](SERVER_SETUP.md), then enable **Scheduled publishing** at the bottom of **Site Settings → Timezone**.

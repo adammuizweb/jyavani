@@ -13,30 +13,6 @@ require_once __DIR__ . '/../_notify.php';
 
 [$uid] = adiwira_require_permission($pdo, 'core.settings.manage', false);
 
-if (!function_exists('site_settings_valid_host')) {
-    function site_settings_valid_host(string $host): bool
-    {
-        $host = trim($host);
-        if ($host === '') {
-            return false;
-        }
-
-        // jangan izinkan scheme / path / query
-        if (preg_match('~^[a-z][a-z0-9+\-.]*://~i', $host)) {
-            return false;
-        }
-        if (strpbrk($host, "/?# \t\r\n") !== false) {
-            return false;
-        }
-
-        // localhost, domain, atau IPv4 + optional :port
-        return (bool)preg_match(
-            '/^(localhost|(?:[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?)*)|(?:\d{1,3}(?:\.\d{1,3}){3}))(?::\d{1,5})?$/i',
-            $host
-        );
-    }
-}
-
 $errors = [];
 $success_msg = '';
 
@@ -70,9 +46,11 @@ $current_site_description = function_exists('settings_get')
     ? (settings_get($pdo, 'site_description', '') ?? '')
     : '';
 
-$current_host = function_exists('settings_get')
-    ? (settings_get($pdo, 'site_host', 'example.com') ?? 'example.com')
-    : 'example.com';
+$stored_site_url = function_exists('settings_get') ? trim((string)settings_get($pdo, 'site_url', '')) : '';
+$origin_configuration = app_site_origin_configuration($pdo);
+$current_site_url = $stored_site_url !== '' ? $stored_site_url : (string)$origin_configuration['origin'];
+$environment_site_url = trim((string)(getenv('APP_SITE_URL') ?: ''));
+$observed_site_url = app_observed_request_origin();
 
 $current_posts_permalink = function_exists('get_permalink_structure')
     ? get_permalink_structure($pdo, 'post')
@@ -128,7 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $site_title = trim((string)($_POST['site_title'] ?? ''));
     $site_description = trim((string)($_POST['site_description'] ?? ''));
-    $site_host  = trim((string)($_POST['site_host'] ?? ''));
+    $site_url = trim((string)($_POST['site_url'] ?? ''));
     $posts_permalink = trim((string)($_POST['permalink_posts'] ?? '/%slug%/'));
     $pages_permalink = trim((string)($_POST['permalink_pages'] ?? '/%slug%/'));
     $posts_list_path = trim((string)($_POST['posts_list_path'] ?? 'artikel'));
@@ -162,7 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // pertahankan nilai input saat validasi gagal
     $current_title = $site_title;
     $current_site_description = $site_description;
-    $current_host  = $site_host;
+    $current_site_url = $site_url;
     $current_posts_permalink = $posts_permalink;
     $current_pages_permalink = $pages_permalink;
     $current_posts_list_path = $posts_list_path;
@@ -177,10 +155,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = __('Site title cannot be empty.');
     }
 
-    if ($site_host === '') {
-        $errors[] = __('Site host cannot be empty.');
-    } elseif (!site_settings_valid_host($site_host)) {
-        $errors[] = __('Invalid host format. Example: jyavani.com or localhost:8000');
+    $normalized_site_url = app_normalize_site_url($site_url);
+    if ($site_url === '') {
+        $errors[] = __('Site URL cannot be empty.');
+    } elseif ($normalized_site_url === null) {
+        $errors[] = __('Site URL must be an absolute HTTP or HTTPS origin without a path, query, fragment, or credentials.');
+    } else {
+        $site_url = $normalized_site_url;
+        $current_site_url = $normalized_site_url;
     }
 
     if ($posts_permalink === '') {
@@ -249,7 +231,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors) {
         $ok1 = settings_set($pdo, 'site_title', $site_title, 1);
-        $ok2 = settings_set($pdo, 'site_host',  $site_host,  1);
+        $ok2 = settings_set($pdo, 'site_url', $site_url, 1);
         $ok3 = function_exists('set_permalink_structure')
             ? (set_permalink_structure($pdo, 'post', $posts_permalink) && set_permalink_structure($pdo, 'page', $pages_permalink))
             : true;
@@ -338,11 +320,18 @@ $show_inline_errors  = (!empty($errors) && !function_exists('adiwira_bootstrap_t
         <?php do_action('site_settings_after_general', $pdo); ?>
 
         <div class="form-group">
-          <label for="site_host"><?=_e('Site Host (fallback / canonical default)')?></label>
-          <input type="text" name="site_host" id="site_host"
-            value="<?= htmlspecialchars($current_host, ENT_QUOTES, 'UTF-8') ?>"
-            placeholder="<?=__('jyavani.com or localhost:8000')?>"
+          <label for="site_url"><?=_e('Site URL')?></label>
+          <input type="url" name="site_url" id="site_url"
+            value="<?= htmlspecialchars($current_site_url, ENT_QUOTES, 'UTF-8') ?>"
+            placeholder="https://example.com"
             class="inp inp-w100">
+          <span class="field-note"><?=_e('Canonical origin used for redirects, metadata, sitemaps, email links, and security checks. Include the scheme and optional port, with no path.')?></span>
+          <?php if ($environment_site_url !== ''): ?>
+            <span class="field-note"><?=h(sprintf(__('APP_SITE_URL is active and overrides this database value with %s.'), (string)$origin_configuration['origin']))?></span>
+          <?php endif; ?>
+          <?php if ($observed_site_url !== null && !hash_equals((string)$origin_configuration['origin'], $observed_site_url)): ?>
+            <span class="field-note"><?=h(sprintf(__('This dashboard is currently accessed from %s.'), $observed_site_url))?></span>
+          <?php endif; ?>
         </div>
 
       </div>

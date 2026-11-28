@@ -75,6 +75,14 @@ $check(str_contains($settingsPage, 'settings-section--timezone')
     && str_contains($settingsPage, 'app_timezone_is_valid($current_site_timezone)')
     && str_contains($settingsPage, "settings_set(\$pdo, 'site_timezone'"),
     'Site Settings exposes, validates, and persists the IANA site timezone');
+$check(str_contains($settingsPage, 'name="site_url"')
+    && str_contains($settingsPage, 'app_normalize_site_url($site_url)')
+    && str_contains($settingsPage, "settings_set(\$pdo, 'site_url'")
+    && !str_contains($settingsPage, "settings_set(\$pdo, 'site_host'")
+    && str_contains($settingsPage, "getenv('APP_SITE_URL')")
+    && str_contains($settingsPage, '$observed_site_url')
+    && str_contains($settingsPage, "\$origin_configuration['origin']"),
+    'Site Settings owns the validated canonical Site URL and exposes deployment override diagnostics');
 $check(str_contains($settingsPage, 'name="date_format_choice"')
     && str_contains($settingsPage, 'name="date_format_custom"')
     && str_contains($settingsPage, 'name="time_format_choice"')
@@ -141,6 +149,18 @@ foreach (['Enable scheduled publishing',
     'Scheduled publishing is disabled in Site Settings.'] as $source) {
     $escaped = str_replace("'", "''", $source);
     $check(substr_count($translations, "'{$escaped}'") >= 2, "scheduled publishing translation coverage: {$source}");
+}
+foreach (['Site URL', 'Site URL cannot be empty.',
+    'Site URL must be an absolute HTTP or HTTPS origin without a path, query, fragment, or credentials.',
+    'Canonical origin used for redirects, metadata, sitemaps, email links, and security checks. Include the scheme and optional port, with no path.',
+    'APP_SITE_URL is active and overrides this database value with %s.',
+    'This dashboard is currently accessed from %s.',
+    'The canonical Site URL configuration is missing or invalid. Update Site Settings or configure APP_SITE_URL for this deployment.',
+    'This dashboard is accessed from %s, but the canonical Site URL is %s. Verify the deployment before following generated links or redirects.',
+    'This installation still uses the legacy Site Host setting. Open Site Settings and save a full canonical Site URL.',
+    'Open Site Settings'] as $source) {
+    $escaped = str_replace("'", "''", $source);
+    $check(substr_count($translations, "'{$escaped}'") >= 2, "canonical Site URL translation coverage: {$source}");
 }
 
 if ($failures !== []) {

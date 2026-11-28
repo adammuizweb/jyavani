@@ -6510,3 +6510,41 @@ INSERT IGNORE INTO `ui_translations` (`scope`, `source`, `value`, `locale`) VALU
 ('default', 'Update package cannot downgrade the installed Core version.', 'Das Update-Paket darf die installierte Core-Version nicht herabstufen.', 'de'),
 ('default', 'Installed Core version changed while the reinstall package was downloading.', 'Versi Core terpasang berubah saat paket instalasi ulang sedang diunduh.', 'id'),
 ('default', 'Installed Core version changed while the reinstall package was downloading.', 'Die installierte Core-Version hat sich während des Downloads des Neuinstallationspakets geändert.', 'de');
+
+-- Canonical deployment origin settings and diagnostics
+INSERT IGNORE INTO `ui_translations` (`scope`, `source`, `value`, `locale`) VALUES
+('default', 'Site URL', 'URL Situs', 'id'),
+('default', 'Site URL', 'Website-URL', 'de'),
+('default', 'Site URL cannot be empty.', 'URL Situs tidak boleh kosong.', 'id'),
+('default', 'Site URL cannot be empty.', 'Die Website-URL darf nicht leer sein.', 'de'),
+('default', 'Site URL must be an absolute HTTP or HTTPS origin without a path, query, fragment, or credentials.', 'URL Situs harus berupa origin HTTP atau HTTPS absolut tanpa path, query, fragment, atau kredensial.', 'id'),
+('default', 'Site URL must be an absolute HTTP or HTTPS origin without a path, query, fragment, or credentials.', 'Die Website-URL muss ein absoluter HTTP- oder HTTPS-Ursprung ohne Pfad, Abfrage, Fragment oder Zugangsdaten sein.', 'de'),
+('default', 'Canonical origin used for redirects, metadata, sitemaps, email links, and security checks. Include the scheme and optional port, with no path.', 'Origin kanonis yang digunakan untuk redirect, metadata, sitemap, tautan email, dan pemeriksaan keamanan. Sertakan skema dan port opsional, tanpa path.', 'id'),
+('default', 'Canonical origin used for redirects, metadata, sitemaps, email links, and security checks. Include the scheme and optional port, with no path.', 'Kanonischer Ursprung für Weiterleitungen, Metadaten, Sitemaps, E-Mail-Links und Sicherheitsprüfungen. Schema und optionalen Port ohne Pfad angeben.', 'de'),
+('default', 'APP_SITE_URL is active and overrides this database value with %s.', 'APP_SITE_URL aktif dan mengganti nilai database ini dengan %s.', 'id'),
+('default', 'APP_SITE_URL is active and overrides this database value with %s.', 'APP_SITE_URL ist aktiv und überschreibt diesen Datenbankwert mit %s.', 'de'),
+('default', 'This dashboard is currently accessed from %s.', 'Dashboard ini sedang diakses dari %s.', 'id'),
+('default', 'This dashboard is currently accessed from %s.', 'Dieses Dashboard wird derzeit über %s aufgerufen.', 'de'),
+('default', 'The canonical Site URL configuration is missing or invalid. Update Site Settings or configure APP_SITE_URL for this deployment.', 'Konfigurasi URL Situs kanonis tidak ada atau tidak valid. Perbarui Pengaturan Situs atau konfigurasikan APP_SITE_URL untuk deployment ini.', 'id'),
+('default', 'The canonical Site URL configuration is missing or invalid. Update Site Settings or configure APP_SITE_URL for this deployment.', 'Die kanonische Website-URL fehlt oder ist ungültig. Aktualisieren Sie die Website-Einstellungen oder konfigurieren Sie APP_SITE_URL für diese Bereitstellung.', 'de'),
+('default', 'This dashboard is accessed from %s, but the canonical Site URL is %s. Verify the deployment before following generated links or redirects.', 'Dashboard ini diakses dari %s, tetapi URL Situs kanonis adalah %s. Verifikasi deployment sebelum mengikuti tautan atau redirect yang dihasilkan.', 'id'),
+('default', 'This dashboard is accessed from %s, but the canonical Site URL is %s. Verify the deployment before following generated links or redirects.', 'Dieses Dashboard wird über %s aufgerufen, die kanonische Website-URL ist jedoch %s. Prüfen Sie die Bereitstellung, bevor Sie generierten Links oder Weiterleitungen folgen.', 'de'),
+('default', 'This installation still uses the legacy Site Host setting. Open Site Settings and save a full canonical Site URL.', 'Instalasi ini masih menggunakan pengaturan Site Host lama. Buka Pengaturan Situs dan simpan URL Situs kanonis lengkap.', 'id'),
+('default', 'This installation still uses the legacy Site Host setting. Open Site Settings and save a full canonical Site URL.', 'Diese Installation verwendet noch die alte Site-Host-Einstellung. Öffnen Sie die Website-Einstellungen und speichern Sie eine vollständige kanonische Website-URL.', 'de'),
+('default', 'Open Site Settings', 'Buka Pengaturan Situs', 'id'),
+('default', 'Open Site Settings', 'Website-Einstellungen öffnen', 'de');
+
+-- System Information presentation
+INSERT IGNORE INTO `ui_translations` (`scope`, `source`, `value`, `locale`) VALUES
+('default', 'Platform overview', 'Ringkasan platform', 'id'),
+('default', 'Platform overview', 'Plattformübersicht', 'de'),
+('default', 'Release identity and distribution metadata for this installation.', 'Identitas rilis dan metadata distribusi untuk instalasi ini.', 'id'),
+('default', 'Release identity and distribution metadata for this installation.', 'Release-Identität und Distributionsmetadaten dieser Installation.', 'de'),
+('default', 'Values observed from the current web request and database connection.', 'Nilai yang teramati dari request web dan koneksi database saat ini.', 'id'),
+('default', 'Values observed from the current web request and database connection.', 'Werte aus der aktuellen Webanfrage und Datenbankverbindung.', 'de'),
+('default', 'Runtime and API compatibility declared by this distribution.', 'Kompatibilitas runtime dan API yang dideklarasikan oleh distribusi ini.', 'id'),
+('default', 'Runtime and API compatibility declared by this distribution.', 'Von dieser Distribution deklarierte Laufzeit- und API-Kompatibilität.', 'de'),
+('default', 'Feature support advertised by this distribution.', 'Dukungan fitur yang dinyatakan oleh distribusi ini.', 'id'),
+('default', 'Feature support advertised by this distribution.', 'Von dieser Distribution ausgewiesene Funktionsunterstützung.', 'de'),
+('default', 'No distribution capabilities were declared.', 'Tidak ada kapabilitas distribusi yang dideklarasikan.', 'id'),
+('default', 'No distribution capabilities were declared.', 'Es wurden keine Distributionsfähigkeiten deklariert.', 'de');

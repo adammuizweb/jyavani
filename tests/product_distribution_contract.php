@@ -98,6 +98,13 @@ $check(str_contains($systemPage, "'core.settings.manage'") && str_contains($syst
     && str_contains($systemPage, 'PDO::ATTR_SERVER_VERSION')
     && !str_contains($systemPage, 'phpinfo(') && !str_contains($systemPage, 'getenv('),
     'System Information is Site Owner-only and exposes bounded facts without environment secrets');
+$check(str_contains($systemPage, 'class="system-info__hero"')
+    && str_contains($systemPage, 'class="system-info__snapshot"')
+    && str_contains($systemPage, 'system-info__card--capabilities')
+    && str_contains($systemPage, 'system-info__capability--<?=h($status)?>')
+    && str_contains($systemPage, '@media(max-width:560px)')
+    && str_contains($systemPage, 'html.theme-dark .system-info__hero'),
+    'System Information uses a responsive status-aware dashboard presentation');
 $check(str_contains($widgets, 'function dash_widget_system_info(PDO $pdo)')
     && str_contains($widgets, "current_user_can(\$pdo, 'core.settings.manage')")
     && !str_contains($widgets, "if (\$statsScope === 'any')"),
@@ -107,6 +114,17 @@ $check(substr_count($aside, 'admin/settings/system') >= 2 && str_contains($setti
 $check(substr_count($translations, "'System Information'") === 2
     && substr_count($translations, "'View System Information'") === 2,
     'System Information labels have Indonesian and German seeds');
+$systemPresentationStrings = [
+    'Platform overview',
+    'Release identity and distribution metadata for this installation.',
+    'Values observed from the current web request and database connection.',
+    'Runtime and API compatibility declared by this distribution.',
+    'Feature support advertised by this distribution.',
+    'No distribution capabilities were declared.',
+];
+$check(!array_filter($systemPresentationStrings, static function (string $source) use ($translations): bool {
+    return substr_count($translations, "'" . str_replace("'", "''", $source) . "'") < 2;
+}), 'System Information presentation strings have Indonesian and German seeds');
 $check(str_contains($updateHelpers, 'function _cms_validate_core_package_metadata(')
     && str_contains($updateHelpers, 'jyavani_core_package_distribution_errors($packageVersion)')
     && str_contains($updateActions, '_cms_validate_core_package_metadata($zip, $remoteManifest)')
@@ -117,4 +135,4 @@ if ($failures !== []) {
     fwrite(STDERR, 'RESULT: FAIL (' . count($failures) . ')' . PHP_EOL);
     exit(1);
 }
-echo 'RESULT: ALL PASS (' . 18 . ' checks)' . PHP_EOL;
+echo 'RESULT: ALL PASS (' . 20 . ' checks)' . PHP_EOL;

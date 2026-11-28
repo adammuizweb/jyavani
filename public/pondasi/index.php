@@ -26,6 +26,7 @@ $envFile = $cfgDir . '/.env';
 $schemaDir = $projectRoot . '/schema';
 $sessionDir = $cfgDir . '/var/sessions';
 require_once $cfgDir . '/helpers/time_helpers.php';
+require_once $cfgDir . '/helpers/url_helpers.php';
 require_once $cfgDir . '/installer_demo.php';
 date_default_timezone_set(app_timezone_default_id());
 $normalizedProjectRoot = str_replace('\\', '/', $projectRoot);
@@ -174,6 +175,7 @@ function installer_mysql_identifier(string $value): ?string {
 // ---------- process ----------
 $step = (int)($_POST['_step'] ?? 1);
 $error = '';
+$installerSiteUrlDefault = app_observed_request_origin() ?? '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // step 1 → 2: DB config + schema + Site Owner
@@ -336,9 +338,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $adminPass  = $_POST['admin_pass'] ?? '';
         $adminName  = trim($_POST['admin_name'] ?? '');
 
+        $normalizedSiteUrl = app_normalize_site_url($siteUrl);
         if ($adminEmail === '' || $adminPass === '' || strlen($adminPass) < 6 || $adminUser === '' || $adminName === '' || $siteTitle === '' || $siteUrl === '') {
             $error = 'Semua field wajib diisi. Password minimal 6 karakter.';
+        } elseif ($normalizedSiteUrl === null) {
+            $error = 'URL Situs harus berupa origin HTTP atau HTTPS tanpa path, query, fragment, atau kredensial.';
         } else {
+            $siteUrl = $normalizedSiteUrl;
             $dbFields = [];
             foreach (['DB_HOST','DB_PORT','DB_NAME','DB_USER','DB_PASS'] as $k) {
                 $dbFields[$k] = $_POST[$k] ?? '';
@@ -450,6 +456,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     . "DB_NAME={$dbFields['DB_NAME']}\nDB_USER={$dbFields['DB_USER']}\n"
                     . "DB_PASS={$dbFields['DB_PASS']}\n"
                     . "\n# Absolute deployed web root (may be outside the project directory)\nPUBLIC_PATH={$publicDir}\n"
+                    . "\n# Optional deployment override for the canonical Site URL stored in the database\nAPP_SITE_URL=\n"
                     . "\n# reCAPTCHA (v2 checkbox)\nRECAPTCHA_SITEKEY=\nRECAPTCHA_SECRET=\n"
                     . "\n# Web Debug 1 for activate\nAPP_DEBUG=0\n"
                     . "\n# Session / Cookie (WSL /mnt projects use native Linux storage automatically)\nSESSION_SAVE_PATH={$sessionDir}\n"
@@ -586,7 +593,7 @@ if ($step === 1) {
         . '<form method="post"><input type="hidden" name="_step" value="2">' . $hfields
         . input('site_title','Judul Situs','text','','Nama website kamu')
         . input('site_description','Deskripsi Situs','text','','Tagline atau deskripsi singkat')
-        . input('site_url','URL Situs','url','','Contoh: https://example.com')
+        . input('site_url','URL Situs','url',$installerSiteUrlDefault,'Konfirmasi origin deployment ini, contoh: https://example.com')
         . '<hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0">'
         . input('admin_email','Email Site Owner','email')
         . '<div class="g2">'
