@@ -32,7 +32,7 @@
       });
     } catch (err) {
       console.error('injectHtmlWithScriptsTo error', err);
-      if (container) container.innerHTML = '<div style="color:#c00">Gagal memuat konten.</div>';
+      if (container) container.innerHTML = '<div style="color:#c00">' + ((window.jyavaniEditorI18n || {}).failedToLoadContent || 'Failed to load content.') + '</div>';
     }
   }
 
@@ -43,7 +43,7 @@
     const t = document.getElementById('notif-title');
     const b = document.getElementById('notif-body');
     if (!m || !t || !b) return alert(body || title);
-    t.textContent = title || 'Informasi';
+    t.textContent = title || (window.jyavaniEditorI18n || {}).info || 'Information';
     b.textContent = body || '';
     m.style.display = 'flex';
     if (timeout) setTimeout(hideNotif, timeout);

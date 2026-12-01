@@ -526,7 +526,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                                         $errors[] = __('Installation failed:') . ' ' . (string)($res['message'] ?? 'unknown');
                                     }
                                 } catch (Throwable $e) {
-                                    $errors[] = 'Error saat instalasi tema: ' . $e->getMessage();
+                                    $errors[] = __('Installation failed:') . ' ' . $e->getMessage();
                                     if (defined('THEME_DEBUG') && THEME_DEBUG) error_log('[ADMIN UPLOAD THEME] ' . $e->getMessage());
                                 } finally {
                                     if (isset($tmpZip) && is_file($tmpZip)) @unlink($tmpZip);

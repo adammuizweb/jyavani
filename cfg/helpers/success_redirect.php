@@ -14,7 +14,7 @@ if (!function_exists('success_redirect')) {
         <head>
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width,initial-scale=1">
-            <title>Operasi Berhasil</title>
+            <title>Operation successful</title>
             <style>
             #successModal {
                 position: fixed;
@@ -42,9 +42,9 @@ if (!function_exists('success_redirect')) {
         <body>
         <div id="successModal">
             <div class="box">
-                <h3>✅ Operasi Berhasil</h3>
+                <h3>✅ Operation successful</h3>
                 <p><?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?></p>
-                <p>🥳 Akan diarahkan ke daftar artikel...</p>
+                <p>🥳 Redirecting to the article list...</p>
             </div>
         </div>
         <script>

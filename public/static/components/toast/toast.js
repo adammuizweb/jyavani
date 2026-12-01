@@ -84,11 +84,12 @@
       ? String(opts.type).toLowerCase()
       : 'info';
 
+    const labels = window.newNotifToastI18n || {};
     const defaults = {
-      success: { title: 'Berhasil', duration: 4000 },
-      warning: { title: 'Perhatian', duration: 6000 },
-      info:    { title: 'Informasi', duration: 4000 },
-      error:   { title: 'Terjadi masalah', duration: 0 }
+      success: { title: labels.success || 'Success', duration: 4000 },
+      warning: { title: labels.warning || 'Warning', duration: 6000 },
+      info:    { title: labels.info || 'Information', duration: 4000 },
+      error:   { title: labels.error || 'Error', duration: 0 }
     };
     const rawAction = opts.action;
     const rawRequest = rawAction && typeof rawAction.request === 'object' ? rawAction.request : null;
@@ -200,7 +201,7 @@
       '    <div class="newnotif-toast__title">' + escapeHtml(opts.title) + '</div>',
       '    <p class="newnotif-toast__message">' + escapeHtml(opts.message) + '</p>',
       '  </div>',
-      '  <button type="button" class="newnotif-toast__close" aria-label="Tutup notifikasi"><svg class="lucide lucide-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>',
+      '  <button type="button" class="newnotif-toast__close" aria-label="' + escapeHtml(labels.close || 'Close notification') + '"><svg class="lucide lucide-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>',
       '</div>',
       '  <div class="newnotif-toast__progress"><span style="animation-duration:' + Math.max(0, opts.duration) + 'ms"></span></div>'
     ].join('');

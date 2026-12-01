@@ -4,6 +4,7 @@ declare(strict_types=1);
 $root = dirname(__DIR__);
 $script = (string)file_get_contents($root . '/public/static/components/toast/toast.js');
 $style = (string)file_get_contents($root . '/public/static/components/toast/toast.css');
+$layout = (string)file_get_contents($root . '/dashboard/theme/adiwira/layout.php');
 $failures = [];
 $checks = 0;
 $check = static function (bool $condition, string $message) use (&$failures, &$checks): void {
@@ -21,10 +22,18 @@ $check(str_contains($script, "credentials: 'same-origin'")
 $check(str_contains($script, 'error.terminal = response.status === 409')
     && str_contains($script, 'if (terminal)')
     && str_contains($script, 'removeToast(toast);'), 'expired or conflicting Undo actions close instead of remaining retryable');
-$check(str_contains($script, "success: { title: 'Berhasil', duration: 4000 }")
-    && str_contains($script, "warning: { title: 'Perhatian', duration: 6000 }")
-    && str_contains($script, "info:    { title: 'Informasi', duration: 4000 }")
-    && str_contains($script, "error:   { title: 'Terjadi masalah', duration: 0 }")
+$check(str_contains($script, "const labels = window.newNotifToastI18n || {};")
+    && str_contains($script, "success: { title: labels.success || 'Success', duration: 4000 }")
+    && str_contains($script, "warning: { title: labels.warning || 'Warning', duration: 6000 }")
+    && str_contains($script, "info:    { title: labels.info || 'Information', duration: 4000 }")
+    && str_contains($script, "error:   { title: labels.error || 'Error', duration: 0 }")
+    && str_contains($script, "escapeHtml(labels.close || 'Close notification')")
+    && str_contains($layout, 'window.newNotifToastI18n')
+    && str_contains($layout, "'success' => __('Success')")
+    && str_contains($layout, "'warning' => __('Warning')")
+    && str_contains($layout, "'info' => __('Information')")
+    && str_contains($layout, "'error' => __('Error')")
+    && str_contains($layout, "'close' => __('Close notification')")
     && str_contains($script, 'let finalDuration = action ? 8000')
     && str_contains($script, 'Number(rawDuration) >= 0'), 'toast types and Undo actions use the agreed dismissal policy');
 $check(str_contains($script, 'lucide-undo-2')

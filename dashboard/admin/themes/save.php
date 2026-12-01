@@ -40,7 +40,7 @@ if (!function_exists('theme_save_error_response')) {
     function theme_save_error_response(array $errors, string $redirect, int $httpCode = 400): void {
         $errors = array_values(array_filter(array_map('strval', $errors)));
         if (!$errors) {
-            $errors = ['Gagal menyimpan perubahan.'];
+            $errors = [__('Failed to save changes.')];
         }
 
         if (adiwira_request_wants_json()) {

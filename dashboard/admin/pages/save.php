@@ -38,7 +38,7 @@ if (!function_exists('save_error_response')) {
     function save_error_response(array $errors, string $redirect, int $httpCode = 400): void {
         $errors = array_values(array_filter(array_map('strval', $errors)));
         if (!$errors) {
-            $errors = ['Gagal menyimpan perubahan.'];
+            $errors = [__('Failed to save changes.')];
         }
 
         if (adiwira_request_wants_json()) {
@@ -413,5 +413,5 @@ try {
 
 } catch (Throwable $e) {
     error_log('pages/save.php error: ' . $e->getMessage());
-    save_error_response(['Gagal menyimpan halaman.'], $edit_return, 500);
+    save_error_response([__('Failed to save changes.')], $edit_return, 500);
 }

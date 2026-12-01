@@ -595,6 +595,10 @@ class PrivateFileController
       workerUrl: <?= json_encode($pdfWorkerUrl, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>,
       title: <?= json_encode($title, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>
     };
+    window.PVTPDF_VIEWER_I18N = {
+      renderError: <?= json_encode(__('Failed to render PDF.')) ?>,
+      loadError: <?= json_encode(__('Failed to load PDF.')) ?>
+    };
   </script>
   <script src="<?= self::e($pdfJsUrl) ?>"></script>
   <script>
@@ -602,6 +606,7 @@ class PrivateFileController
       'use strict';
 
       var config = window.PVTPDF_VIEWER_CONFIG || {};
+      var i18n = window.PVTPDF_VIEWER_I18N || {};
       var pagesWrap = document.querySelector('[data-pvtpdf-pages]');
       var state = document.querySelector('[data-pvtpdf-state]');
       var pageInfo = document.querySelector('[data-pvtpdf-page-info]');
@@ -708,7 +713,7 @@ class PrivateFileController
           rendering = false;
           pvtpdfSyncHeight();
           console.error(error);
-          setState('<strong>Gagal render PDF.</strong><br>' + String(error && error.message ? error.message : error), true);
+          setState('<strong>' + (i18n.renderError || 'Failed to render PDF.') + '</strong><br>' + String(error && error.message ? error.message : error), true);
         });
       }
 
@@ -735,7 +740,7 @@ class PrivateFileController
           renderAllPages();
         }).catch(function (error) {
           console.error(error);
-          setState('<strong>Gagal memuat PDF.</strong><br>' + String(error && error.message ? error.message : error), true);
+          setState('<strong>' + (i18n.loadError || 'Failed to load PDF.') + '</strong><br>' + String(error && error.message ? error.message : error), true);
         });
       }
 

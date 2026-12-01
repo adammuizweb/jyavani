@@ -262,6 +262,23 @@ window.newNotifConfirmI18n = <?= json_encode([
     'confirm' => __('Continue'),
     'dangerConfirm' => __('Delete'),
 ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+window.newNotifToastI18n = <?= json_encode([
+    'success' => __('Success'),
+    'warning' => __('Warning'),
+    'info' => __('Information'),
+    'error' => __('Error'),
+    'close' => __('Close notification'),
+], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+window.jyavaniEditorI18n = <?= json_encode([
+    'info' => __('Information'),
+    'error' => __('Error'),
+    'saving' => __('Saving...'),
+    'failedToSave' => __('Failed to save changes.'),
+    'invalidResponse' => __('The server returned an invalid response.'),
+    'detailError' => __('Detail error'),
+    'failedToLoadContent' => __('Failed to load content.'),
+    'failedToLoadModal' => __('Failed to load modal content.'),
+], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 window.adiwiraUnsavedI18n = <?= json_encode([
     'badge' => __('Confirmation required'),
     'title' => __('Unsaved changes'),

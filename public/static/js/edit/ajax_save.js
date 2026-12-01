@@ -16,14 +16,15 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
   function warn(...args){ try { console.warn('[ajax_save]', ...args); } catch(e){} }
 
 function showNotif(title, msg, ms, forcedType){
+  const labels = window.jyavaniEditorI18n || {};
   const type =
     forcedType ||
-    (/gagal|error/i.test(String(title || '')) ? 'error' : 'success');
+    (/error|failed/i.test(String(title || '')) ? 'error' : 'success');
 
   if (window.NewNotifToast && typeof window.NewNotifToast.show === 'function') {
     return window.NewNotifToast.show({
       type: type,
-      title: title || 'Informasi',
+      title: title || labels.info || 'Information',
       message: msg || '',
       duration: (typeof ms === 'number' && ms > 0) ? ms : 2000
     });
@@ -199,7 +200,7 @@ function showNotif(title, msg, ms, forcedType){
 
     const saveUrl = resolveSaveUrl(formEl);
     if (!saveUrl) {
-      showNotif('Gagal', 'Save URL tidak ditemukan (ADIWIRA_SAVE_URL/action kosong).');
+      showNotif(labels.error || 'Error', labels.failedToSave || 'Failed to save changes.', 5000, 'error');
       return;
     }
 
@@ -249,7 +250,7 @@ function showNotif(title, msg, ms, forcedType){
       if (btnSave) {
         btnSave.disabled = true;
         origHtml = btnSave.innerHTML;
-        btnSave.innerHTML = 'Menyimpan...';
+        btnSave.innerHTML = (window.jyavaniEditorI18n || {}).saving || 'Saving...';
       }
     } catch(e){}
 
@@ -273,12 +274,12 @@ function showNotif(title, msg, ms, forcedType){
         const msg = (j && (j.message || j.error)) ||
           (j && j.errors && Array.isArray(j.errors) ? j.errors.join('\n') : null) ||
           txt || ('HTTP ' + res.status);
-        showNotif('Gagal', msg, 5000);
+        showNotif((window.jyavaniEditorI18n || {}).error || 'Error', msg, 5000, 'error');
         return;
       }
 
       if (!j) {
-        showNotif('Gagal', 'Server mengembalikan non-JSON: ' + (txt || ''), 6000);
+        showNotif((window.jyavaniEditorI18n || {}).error || 'Error', (window.jyavaniEditorI18n || {}).invalidResponse || 'The server returned an invalid response.', 6000, 'error');
         return;
       }
 
@@ -295,12 +296,12 @@ if (j.ok) {
 } else {
   const msg =
     (j.errors && Array.isArray(j.errors)) ? j.errors.join('\n') :
-    (j.message || j.error || 'Gagal menyimpan.');
-  showNotif('Gagal', msg, 2000, 'error');
+    (j.message || j.error || (window.jyavaniEditorI18n || {}).failedToSave || 'Failed to save changes.');
+  showNotif((window.jyavaniEditorI18n || {}).error || 'Error', msg, 2000, 'error');
 }
     } catch (err) {
       console.error('[ajax_save] save error', err);
-      showNotif('Error', 'Error saat menyimpan: ' + (err && err.message ? err.message : err), 2000, 'error');
+      showNotif((window.jyavaniEditorI18n || {}).error || 'Error', (window.jyavaniEditorI18n || {}).failedToSave || 'Failed to save changes.', 2000, 'error');
     } finally {
       saving = false;
       if (btnSave) {

@@ -345,7 +345,7 @@ $paging_items = build_pagination_items($page, $total_pages, 9);
       }
     } catch (err) {
       if (err && err.name === 'AbortError') return;
-      console.error('Gagal load list.php:', err);
+      console.error('Failed to load list.php:', err);
       if (!silent) uiToast('error', '<?=__('Media')?>', '<?=__('Failed to load media:')?> ' + (err.message || err));
     }
   }

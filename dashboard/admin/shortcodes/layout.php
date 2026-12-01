@@ -1464,7 +1464,7 @@ var SECTION_PRESET_SNIPPETS = <?= json_encode($sectionPresetSnippets, JSON_UNESC
       : null;
     var submittedName = hiddenName ? hiddenName.value : undefined;
     var oldMarkup = btn ? btn.innerHTML : '';
-    if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
+    if (btn) { btn.disabled = true; btn.textContent = <?= json_encode(__('Saving...')) ?>; }
 
     try {
       var res = await fetch(form.action, {
@@ -1473,7 +1473,7 @@ var SECTION_PRESET_SNIPPETS = <?= json_encode($sectionPresetSnippets, JSON_UNESC
         headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
       });
       var data = await res.json().catch(function(){
-        return { ok: false, errors: ['Respons server tidak valid.'] };
+        return { ok: false, errors: [<?= json_encode(__('The server returned an invalid response.')) ?>] };
       });
 
       if (!res.ok || !data.ok) {

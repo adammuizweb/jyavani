@@ -117,7 +117,7 @@
     } catch (err) {
       console.error('injectHtmlWithScriptsTo error', err);
       if (container) {
-        container.innerHTML = '<div style="color:#c00">Gagal memuat konten.</div>';
+        container.innerHTML = '<div style="color:#c00">' + ((window.jyavaniEditorI18n || {}).failedToLoadContent || 'Failed to load content.') + '</div>';
       }
       return Promise.reject(err);
     }
@@ -234,7 +234,7 @@
         if (bd.__isClosed || !document.body.contains(bd)) return;
 
         var failure = timedOut ? new Error('Modal request timed out') : err;
-        content.innerHTML = '<div style="color:#c00">Gagal memuat modal.</div>';
+        content.innerHTML = '<div style="color:#c00">' + ((window.jyavaniEditorI18n || {}).failedToLoadModal || 'Failed to load modal content.') + '</div>';
         if (typeof opts.onError === 'function') {
           try { opts.onError(failure); } catch (callbackError) { console.error(callbackError); }
         }

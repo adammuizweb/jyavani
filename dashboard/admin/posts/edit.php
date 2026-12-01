@@ -547,7 +547,7 @@ $chosenMode = (string)($_POST['editor_mode'] ?? '');
     const oldLabel = saveBtn ? saveBtn.textContent : '';
     if (saveBtn) {
       saveBtn.disabled = true;
-      saveBtn.textContent = 'Menyimpan...';
+      saveBtn.textContent = <?= json_encode(__('Saving...')) ?>;
     }
 
     try {
@@ -561,16 +561,16 @@ $chosenMode = (string)($_POST['editor_mode'] ?? '');
       });
 
       const data = await res.json().catch(function(){
-        return { ok:false, errors:['Respons server tidak valid.'] };
+        return { ok:false, errors:[<?= json_encode(__('The server returned an invalid response.')) ?>] };
       });
 
       if (!res.ok || !data.ok) {
         const errors = Array.isArray(data.errors) && data.errors.length
           ? data.errors
-          : [data.error || data.message || 'Gagal menyimpan perubahan.'];
+          : [data.error || data.message || <?= json_encode(__('Failed to save changes.')) ?>];
 
         errors.filter(Boolean).forEach(function(msg, idx){
-          notify('error', String(msg), idx === 0 ? 'Gagal menyimpan' : 'Detail error');
+          notify('error', String(msg), idx === 0 ? <?= json_encode(__('Save failed')) ?> : <?= json_encode(__('Detail error')) ?>);
         });
         return;
       }

@@ -389,7 +389,7 @@ if (!$embedded):
           '<div class="mdlib-singletitle"><?=__('File Details')?></div>' +
         '</div>' +
         '<div class="mdlib-loading mdlib-loading--error"><?=__('Failed to load file details.')?></div>';
-      uiToast('error', 'Library File', 'Gagal memuat detail file: ' + (err.message || err), 6000);
+      uiToast('error', <?= json_encode(__('Library File')) ?>, <?= json_encode(__('Failed to load file details:')) ?> + ' ' + (err.message || err), 6000);
     }
   }
 
