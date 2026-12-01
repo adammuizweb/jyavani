@@ -180,6 +180,11 @@ $siteDesc = ($pdo instanceof PDO && function_exists('settings_get'))
 $siteDesc = apply_filters('site_description', (string)$siteDesc, $pdo);
 $metaDesc = $siteDesc;
 $metaImg = '';
+$metaImgAlt = '';
+$metaImgMime = '';
+$metaImgWidth = 0;
+$metaImgHeight = 0;
+$metaType = isset($post) && is_array($post) && ($post['type'] ?? '') === 'article' ? 'article' : 'website';
 if (isset($post) && is_array($post)) {
     $customMetaUsed = false;
 
@@ -205,23 +210,47 @@ if (isset($post) && is_array($post)) {
         }
     }
 
-    $postImg = !empty($post['display_image']) ? $post['display_image'] : (!empty($post['thumbnail']) ? $post['thumbnail'] : '');
-    if ($postImg !== '') {
+    $postImg = trim((string)(!empty($post['display_image']) ? $post['display_image'] : (!empty($post['thumbnail']) ? $post['thumbnail'] : '')));
+    if (str_starts_with($postImg, '/') && !str_starts_with($postImg, '//')) {
+        $metaImg = $site_base_url . $postImg;
+    } elseif (filter_var($postImg, FILTER_VALIDATE_URL)
+        && in_array(strtolower((string)parse_url($postImg, PHP_URL_SCHEME)), ['http', 'https'], true)) {
         $metaImg = $postImg;
     }
+    if ($metaImg !== '' && is_array($post['featured_media'] ?? null)) {
+        $featuredMedia = $post['featured_media'];
+        $metaImgAlt = trim((string)($featuredMedia['alt'] ?? ''));
+        $metaImgMime = trim((string)($featuredMedia['mime'] ?? ''));
+        $metaImgWidth = max(0, (int)($featuredMedia['width'] ?? 0));
+        $metaImgHeight = max(0, (int)($featuredMedia['height'] ?? 0));
+    }
+    if ($metaImg !== '' && $metaImgAlt === '') $metaImgAlt = trim((string)($post['title'] ?? ''));
 }
 $metaDesc = apply_filters('document_meta_description', (string)$metaDesc, $post ?? null, $pdo);
 ?>
 <?php if ($metaDesc !== ''): ?>
   <meta name="description" content="<?= htmlspecialchars($metaDesc, ENT_QUOTES, 'UTF-8') ?>">
 <?php endif; ?>
-  <meta property="og:type" content="website">
+  <meta property="og:type" content="<?= $metaType ?>">
   <meta property="og:title" content="<?= htmlspecialchars($page_title, ENT_QUOTES, 'UTF-8') ?>">
 <?php if ($metaDesc !== ''): ?>
   <meta property="og:description" content="<?= htmlspecialchars($metaDesc, ENT_QUOTES, 'UTF-8') ?>">
 <?php endif; ?>
 <?php if ($metaImg !== ''): ?>
   <meta property="og:image" content="<?= htmlspecialchars($metaImg, ENT_QUOTES, 'UTF-8') ?>">
+<?php if (str_starts_with(strtolower($metaImg), 'https://')): ?>
+  <meta property="og:image:secure_url" content="<?= htmlspecialchars($metaImg, ENT_QUOTES, 'UTF-8') ?>">
+<?php endif; ?>
+<?php if ($metaImgMime !== '' && str_starts_with($metaImgMime, 'image/')): ?>
+  <meta property="og:image:type" content="<?= htmlspecialchars($metaImgMime, ENT_QUOTES, 'UTF-8') ?>">
+<?php endif; ?>
+<?php if ($metaImgWidth > 0 && $metaImgHeight > 0): ?>
+  <meta property="og:image:width" content="<?= $metaImgWidth ?>">
+  <meta property="og:image:height" content="<?= $metaImgHeight ?>">
+<?php endif; ?>
+<?php if ($metaImgAlt !== ''): ?>
+  <meta property="og:image:alt" content="<?= htmlspecialchars($metaImgAlt, ENT_QUOTES, 'UTF-8') ?>">
+<?php endif; ?>
 <?php endif; ?>
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="<?= htmlspecialchars($page_title, ENT_QUOTES, 'UTF-8') ?>">
@@ -230,6 +259,9 @@ $metaDesc = apply_filters('document_meta_description', (string)$metaDesc, $post 
 <?php endif; ?>
 <?php if ($metaImg !== ''): ?>
   <meta name="twitter:image" content="<?= htmlspecialchars($metaImg, ENT_QUOTES, 'UTF-8') ?>">
+<?php if ($metaImgAlt !== ''): ?>
+  <meta name="twitter:image:alt" content="<?= htmlspecialchars($metaImgAlt, ENT_QUOTES, 'UTF-8') ?>">
+<?php endif; ?>
 <?php endif; ?>
 <?php if ($searchEnginesEnabled): ?>
   <meta name="robots" content="<?= htmlspecialchars($robotsMeta, ENT_QUOTES, 'UTF-8') ?>">

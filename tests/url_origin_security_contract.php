@@ -54,6 +54,12 @@ $checks = [
     $fallbackOrigin === 'http://localhost',
     str_contains($router, 'app_site_origin($pdo)') && !str_contains($router, '$host = $_SERVER[\'HTTP_HOST\']'),
     str_contains($layout, 'app_site_origin($pdo)') && !str_contains($layout, 'HTTP_HOST'),
+    str_contains($layout, "\$metaImg = \$site_base_url . \$postImg")
+        && str_contains($layout, "str_starts_with(\$postImg, '/')")
+        && str_contains($layout, 'FILTER_VALIDATE_URL')
+        && str_contains($layout, 'og:image:secure_url')
+        && str_contains($layout, 'og:image:width')
+        && str_contains($layout, 'twitter:image:alt'),
     str_contains($sitemap, 'app_site_origin()'),
     !array_filter($canonicalControllers, static fn(string $source): bool => str_contains($source, 'HTTP_HOST')),
     app_normalize_site_url('HTTPS://Example.COM.:443/') === 'https://example.com'
