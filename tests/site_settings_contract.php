@@ -83,6 +83,10 @@ $check(str_contains($settingsPage, 'name="site_url"')
     && str_contains($settingsPage, '$observed_site_url')
     && str_contains($settingsPage, "\$origin_configuration['origin']"),
     'Site Settings owns the validated canonical Site URL and exposes deployment override diagnostics');
+$check(str_contains($settingsPage, "\$current_site_origin = (string)\$origin_configuration['origin'];")
+    && !str_contains($settingsPage, '$current_host')
+    && str_contains($settingsPage, 'Sitemap: " . $current_site_origin . "/sitemap.xml'),
+    'Site Settings renders permalink and robots previews from the canonical origin without the removed host variable');
 $check(str_contains($settingsPage, 'name="date_format_choice"')
     && str_contains($settingsPage, 'name="date_format_custom"')
     && str_contains($settingsPage, 'name="time_format_choice"')

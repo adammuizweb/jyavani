@@ -48,6 +48,7 @@ $current_site_description = function_exists('settings_get')
 
 $stored_site_url = function_exists('settings_get') ? trim((string)settings_get($pdo, 'site_url', '')) : '';
 $origin_configuration = app_site_origin_configuration($pdo);
+$current_site_origin = (string)$origin_configuration['origin'];
 $current_site_url = $stored_site_url !== '' ? $stored_site_url : (string)$origin_configuration['origin'];
 $environment_site_url = trim((string)(getenv('APP_SITE_URL') ?: ''));
 $observed_site_url = app_observed_request_origin();
@@ -485,28 +486,28 @@ $show_inline_errors  = (!empty($errors) && !function_exists('adiwira_bootstrap_t
         <div class="form-group">
           <label for="permalink_posts"><?=_e('Post permalink structure')?></label>
           <div class="permalink-builder">
-            <span class="permalink-prefix">https://<?= htmlspecialchars($current_host, ENT_QUOTES, 'UTF-8') ?>/</span>
+            <span class="permalink-prefix"><?= htmlspecialchars($current_site_origin, ENT_QUOTES, 'UTF-8') ?>/</span>
             <input type="text" name="permalink_posts" id="permalink_posts"
               value="<?= htmlspecialchars($current_posts_permalink, ENT_QUOTES, 'UTF-8') ?>"
               placeholder="/%slug%/"
               class="permalink-input">
           </div>
           <div class="permalink-example" id="permalink-posts-example">
-            → https://<?= htmlspecialchars($current_host, ENT_QUOTES, 'UTF-8') ?><span class="example-path"><?= htmlspecialchars($current_posts_permalink === '/%slug%/' ? '/sample-post/' : str_replace('%slug%', 'sample-post', $current_posts_permalink), ENT_QUOTES, 'UTF-8') ?></span>
+            → <?= htmlspecialchars($current_site_origin, ENT_QUOTES, 'UTF-8') ?><span class="example-path"><?= htmlspecialchars($current_posts_permalink === '/%slug%/' ? '/sample-post/' : str_replace('%slug%', 'sample-post', $current_posts_permalink), ENT_QUOTES, 'UTF-8') ?></span>
           </div>
         </div>
 
         <div class="form-group">
           <label for="permalink_pages"><?=_e('Page permalink structure')?></label>
           <div class="permalink-builder">
-            <span class="permalink-prefix">https://<?= htmlspecialchars($current_host, ENT_QUOTES, 'UTF-8') ?>/</span>
+            <span class="permalink-prefix"><?= htmlspecialchars($current_site_origin, ENT_QUOTES, 'UTF-8') ?>/</span>
             <input type="text" name="permalink_pages" id="permalink_pages"
               value="<?= htmlspecialchars($current_pages_permalink, ENT_QUOTES, 'UTF-8') ?>"
               placeholder="/%slug%/"
               class="permalink-input">
           </div>
           <div class="permalink-example" id="permalink-pages-example">
-            → https://<?= htmlspecialchars($current_host, ENT_QUOTES, 'UTF-8') ?><span class="example-path"><?= htmlspecialchars($current_pages_permalink === '/%slug%/' ? '/sample-page/' : str_replace('%slug%', 'sample-page', $current_pages_permalink), ENT_QUOTES, 'UTF-8') ?></span>
+            → <?= htmlspecialchars($current_site_origin, ENT_QUOTES, 'UTF-8') ?><span class="example-path"><?= htmlspecialchars($current_pages_permalink === '/%slug%/' ? '/sample-page/' : str_replace('%slug%', 'sample-page', $current_pages_permalink), ENT_QUOTES, 'UTF-8') ?></span>
           </div>
         </div>
 
@@ -559,7 +560,7 @@ $show_inline_errors  = (!empty($errors) && !function_exists('adiwira_bootstrap_t
         <div class="form-group">
           <label for="category_path"><?=_e('Category path')?></label>
           <div class="permalink-builder">
-            <span class="permalink-prefix">https://<?= htmlspecialchars($current_host, ENT_QUOTES, 'UTF-8') ?>/</span>
+            <span class="permalink-prefix"><?= htmlspecialchars($current_site_origin, ENT_QUOTES, 'UTF-8') ?>/</span>
             <input type="text" name="category_path" id="category_path"
               value="<?= htmlspecialchars($current_category_path, ENT_QUOTES, 'UTF-8') ?>"
               placeholder="category"
@@ -643,7 +644,7 @@ $show_inline_errors  = (!empty($errors) && !function_exists('adiwira_bootstrap_t
           <label for="robots_txt_custom"><?=_e('Custom robots.txt rules')?></label>
           <textarea name="robots_txt_custom" id="robots_txt_custom" rows="8" maxlength="16384"
             class="inp inp-w100" style="font-family:monospace;"
-            placeholder="User-agent: *&#10;Allow: /&#10;Sitemap: https://<?= htmlspecialchars($current_host, ENT_QUOTES, 'UTF-8') ?>/sitemap.xml"><?= htmlspecialchars($current_robots_txt_custom, ENT_QUOTES, 'UTF-8') ?></textarea>
+            placeholder="User-agent: *&#10;Allow: /&#10;Sitemap: <?= htmlspecialchars($current_site_origin, ENT_QUOTES, 'UTF-8') ?>/sitemap.xml"><?= htmlspecialchars($current_robots_txt_custom, ENT_QUOTES, 'UTF-8') ?></textarea>
           <span class="field-note"><?=_e('Leave empty to generate the fallback for the selected policy. Custom rules take precedence over that fallback, while the policy still controls the robots meta tag.')?></span>
           <span class="field-note"><?=_e('Custom rules are preserved when the controls or policy change. A preset replaces only an empty or unchanged default template.')?></span>
           <span class="field-note"><?=_e('robots.txt guides cooperative crawlers and is not an access-control mechanism.')?></span>
@@ -721,7 +722,7 @@ $show_inline_errors  = (!empty($errors) && !function_exists('adiwira_bootstrap_t
   var controls = document.getElementById('search-engine-controls');
   var textarea = document.getElementById('robots_txt_custom');
   var policies = document.querySelectorAll('input[name="search_engine_indexing"]');
-  var allowTemplate = <?= json_encode("User-agent: *\nAllow: /\nSitemap: https://" . $current_host . "/sitemap.xml\n", JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+  var allowTemplate = <?= json_encode("User-agent: *\nAllow: /\nSitemap: " . $current_site_origin . "/sitemap.xml\n", JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
   var disallowTemplate = "User-agent: *\nDisallow: /\n";
 
   function normalized(value) {

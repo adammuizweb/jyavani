@@ -542,6 +542,13 @@ PHP helpers available anywhere after bootstrap:
 
 ## Content & Shortcodes
 
+Before publishing Articles, uploading featured media, assigning categories, or
+preparing multilingual content, read and follow [`PUBLISHING.md`](PUBLISHING.md).
+It defines the generic local-first editorial workflow, Media Library and
+thumbnail contract, optional Content Translation capability detection,
+verification requirements, and production safety boundary. A downstream site's
+more specific publishing contract takes precedence.
+
 - Posts/pages share `posts` table; `type` column: `article`, `page`, `theme`, `sc_preset`
 - A Shortcode Preset is the reusable database record: it owns the persisted content query and selects one Collection Layout.
 - A Collection Layout is only the PHP renderer for a Preset result list. Layouts are either global Core/site files or active-theme-owned files; they are not independently selectable sidebar widgets.
