@@ -335,6 +335,18 @@ try {
         && str_contains($javascript, "'Invalid JSON [' + response.length + ']: '")
         && str_contains($javascript, 'response.substring(Math.max(120, response.length - 120))'),
         'dashboard JSON responses reject encoding failures, isolate shutdown output, and expose a bounded response tail');
+    $fetchStart = strpos($javascript, 'function fetchUpdates(');
+    $parseTry = strpos($javascript, 'try {', $fetchStart === false ? 0 : $fetchStart);
+    $parseCatch = strpos($javascript, '} catch(_){', $parseTry === false ? 0 : $parseTry);
+    $successDispatch = strpos($javascript, 'if (data && data.ok)', $parseCatch === false ? 0 : $parseCatch);
+    $parseTryBody = $parseTry !== false && $parseCatch !== false
+        ? substr($javascript, $parseTry, $parseCatch - $parseTry)
+        : '';
+    $check($fetchStart !== false && $parseTry !== false && $parseCatch !== false && $successDispatch !== false
+        && $parseTry < $parseCatch && $parseCatch < $successDispatch
+        && !str_contains($parseTryBody, 'done(')
+        && str_contains(substr($javascript, $parseCatch, $successDispatch - $parseCatch), 'return;'),
+        'valid JSON callbacks execute outside the parser catch and cannot be mislabeled as parse failures');
 
     $exclusiveResponseCode = <<<'PHP'
 require $argv[1];

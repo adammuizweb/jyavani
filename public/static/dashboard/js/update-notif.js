@@ -63,18 +63,20 @@ function fetchUpdates(refreshMode, done) {
       if (done) done(null, 'HTTP ' + xhr.status);
       return;
     }
+    var data;
     try {
-      var data = JSON.parse(xhr.responseText);
-      if (data && data.ok) {
-        if (done) done(data);
-      } else {
-        if (done) done(null, data && data.error ? data.error : 'Response not ok');
-      }
+      data = JSON.parse(xhr.responseText);
     } catch(_){
       var response = xhr.responseText || '';
       var prefix = response.substring(0,120);
       var suffix = response.length > 120 ? response.substring(Math.max(120, response.length - 120)) : '';
       if (done) done(null, 'Invalid JSON [' + response.length + ']: ' + prefix + (suffix ? ' ... ' + suffix : ''));
+      return;
+    }
+    if (data && data.ok) {
+      if (done) done(data);
+    } else {
+      if (done) done(null, data && data.error ? data.error : 'Response not ok');
     }
   };
 

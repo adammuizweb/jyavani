@@ -1,14 +1,14 @@
 {
     "name": "Jyavani",
-    "version": "2.3.206",
+    "version": "2.3.207",
     "build": "2026-12-07",
-    "changelog": "Keep dashboard JSON responses valid when shutdown callbacks emit unexpected output.",
+    "changelog": "Stop reporting valid update responses as invalid JSON when dashboard rendering fails.",
     "edition": "Phoenix",
     "php_required": "8.1",
     "mysql_required": "5.7",
     "author": "Adam Muiz",
     "homepage": "https://jyavani.com",
-    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.3.206",
+    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.3.207",
     "product": {
         "schema_version": 1,
         "id": "org.jyavani",
@@ -20,7 +20,7 @@
         "distribution_id": "org.jyavani.php",
         "implementation_id": "org.jyavani.php.mysql",
         "name": "Jyavani PHP",
-        "version": "2.3.206",
+        "version": "2.3.207",
         "platform_contract": "1.0.0",
         "runtime": {
             "language": "PHP",
