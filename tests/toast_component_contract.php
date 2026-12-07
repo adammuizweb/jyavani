@@ -23,10 +23,12 @@ $check(str_contains($script, 'error.terminal = response.status === 409')
     && str_contains($script, 'if (terminal)')
     && str_contains($script, 'removeToast(toast);'), 'expired or conflicting Undo actions close instead of remaining retryable');
 $check(str_contains($script, "const labels = window.newNotifToastI18n || {};")
+    && substr_count($script, "const labels = window.newNotifToastI18n || {};") === 2
     && str_contains($script, "success: { title: labels.success || 'Success', duration: 4000 }")
     && str_contains($script, "warning: { title: labels.warning || 'Warning', duration: 6000 }")
     && str_contains($script, "info:    { title: labels.info || 'Information', duration: 4000 }")
     && str_contains($script, "error:   { title: labels.error || 'Error', duration: 0 }")
+    && str_contains($script, "function show(input, type, duration){\n    ensureRoot();\n\n    const opts = normalize(input, type, duration);\n    const labels = window.newNotifToastI18n || {};")
     && str_contains($script, "escapeHtml(labels.close || 'Close notification')")
     && str_contains($layout, 'window.newNotifToastI18n')
     && str_contains($layout, "'success' => __('Success')")

@@ -25,6 +25,18 @@ $checks = [
         $postList,
         "new Set(['col-categories', 'col-created', 'col-author'])"
     ) && !str_contains($postList, "new Set(['col-status'"),
+    'Post List sorts articles by their latest update with a deterministic tie-breaker' => str_contains(
+        $postList,
+        'p.created_at, p.updated_at, p.created_by AS owner_id'
+    ) && str_contains($postList, 'ORDER BY p.updated_at DESC, p.id DESC'),
+    'Post List exposes Updated as a hidden-by-default optional column' => substr_count(
+        $postList,
+        'data-col="col-updated">'
+    ) === 2 && str_contains($postList, "const defaultHiddenColumns = new Set(['col-updated']);")
+      && str_contains($postList, '!defaultHiddenColumns.has(col) && !(mobileColumns.matches && mobileDefaultHidden.has(col))')
+      && str_contains($postList, '<th class="col-updated col-hidden"><?= _e(\'Updated\') ?></th>')
+      && str_contains($postList, '<td class="col-updated col-hidden"><?= htmlspecialchars(format_date_ddmmyyyy_time_bracket($p[\'updated_at\'])')
+      && str_contains($postList, 'class="empty-state" colspan="7"'),
     'Post List responsive defaults follow the mobile breakpoint' => str_contains(
         $postList,
         "window.matchMedia('(max-width: 640px)')"

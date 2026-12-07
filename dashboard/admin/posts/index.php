@@ -119,7 +119,7 @@ if (!is_string($listSelect) || str_contains($listSelect, ';')) $listSelect = '';
 
 $sql = "
 SELECT
-  p.id, p.title, p.slug, p.status, p.publish_at_utc, p.created_at, p.created_by AS owner_id,
+  p.id, p.title, p.slug, p.status, p.publish_at_utc, p.created_at, p.updated_at, p.created_by AS owner_id,
   ({$statusExpression}) AS editor_status,
   u.name AS created_by,
   u.username AS author_username,
@@ -133,7 +133,7 @@ LEFT JOIN users u ON u.id = p.created_by
 $listJoin
 WHERE $where_sql
 GROUP BY p.id
-ORDER BY p.created_at DESC
+ORDER BY p.updated_at DESC, p.id DESC
 LIMIT :limit OFFSET :offset
 ";
 $stmt = $pdo->prepare($sql);
@@ -395,6 +395,7 @@ $filterUrlWithout = static function (string $key) use ($base): string {
               <label class="cols-opt"><input type="checkbox" class="adam-choice" data-col="col-status" checked> <?=_e('Status')?></label>
               <label class="cols-opt"><input type="checkbox" class="adam-choice" data-col="col-categories" checked> <?=_e('Categories')?></label>
               <label class="cols-opt"><input type="checkbox" class="adam-choice" data-col="col-created" checked> <?=_e('Created')?></label>
+              <label class="cols-opt"><input type="checkbox" class="adam-choice" data-col="col-updated"> <?=_e('Updated')?></label>
               <label class="cols-opt"><input type="checkbox" class="adam-choice" data-col="col-author" checked> <?=_e('Author')?></label>
             </div>
           </div>
@@ -470,6 +471,7 @@ $filterUrlWithout = static function (string $key) use ($base): string {
           <label class="cols-opt"><input type="checkbox" class="adam-choice" data-col="col-status" checked> <?=_e('Status')?></label>
           <label class="cols-opt"><input type="checkbox" class="adam-choice" data-col="col-categories" checked> <?=_e('Categories')?></label>
           <label class="cols-opt"><input type="checkbox" class="adam-choice" data-col="col-created" checked> <?=_e('Created')?></label>
+          <label class="cols-opt"><input type="checkbox" class="adam-choice" data-col="col-updated"> <?=_e('Updated')?></label>
           <label class="cols-opt"><input type="checkbox" class="adam-choice" data-col="col-author" checked> <?=_e('Author')?></label>
         </div>
       </div>
@@ -509,12 +511,13 @@ $filterUrlWithout = static function (string $key) use ($base): string {
             <th class="col-status"><?=_e('Status')?></th>
             <th class="col-categories"><?= _e('Categories') ?></th>
             <th class="col-created"><?= _e('Created') ?></th>
+            <th class="col-updated col-hidden"><?= _e('Updated') ?></th>
             <th class="col-author"><?= _e('Author') ?></th>
           </tr>
         </thead>
         <tbody>
           <?php if (empty($posts)): ?>
-            <tr><td class="empty-state" colspan="6"><?= _e('No articles found.') ?></td></tr>
+            <tr><td class="empty-state" colspan="7"><?= _e('No articles found.') ?></td></tr>
           <?php else: ?>
             <?php foreach ($posts as $p): ?>
             <?php
@@ -640,6 +643,8 @@ $filterUrlWithout = static function (string $key) use ($base): string {
               </td>
 
               <td class="col-created"><?= htmlspecialchars(format_date_ddmmyyyy_time_bracket($p['created_at']), ENT_QUOTES, 'UTF-8') ?></td>
+
+              <td class="col-updated col-hidden"><?= htmlspecialchars(format_date_ddmmyyyy_time_bracket($p['updated_at']), ENT_QUOTES, 'UTF-8') ?></td>
 
               <td class="col-author">
                 <?php
@@ -907,6 +912,7 @@ if (!empty($page_toasts) && function_exists('adiwira_bootstrap_toasts_script')) 
   (function(){
     const STORAGE_KEY = 'posts_columns';
     const mobileColumns = window.matchMedia('(max-width: 640px)');
+    const defaultHiddenColumns = new Set(['col-updated']);
     const mobileDefaultHidden = new Set(['col-categories', 'col-created', 'col-author']);
     const toggleBtn = document.querySelector('.cols-toggle-btn');
     const dropdown = document.querySelector('.cols-dropdown');
@@ -929,7 +935,7 @@ if (!empty($page_toasts) && function_exists('adiwira_bootstrap_toasts_script')) 
       const state = {};
       checkboxes.forEach(function(cb){
         const col = cb.getAttribute('data-col');
-        state[col] = !(mobileColumns.matches && mobileDefaultHidden.has(col));
+        state[col] = !defaultHiddenColumns.has(col) && !(mobileColumns.matches && mobileDefaultHidden.has(col));
       });
       return state;
     }

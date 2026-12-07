@@ -165,7 +165,7 @@ $check(str_contains($siteSettings, 'data-unsaved-floating-save')
     && str_contains($guard, "form.addEventListener('change', scheduleFloatingSave)")
     && str_contains($guard, "button.classList.toggle('is-visible', formIsDirty(form))")
     && str_contains($dashboardCss, '.settings-floating-save.is-ready.is-visible{'),
-    'Site and Auth Settings reveal their mobile floating Save action only while dirty');
+    'Site and Auth Settings reveal their desktop and mobile floating Save action only while dirty');
 $check(str_contains($guard, 'Array.from(form.elements || [])')
     && str_contains($guard, "new Set(['csrf_token', 'save_nonce', 'return_to', 'id', 'ajax'])")
     && str_contains($guard, 'control.disabled')

@@ -179,6 +179,7 @@
     ensureRoot();
 
     const opts = normalize(input, type, duration);
+    const labels = window.newNotifToastI18n || {};
     if (!opts.message) return null;
 
     const toast = document.createElement('section');

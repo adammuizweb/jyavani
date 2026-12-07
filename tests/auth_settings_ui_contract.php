@@ -19,7 +19,7 @@ $check(str_contains($auth, 'data-unsaved-guard data-unsaved-floating-save')
     && str_contains($auth, 'class="adam-button settings-floating-save"')
     && str_contains($css, '.settings-floating-save.is-ready{')
     && str_contains($css, '.settings-floating-save.is-ready.is-visible{'),
-    'Authentication Settings exposes its Save action as a progressive mobile dirty-state control');
+    'Authentication Settings exposes its Save action as a progressive desktop and mobile dirty-state control');
 $check(!str_contains($auth, "settings_get(\$pdo, 'login_slug'")
     && !str_contains($auth, "settings_set(\$pdo, 'login_path'")
     && !str_contains($auth, "settings_set(\$pdo, 'register_path'"),

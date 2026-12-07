@@ -38,6 +38,10 @@ $layout = (string)file_get_contents($root . '/app/layout.php');
 $dashboardLayout = (string)file_get_contents($root . '/dashboard/theme/adiwira/layout.php');
 $dashboardCss = (string)file_get_contents($root . '/public/static/dashboard/css/style.css');
 $settingsPage = (string)file_get_contents($root . '/dashboard/admin/settings/site.php');
+$floatingSaveRule = strpos($dashboardCss, '.settings-floating-save.is-ready{');
+$floatingSaveMobileOverride = $floatingSaveRule === false
+    ? false
+    : strpos($dashboardCss, '@media (max-width:640px){', $floatingSaveRule);
 $check(!is_file($public . '/static/img/favicon-16x16.png')
     && !is_file($public . '/static/img/favicon-32x32.png'),
     'obsolete root favicon assets cannot be mistaken for canonical Jyavani fallbacks');
@@ -46,9 +50,11 @@ $check(str_contains($settingsPage, 'id="site-settings-form" data-unsaved-guard')
     'Site Settings warns before leaving changed or server-rejected values unsaved');
 $check(str_contains($settingsPage, 'data-unsaved-guard data-unsaved-floating-save')
     && str_contains($settingsPage, 'class="adam-button settings-floating-save"')
-    && str_contains($dashboardCss, '.settings-floating-save.is-ready{')
+    && $floatingSaveRule !== false
+    && $floatingSaveMobileOverride !== false
+    && $floatingSaveRule < $floatingSaveMobileOverride
     && str_contains($dashboardCss, '.settings-floating-save.is-ready.is-visible{'),
-    'Site Settings exposes its Save action as a progressive mobile dirty-state control');
+    'Site Settings exposes its Save action as a progressive floating dirty-state control on long desktop and mobile forms');
 $collectionHook = strpos($settingsPage, "do_action('site_settings_after_collection_paths', \$pdo, \$_POST)");
 $postsPath = strpos($settingsPage, 'id="posts_list_path"');
 $pagesPath = strpos($settingsPage, 'id="pages_list_path"');
