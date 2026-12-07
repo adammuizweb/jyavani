@@ -28,8 +28,24 @@ if (!function_exists('adiwira_json')) {
         header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
         header('Pragma: no-cache');
 
-        echo json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        exit;
+        try {
+            $json = json_encode(
+                $payload,
+                JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+            );
+        } catch (JsonException $error) {
+            error_log('[dashboard-json] ' . $error->getMessage());
+            http_response_code(500);
+            $json = json_encode(
+                ['ok' => false, 'error' => __('Internal error (see logs).')],
+                JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
+            );
+            if (!is_string($json)) {
+                $json = '{"ok":false,"error":"Internal error (see logs)."}';
+            }
+        }
+
+        app_emit_exclusive_response($json);
     }
 }
 

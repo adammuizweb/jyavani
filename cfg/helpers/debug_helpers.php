@@ -52,6 +52,26 @@ if (!function_exists('app_configure_security_headers')) {
     }
 }
 
+if (!function_exists('app_emit_exclusive_response')) {
+    /** Emit exactly one response body after all previously registered shutdown callbacks run. */
+    function app_emit_exclusive_response(string $body): never
+    {
+        while (ob_get_level() > 0) {
+            @ob_end_clean();
+        }
+
+        // Capture and discard output from shutdown callbacks registered earlier.
+        ob_start(static fn(string $buffer): string => '');
+        register_shutdown_function(static function () use ($body): void {
+            while (ob_get_level() > 0) {
+                @ob_end_clean();
+            }
+            echo $body;
+        });
+        exit;
+    }
+}
+
 if (!function_exists('app_safe_fatal_output')) {
     function app_safe_fatal_output(array $err): void
     {

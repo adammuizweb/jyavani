@@ -314,6 +314,7 @@ try {
     $check($afterThemeApply['total'] === 0 && !isset($afterThemeApply['components']['themes']['updates']['sample-theme']), 'theme completion removes only the update version that was installed');
 
     $endpoint = (string)file_get_contents($root . '/dashboard/admin/check_updates_ajax.php');
+    $guard = (string)file_get_contents($root . '/dashboard/admin/_guard.php');
     $javascript = (string)file_get_contents($root . '/public/static/dashboard/js/update-notif.js');
     $layout = (string)file_get_contents($root . '/dashboard/theme/adiwira/layout.php');
     $updatePage = (string)file_get_contents($root . '/dashboard/admin/update/index.php');
@@ -329,6 +330,38 @@ try {
     $envSample = (string)file_get_contents($root . '/cfg/env-sample');
     $check(str_contains($endpoint, "if (\$method === 'POST')") && str_contains($endpoint, 'adiwira_csrf_validate(')
         && str_contains($endpoint, 'UpdateStatusController::getSnapshot()'), 'GET is read-only while coordinated refresh is POST with CSRF');
+    $check(str_contains($guard, 'JSON_THROW_ON_ERROR')
+        && str_contains($guard, 'app_emit_exclusive_response($json)')
+        && str_contains($javascript, "'Invalid JSON [' + response.length + ']: '")
+        && str_contains($javascript, 'response.substring(Math.max(120, response.length - 120))'),
+        'dashboard JSON responses reject encoding failures, isolate shutdown output, and expose a bounded response tail');
+
+    $exclusiveResponseCode = <<<'PHP'
+require $argv[1];
+register_shutdown_function(static function (): void { echo 'TRAILING-SHUTDOWN-OUTPUT'; });
+app_emit_exclusive_response('{"ok":true,"state":"ok"}');
+PHP;
+    $exclusiveProcess = proc_open(
+        [PHP_BINARY, '-r', $exclusiveResponseCode, $root . '/cfg/helpers/debug_helpers.php'],
+        [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+        $exclusivePipes,
+        $root
+    );
+    $exclusiveOutput = '';
+    $exclusiveError = '';
+    $exclusiveStatus = 1;
+    if (is_resource($exclusiveProcess)) {
+        $exclusiveOutput = (string)stream_get_contents($exclusivePipes[1]);
+        $exclusiveError = (string)stream_get_contents($exclusivePipes[2]);
+        fclose($exclusivePipes[1]);
+        fclose($exclusivePipes[2]);
+        $exclusiveStatus = proc_close($exclusiveProcess);
+    }
+    $check($exclusiveStatus === 0
+        && $exclusiveError === ''
+        && $exclusiveOutput === '{"ok":true,"state":"ok"}'
+        && json_decode($exclusiveOutput, true, 8, JSON_THROW_ON_ERROR) === ['ok' => true, 'state' => 'ok'],
+        'exclusive response emission discards output from earlier shutdown callbacks');
     $check(str_contains($javascript, "xhr.open(refreshMode ? 'POST' : 'GET'")
         && str_contains($javascript, 'window.jyavaniUpdateStatus')
         && str_contains($javascript, 'jyavani:update-status'), 'notification client renders the shared snapshot and broadcasts refreshes');

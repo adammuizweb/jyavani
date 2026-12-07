@@ -71,7 +71,10 @@ function fetchUpdates(refreshMode, done) {
         if (done) done(null, data && data.error ? data.error : 'Response not ok');
       }
     } catch(_){
-      if (done) done(null, 'Invalid JSON: ' + xhr.responseText.substring(0,200));
+      var response = xhr.responseText || '';
+      var prefix = response.substring(0,120);
+      var suffix = response.length > 120 ? response.substring(Math.max(120, response.length - 120)) : '';
+      if (done) done(null, 'Invalid JSON [' + response.length + ']: ' + prefix + (suffix ? ' ... ' + suffix : ''));
     }
   };
 
