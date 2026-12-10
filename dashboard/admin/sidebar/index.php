@@ -528,7 +528,7 @@ $zone_to_delete = (int)($_GET['delete_zone'] ?? 0);
   </script>
 
   <!-- Widget Items List -->
-  <form method="post" id="sidebar-widgets-form" data-unsaved-guard>
+  <form method="post" id="sidebar-widgets-form" data-unsaved-guard data-unsaved-floating-save>
     <input type="hidden" name="csrf_token" value="<?= h(csrf_token()) ?>">
     <input type="hidden" name="_action" value="save">
     <input type="hidden" name="_widget_order" id="widget-order" value="<?= h(implode(',', array_map(fn($it) => $it['id'] ?? '', $currentItems))) ?>">
@@ -750,9 +750,9 @@ $zone_to_delete = (int)($_GET['delete_zone'] ?? 0);
       <?php endif; ?>
     </div>
 
-    <div style="display:flex;gap:10px;align-items:center;margin-top:16px;">
-      <button type="submit" class="adam-button" style="padding:8px 24px;"><?=_e('Save All Widgets')?></button>
-      <a class="adam-cancle" href="<?= h($base . '/?page=admin/settings/index') ?>"><?=_e('Back to Settings')?></a>
+    <div class="settings-floating-actions">
+      <span class="settings-floating-save-tip" data-unsaved-clean-title="<?= e(__('No changes to save')) ?>"><button type="submit" class="adam-button settings-floating-save"><?=_e('Save All Widgets')?></button></span>
+      <a class="adam-cancle settings-floating-back" href="<?= h($base . '/?page=admin/settings/index') ?>"><?= svg_ico('arrow-left') ?> <?=_e('Back to Settings')?></a>
     </div>
   </form>
   <?php else: ?>

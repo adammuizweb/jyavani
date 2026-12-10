@@ -25,16 +25,18 @@ $checks = [
         $postList,
         "new Set(['col-categories', 'col-created', 'col-author'])"
     ) && !str_contains($postList, "new Set(['col-status'"),
-    'Post List sorts articles by their latest update with a deterministic tie-breaker' => str_contains(
+    'Post List defaults to latest update and allowlists deterministic server-side sorting' => str_contains(
         $postList,
-        'p.created_at, p.updated_at, p.created_by AS owner_id'
-    ) && str_contains($postList, 'ORDER BY p.updated_at DESC, p.id DESC'),
+        "'updated' => 'p.updated_at'"
+    ) && str_contains($postList, "'author' => \"COALESCE(NULLIF(u.name, ''), NULLIF(u.username, ''), CAST(u.id AS CHAR))\"")
+      && str_contains($postList, "if (!\$sortWasValid) \$sort = 'updated';")
+      && str_contains($postList, 'ORDER BY {$sortColumns[$sort]} {$sortDirectionSql}, p.id {$sortDirectionSql}'),
     'Post List exposes Updated as a hidden-by-default optional column' => substr_count(
         $postList,
         'data-col="col-updated">'
     ) === 2 && str_contains($postList, "const defaultHiddenColumns = new Set(['col-updated']);")
       && str_contains($postList, '!defaultHiddenColumns.has(col) && !(mobileColumns.matches && mobileDefaultHidden.has(col))')
-      && str_contains($postList, '<th class="col-updated col-hidden"><?= _e(\'Updated\') ?></th>')
+      && str_contains($postList, "\$renderSortableHeader('updated', 'Updated', 'col-updated col-hidden')")
       && str_contains($postList, '<td class="col-updated col-hidden"><?= htmlspecialchars(format_date_ddmmyyyy_time_bracket($p[\'updated_at\'])')
       && str_contains($postList, 'class="empty-state" colspan="7"'),
     'Post List responsive defaults follow the mobile breakpoint' => str_contains(
@@ -67,10 +69,12 @@ $checks = [
       && str_contains($postList, 'posts-toolbar-count--private')
       && str_contains($postList, 'posts-toolbar-count--draft')
       && str_contains($postList, "\$postSummaryCounts['scheduled'] > 0"),
-    'Post List status labels expand from compact accessible number badges' => substr_count(
+    'Post List status counts are native filter links with active state' => substr_count(
         $postList,
         'class="posts-toolbar-count posts-toolbar-count--'
-    ) >= 5 && substr_count($postList, 'tabindex="0" aria-label=') >= 5
+    ) >= 5 && substr_count($postList, 'aria-current="page"') >= 5
+      && substr_count($postList, '$statusFilterUrl(') >= 5
+      && !str_contains($postList, 'tabindex="0" aria-label=')
       && str_contains($dashboardCss, '.posts-toolbar-count:hover>span,')
       && str_contains($dashboardCss, '.posts-toolbar-count:focus-visible>span{')
       && str_contains($dashboardCss, 'max-width:8rem;')
@@ -98,7 +102,27 @@ $checks = [
         'class="posts-filter-disclosure'
     ) && str_contains($postList, '<summary class="posts-filter-trigger">')
       && str_contains($postList, "svg_ico('list-collapse')")
-      && str_contains($postList, 'class="posts-filter-panel"'),
+      && str_contains($postList, 'class="posts-filter-panel"')
+      && str_contains($postList, 'const postsFilterDisclosure = document.querySelector')
+      && str_contains($postList, '!postsFilterDisclosure.contains(event.target)')
+      && str_contains($postList, "event.key === 'Escape' && postsFilterDisclosure.open"),
+    'Post List filters by author and inclusive created date range' => str_contains(
+        $postList,
+        'name="author"'
+    ) && str_contains($postList, 'name="date_from"')
+      && str_contains($postList, 'name="date_to"')
+      && str_contains($postList, "'author' => \$filter_author")
+      && str_contains($postList, "'date_from' => \$filter_date_from")
+      && str_contains($postList, "'date_to' => \$filter_date_to")
+      && str_contains($postList, "p.created_by = :author_id")
+      && str_contains($postList, "p.created_at >= :date_from")
+      && str_contains($postList, "p.created_at < :date_to_exclusive")
+      && str_contains($postList, "->modify('+1 day')")
+      && str_contains($postList, "['date_from', 'date_to', 'p']")
+      && str_contains($postList, 'class="posts-filter-divider"')
+      && str_contains($postList, 'class="posts-filter-date-range"')
+      && str_contains($dashboardCss, '.posts-filter-date-fields{')
+      && str_contains($dashboardCss, '.posts-filter-divider{'),
     'Post List distinguishes filter submission and renders removable active chips' => str_contains(
         $postList,
         "_e('Apply filters')"
@@ -129,7 +153,7 @@ $checks = [
         '<th class="th-narrow"><?php if ($canBulk): ?><input type="checkbox" id="selectAll" class="adam-choice" aria-label='
     ) && !str_contains($postList, 'class="posts-bulk-selection"')
       && !str_contains($postList, 'id="posts-bulk-help"')
-      && str_contains($postList, 'selectAll.indeterminate = count > 0 && count < checkboxes.length;'),
+      && str_contains($postList, 'selectAll.indeterminate = count > 0 && count < eligible.length;'),
     'Post List keeps search, filter, bulk, apply, and Columns in one adaptive command row' => strpos(
         $postList,
         'class="posts-search-control"'
@@ -149,9 +173,72 @@ $checks = [
       && str_contains($postList, 'if (bulkOptionsPanel) bulkOptionsPanel.hidden = !activeOption;')
       && str_contains($dashboardCss, '.posts-bulk-options[hidden],')
       && str_contains($dashboardCss, '.posts-bulk-option--categories{ grid-template-columns:1fr; }'),
+    'Post List exposes accessible sort links and a persistent compact sort control' => str_contains(
+        $postList,
+        'aria-sort="' . "' . (\$direction === 'asc' ? 'ascending' : 'descending')"
+    ) && str_contains($postList, 'class="posts-sort-control"')
+      && str_contains($postList, 'class="posts-sort-disclosure"')
+      && str_contains($postList, 'class="posts-sort-panel"')
+      && str_contains($postList, '<input type="hidden" name="sort"')
+      && str_contains($postList, 'class="posts-sort-close"')
+      && str_contains($postList, 'data-reset-url="<?= htmlspecialchars($sortResetUrl')
+      && str_contains($postList, 'postsSortClose.addEventListener')
+      && strpos($postList, 'class="posts-sort-disclosure"') < strpos($postList, 'class="posts-sort-close"')
+      && strpos($postList, 'class="posts-sort-summary"') < strpos($postList, 'class="posts-sort-close"')
+      && strpos($postList, 'class="posts-sort-close"') < strpos($postList, 'class="posts-sort-panel"')
+      && str_contains($postList, 'postsSortDisclosure.open = false;')
+      && str_contains($postList, 'window.location.href = postsSortClose.dataset.resetUrl;')
+      && str_contains($postList, '!postsSortDisclosure.contains(event.target)')
+      && str_contains($postList, "event.key === 'Escape'")
+      && str_contains($postList, "\$hasCustomSort = \$sort !== 'updated' || \$direction !== 'desc';")
+      && str_contains($postList, "\$sortSummaryLabel = \$hasCustomSort")
+      && str_contains($postList, "__('Default order')")
+      && str_contains($postList, "svg_ico('chevron-down')")
+      && str_contains($dashboardCss, '.posts-sortable .posts-sort-link{')
+      && str_contains($dashboardCss, '.posts-sort-panel{')
+      && str_contains($dashboardCss, '.posts-sort-close{')
+      && !str_contains($postList, 'class="posts-sort-close" hidden')
+      && !str_contains($dashboardCss, '.posts-sort-close[hidden]{ display:none; }')
+      && str_contains($dashboardCss, "right:0;\n  display:grid;"),
+    'Post List places sort control and selection count in one compact row' => str_contains(
+        $postList,
+        'class="posts-list-meta-row"'
+    ) && strpos($postList, 'id="bulkSelectionCount"') < strpos($postList, 'class="posts-sort-control"')
+      && str_contains($dashboardCss, '.posts-list-meta-row{')
+      && str_contains($postList, 'data-custom-sort="<?= $hasCustomSort ? \'1\' : \'0\' ?>"')
+      && str_contains($postList, '<?= !$hasCustomSort ? \' hidden\' : \'\' ?>')
+      && str_contains($postList, 'postsListMetaRow.hidden = !hasCustomSort && count === 0;')
+      && str_contains($dashboardCss, '.posts-list-meta-row[hidden]{ display:none; }')
+      && str_contains($dashboardCss, 'grid-template-columns:minmax(0,1fr) auto;')
+      && str_contains($dashboardCss, ".posts-bulk-selection-count{\n  justify-self:start;")
+      && str_contains($dashboardCss, '.posts-sortable:not(.is-active) .posts-sort-icon{')
+      && !str_contains($dashboardCss, '.posts-sort-icon--neutral')
+      && !str_contains($postList, 'posts-sort-icon--neutral'),
+    'Post List bulk category UI explains inversion and follows per-action eligibility' => str_contains(
+        $postList,
+        "_e('Invert per article')"
+    ) && str_contains($postList, '$categoryDisplayLabels[(int)$cat[\'id\']]')
+      && str_contains($postList, "' (#' . \$categoryId . ')'")
+      && str_contains($postList, 'data-can-update="<?= $canUpdatePost')
+      && str_contains($postList, 'function updateBulkEligibility()')
+      && str_contains($postList, "json_encode(__('For each article, existing assignments are removed and missing assignments are added.'))"),
+    'Bulk category endpoint rejects malformed modes and reports no-op results' => str_contains(
+        (string)file_get_contents($root . '/dashboard/admin/posts/bulk_action.php'),
+        "if (!in_array(\$mode, ['add', 'remove', 'toggle'], true))"
+    ) && !str_contains((string)file_get_contents($root . '/dashboard/admin/posts/bulk_action.php'), "\$mode = 'add';")
+      && str_contains((string)file_get_contents($root . '/dashboard/admin/posts/bulk_action.php'), "__('No category assignments changed.')")
+      && str_contains((string)file_get_contents($root . '/dashboard/admin/posts/bulk_action.php'), 'use (&$changedPostIds, $selectedCount')
+      && str_contains((string)file_get_contents($root . '/dashboard/admin/posts/bulk_action.php'), "preg_match('/^[1-9][0-9]*$/', (string)\$rawCategoryId)"),
     'Post List toolbar labels have Indonesian and German seeds' => substr_count($translations, "'Filters'") >= 2
       && substr_count($translations, "'Apply filters'") >= 2
-      && substr_count($translations, "'New Article'") >= 2,
+      && substr_count($translations, "'New Article'") >= 2
+      && substr_count($translations, "'Sort'") >= 2
+      && substr_count($translations, "'Invert per article'") >= 2
+      && substr_count($translations, "'No category assignments changed.'") >= 2
+      && substr_count($translations, "'Reset sorting'") >= 2
+      && substr_count($translations, "'Default order'") >= 2
+      && substr_count($translations, "'Created from'") >= 2
+      && substr_count($translations, "'Created to'") >= 2,
 ];
 
 foreach ($checks as $label => $passed) {

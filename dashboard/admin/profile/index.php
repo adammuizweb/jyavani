@@ -341,7 +341,7 @@ try {
 <section class="adam-card user-editor profile-editor">
   <h2 class="edit-heading"><?=_e('Edit My Profile')?></h2>
 
-  <form method="post" novalidate id="profile-save-form" data-unsaved-guard<?= (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['action'] ?? '') === 'save_profile' && $errors) ? ' data-unsaved-guard-initial-dirty' : '' ?>>
+  <form method="post" novalidate id="profile-save-form" data-unsaved-guard data-unsaved-floating-save<?= (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['action'] ?? '') === 'save_profile' && $errors) ? ' data-unsaved-guard-initial-dirty' : '' ?>>
     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
     <input type="hidden" name="action" value="save_profile">
     <input type="hidden" name="img_url" id="inp_img_url" value="<?= htmlspecialchars($displayImg, ENT_QUOTES, 'UTF-8') ?>">
@@ -509,12 +509,12 @@ try {
           </div>
         </section>
 
-        <div class="profile-form-actions">
-          <button type="submit" class="adam-button profile-save-button">
+        <div class="settings-floating-actions profile-form-actions">
+          <span class="settings-floating-save-tip" data-unsaved-clean-title="<?= e(__('No changes to save')) ?>"><button type="submit" class="adam-button profile-save-button settings-floating-save">
             <?= svg_ico('save') ?>
             <span><?=_e('Save Changes')?></span>
-          </button>
-          <a href="<?= htmlspecialchars($dashboard_url, ENT_QUOTES, 'UTF-8') ?>" class="adam-cancle profile-back-button">
+          </button></span>
+          <a href="<?= htmlspecialchars($dashboard_url, ENT_QUOTES, 'UTF-8') ?>" class="adam-cancle profile-back-button settings-floating-back">
             <?= svg_ico('arrow-left') ?>
             <span><?=_e('Back')?></span>
           </a>

@@ -142,7 +142,7 @@ $show_inline_errors  = (!empty($errors) && !function_exists('adiwira_bootstrap_t
     </div>
   <?php endif; ?>
 
-  <form method="post" novalidate id="sidebar-settings-form" data-unsaved-guard<?= (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $errors) ? ' data-unsaved-guard-initial-dirty' : '' ?>>
+  <form method="post" novalidate id="sidebar-settings-form" data-unsaved-guard data-unsaved-floating-save<?= (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $errors) ? ' data-unsaved-guard-initial-dirty' : '' ?>>
     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
 
     <!-- Priority Z & A -->
@@ -219,9 +219,9 @@ $show_inline_errors  = (!empty($errors) && !function_exists('adiwira_bootstrap_t
       </table>
     </div>
 
-    <div style="display:flex;gap:10px;align-items:center;margin-bottom:20px;">
-      <button type="submit" class="adam-button" style="padding:8px 20px;"><?=_e('Save All Settings')?></button>
-      <a class="adam-cancle" href="<?= htmlspecialchars($base . '/?page=admin/settings/index', ENT_QUOTES, 'UTF-8') ?>"><?=_e('Back')?></a>
+    <div class="settings-floating-actions">
+      <span class="settings-floating-save-tip" data-unsaved-clean-title="<?= e(__('No changes to save')) ?>"><button type="submit" class="adam-button settings-floating-save"><?=_e('Save All Settings')?></button></span>
+      <a class="adam-cancle settings-floating-back" href="<?= htmlspecialchars($base . '/?page=admin/settings/index', ENT_QUOTES, 'UTF-8') ?>"><?= svg_ico('arrow-left') ?> <?=_e('Back')?></a>
     </div>
   </form>
 

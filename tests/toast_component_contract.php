@@ -36,6 +36,7 @@ $check(str_contains($script, "const labels = window.newNotifToastI18n || {};")
     && str_contains($layout, "'info' => __('Information')")
     && str_contains($layout, "'error' => __('Error')")
     && str_contains($layout, "'close' => __('Close notification')")
+    && str_contains($layout, '/static/components/toast/toast.js?v=')
     && str_contains($script, 'let finalDuration = action ? 8000')
     && str_contains($script, 'Number(rawDuration) >= 0'), 'toast types and Undo actions use the agreed dismissal policy');
 $check(str_contains($script, 'lucide-undo-2')

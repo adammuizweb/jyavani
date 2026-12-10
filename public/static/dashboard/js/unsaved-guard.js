@@ -155,10 +155,16 @@
 
   function syncFloatingSave(form) {
     if (!form || !form.hasAttribute('data-unsaved-floating-save')) return;
-    const button = form.querySelector('.settings-floating-save');
+    const target = form.getAttribute('data-unsaved-floating-save-target');
+    const button = target ? document.querySelector(target) : form.querySelector('.settings-floating-save');
     if (!button) return;
+    const dirty = formIsDirty(form);
     button.classList.add('is-ready');
-    button.classList.toggle('is-visible', formIsDirty(form));
+    button.classList.toggle('is-visible', dirty);
+    button.disabled = !dirty;
+    button.setAttribute('aria-disabled', dirty ? 'false' : 'true');
+    const tooltip = button.closest('.settings-floating-save-tip');
+    if (tooltip) tooltip.title = dirty ? '' : (tooltip.getAttribute('data-unsaved-clean-title') || '');
   }
 
   function scheduleFloatingSave(event) {

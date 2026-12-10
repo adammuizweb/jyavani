@@ -774,9 +774,9 @@ if (!empty($page_toasts) && function_exists('adiwira_bootstrap_toasts_script')) 
   opacity:.85;
 }
 .cat-level-0{ font-weight:600; color:#1f3a5f; }
-.cat-level-1{ margin-left:18px; color:#2c5282; }
-.cat-level-2{ margin-left:36px; color:#4a5568; }
-.cat-level-3{ margin-left:54px; color:#6b7280; }
+.cat-level-1{ margin-left:28px; color:#2c5282; }
+.cat-level-2{ margin-left:56px; color:#4a5568; }
+.cat-level-3{ margin-left:84px; color:#6b7280; }
 .theme-dark .cat-level-0{ color:var(--adam-text); }
 .theme-dark .cat-level-1{ color:var(--adam-muted); }
 .theme-dark .cat-level-2{ color:var(--adam-muted); opacity:.8; }

@@ -353,13 +353,32 @@ try {
     }
 
     if ($action === 'change_categories') {
-        $cat_ids = $_POST['categories'] ?? [];
-        $cat_ids = array_values(array_unique(array_filter(array_map('intval', (array)$cat_ids), fn($v) => $v > 0)));
+        $mode = (string)($_POST['cat_mode'] ?? '');
+        if (!in_array($mode, ['add', 'remove', 'toggle'], true)) {
+            $pdo->rollBack();
+            respond(false, __('Unknown category mode.'), 400, [], $returnTo);
+        }
 
-        if (empty($cat_ids)) {
+        $rawCategoryIds = $_POST['categories'] ?? [];
+        if (!is_array($rawCategoryIds) || $rawCategoryIds === []) {
             $pdo->rollBack();
             respond(false, __('Select at least one category.'), 400, [], $returnTo);
         }
+        if (count($rawCategoryIds) > 100) {
+            $pdo->rollBack();
+            respond(false, __('You can select up to 100 categories at a time.'), 400, [], $returnTo);
+        }
+        $cat_ids = [];
+        foreach ($rawCategoryIds as $rawCategoryId) {
+            if ((!is_string($rawCategoryId) && !is_int($rawCategoryId))
+                || !preg_match('/^[1-9][0-9]*$/', (string)$rawCategoryId)) {
+                $pdo->rollBack();
+                respond(false, __('Invalid category.'), 400, [], $returnTo);
+            }
+            $cat_ids[] = (int)$rawCategoryId;
+        }
+        $cat_ids = array_values(array_unique($cat_ids));
+        sort($cat_ids, SORT_NUMERIC);
 
         $inCats = implode(',', array_fill(0, count($cat_ids), '?'));
         $vstmt = $pdo->prepare("SELECT id, created_by FROM categories WHERE id IN ($inCats) AND is_deleted = 0 FOR UPDATE");
@@ -378,11 +397,6 @@ try {
                 $pdo->rollBack();
                 respond(false, __('Access denied.'), 403, [], $returnTo);
             }
-        }
-
-        $mode = (string)($_POST['cat_mode'] ?? 'add');
-        if (!in_array($mode, ['add', 'remove', 'toggle'], true)) {
-            $mode = 'add';
         }
 
         $hookInput = array_replace($_POST, ['categories' => $cat_ids, 'cat_mode' => $mode]);
@@ -453,6 +467,15 @@ try {
         };
 
         $assigned_by = $uid;
+        $selectedCount = count($post_ids);
+        $categoryCount = count($cat_ids);
+        $categoryResponse = static function (string $message) use (&$changedPostIds, $selectedCount, $categoryCount, $returnTo): void {
+            respond(true, $message, 200, [
+                'count' => count($changedPostIds),
+                'selected_count' => $selectedCount,
+                'category_count' => $categoryCount,
+            ], $returnTo);
+        };
 
         if ($mode === 'add') {
             $values = [];
@@ -479,7 +502,9 @@ try {
 
             $recordCategoryAudits('add');
             $pdo->commit();
-            respond(true, __('Category added to') . ' ' . count($changedPostIds) . ' ' . __('articles.'), 200, ['count' => count($changedPostIds)], $returnTo);
+            $categoryResponse($changedPostIds === []
+                ? __('No category assignments changed.')
+                : sprintf(__('%d of %d article(s) had categories added.'), count($changedPostIds), $selectedCount));
         }
 
         if ($mode === 'remove') {
@@ -490,7 +515,9 @@ try {
 
             $recordCategoryAudits('remove');
             $pdo->commit();
-            respond(true, __('Selected category removed from') . ' ' . count($changedPostIds) . ' ' . __('articles.'), 200, ['count' => count($changedPostIds)], $returnTo);
+            $categoryResponse($changedPostIds === []
+                ? __('No category assignments changed.')
+                : sprintf(__('%d of %d article(s) had categories removed.'), count($changedPostIds), $selectedCount));
         }
 
         if ($mode === 'toggle') {
@@ -520,7 +547,9 @@ try {
 
             $recordCategoryAudits('toggle');
             $pdo->commit();
-            respond(true, 'Operasi toggle kategori selesai untuk ' . count($changedPostIds) . ' artikel.', 200, ['count' => count($changedPostIds)], $returnTo);
+            $categoryResponse($changedPostIds === []
+                ? __('No category assignments changed.')
+                : sprintf(__('Category assignments inverted for %d of %d article(s).'), count($changedPostIds), $selectedCount));
         }
 
         $pdo->rollBack();

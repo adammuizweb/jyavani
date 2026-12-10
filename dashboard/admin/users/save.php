@@ -343,7 +343,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 <section class="adam-card user-editor">
   <h2 class="edit-heading"><?= $editing ? _e('Edit User') : _e('Add User') ?></h2>
 
-  <form method="post" novalidate id="user-save-form" data-unsaved-guard<?= (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $errors) ? ' data-unsaved-guard-initial-dirty' : '' ?>>
+  <form method="post" novalidate id="user-save-form" data-unsaved-guard data-unsaved-floating-save<?= (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $errors) ? ' data-unsaved-guard-initial-dirty' : '' ?>>
     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
     <input type="hidden" name="id" value="<?= $editing ? (int)$user['id'] : 0 ?>">
     <input type="hidden" name="return_to" value="<?= htmlspecialchars($return_to, ENT_QUOTES, 'UTF-8') ?>">
@@ -486,9 +486,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
           <?php endif; ?>
         </fieldset>
 
-        <div style="margin-top:1.5rem;">
-          <button type="submit" class="adam-button"><?= $editing ? _e('Save Changes') : _e('Create User') ?></button>
-          <a href="<?= htmlspecialchars($return_to, ENT_QUOTES, 'UTF-8') ?>" class="adam-cancle" style="margin-left:10px"><?=_e('Cancel')?></a>
+        <div class="settings-floating-actions">
+          <span class="settings-floating-save-tip" data-unsaved-clean-title="<?= e(__('No changes to save')) ?>"><button type="submit" class="adam-button settings-floating-save"><?= $editing ? _e('Save Changes') : _e('Create User') ?></button></span>
+          <a href="<?= htmlspecialchars($return_to, ENT_QUOTES, 'UTF-8') ?>" class="adam-cancle settings-floating-back"><?= svg_ico('arrow-left') ?> <?=_e('Cancel')?></a>
         </div>
       </div>
 

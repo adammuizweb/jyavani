@@ -20,7 +20,39 @@ $page_toasts = function_exists('adiwira_collect_query_toasts')
 
 $filter_status   = $_GET['status'] ?? '';
 $filter_category = $_GET['category'] ?? '';
+$filter_author   = trim((string)($_GET['author'] ?? ''));
+$filter_date_from = trim((string)($_GET['date_from'] ?? ''));
+$filter_date_to   = trim((string)($_GET['date_to'] ?? ''));
 $search          = trim($_GET['q'] ?? '');
+$normalizeFilterDate = static function (string $value): string {
+    if (!preg_match('/\A\d{4}-\d{2}-\d{2}\z/D', $value)) return '';
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+    $errors = DateTimeImmutable::getLastErrors();
+    return $date instanceof DateTimeImmutable
+        && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))
+        && $date->format('Y-m-d') === $value
+        ? $value
+        : '';
+};
+$filter_date_from = $normalizeFilterDate($filter_date_from);
+$filter_date_to = $normalizeFilterDate($filter_date_to);
+if ($filter_date_from !== '' && $filter_date_to !== '' && $filter_date_from > $filter_date_to) {
+    [$filter_date_from, $filter_date_to] = [$filter_date_to, $filter_date_from];
+}
+$filter_author = preg_match('/\A[1-9][0-9]*\z/D', $filter_author) === 1 ? $filter_author : '';
+$sortColumns = [
+    'title' => 'p.title',
+    'created' => 'p.created_at',
+    'updated' => 'p.updated_at',
+    'author' => "COALESCE(NULLIF(u.name, ''), NULLIF(u.username, ''), CAST(u.id AS CHAR))",
+];
+$sortDefaults = ['title' => 'asc', 'created' => 'desc', 'updated' => 'desc', 'author' => 'asc'];
+$sort = strtolower(trim((string)($_GET['sort'] ?? 'updated')));
+$sortWasValid = isset($sortColumns[$sort]);
+if (!$sortWasValid) $sort = 'updated';
+$direction = strtolower(trim((string)($_GET['direction'] ?? $sortDefaults[$sort])));
+if (!$sortWasValid || !in_array($direction, ['asc', 'desc'], true)) $direction = $sortDefaults[$sort];
+$sortDirectionSql = strtoupper($direction);
 if ((int)$filter_category > 0) {
     $filterCategoryStmt = $pdo->prepare('SELECT created_by FROM categories WHERE id = :id AND is_deleted = 0 LIMIT 1');
     $filterCategoryStmt->execute([':id' => (int)$filter_category]);
@@ -46,6 +78,11 @@ $listContext = [
     'filter_form_id' => 'posts-list-filter',
     'status' => $filter_status,
     'search' => $search,
+    'author' => $filter_author,
+    'date_from' => $filter_date_from,
+    'date_to' => $filter_date_to,
+    'sort' => $sort,
+    'direction' => $direction,
 ];
 $extensionStatusExpression = apply_filters('post_list_status_expression', 'p.status', $listContext);
 if (!is_string($extensionStatusExpression) || trim($extensionStatusExpression) === '' || str_contains($extensionStatusExpression, ';')) {
@@ -56,6 +93,22 @@ $statusExpression = content_schedule_status_sql($extensionStatusExpression, 'p')
 if ($filter_category !== '') {
     $where[] = "c.id = :category_id";
     $params[':category_id'] = $filter_category;
+}
+
+if ($filter_author !== '') {
+    $where[] = 'p.created_by = :author_id';
+    $params[':author_id'] = (int)$filter_author;
+}
+
+if ($filter_date_from !== '') {
+    $where[] = 'p.created_at >= :date_from';
+    $params[':date_from'] = $filter_date_from . ' 00:00:00';
+}
+
+if ($filter_date_to !== '') {
+    $dateToExclusive = DateTimeImmutable::createFromFormat('!Y-m-d', $filter_date_to)->modify('+1 day')->format('Y-m-d');
+    $where[] = 'p.created_at < :date_to_exclusive';
+    $params[':date_to_exclusive'] = $dateToExclusive . ' 00:00:00';
 }
 
 if ($search !== '') {
@@ -121,7 +174,7 @@ $sql = "
 SELECT
   p.id, p.title, p.slug, p.status, p.publish_at_utc, p.created_at, p.updated_at, p.created_by AS owner_id,
   ({$statusExpression}) AS editor_status,
-  u.name AS created_by,
+  COALESCE(NULLIF(u.name, ''), NULLIF(u.username, ''), CAST(u.id AS CHAR)) AS created_by,
   u.username AS author_username,
   GROUP_CONCAT(DISTINCT c.name SEPARATOR ', ') AS categories,
   GROUP_CONCAT(DISTINCT c.id SEPARATOR ',') AS category_ids
@@ -133,7 +186,7 @@ LEFT JOIN users u ON u.id = p.created_by
 $listJoin
 WHERE $where_sql
 GROUP BY p.id
-ORDER BY p.updated_at DESC, p.id DESC
+ORDER BY {$sortColumns[$sort]} {$sortDirectionSql}, p.id {$sortDirectionSql}
 LIMIT :limit OFFSET :offset
 ";
 $stmt = $pdo->prepare($sql);
@@ -198,8 +251,48 @@ if (!function_exists('cat_hue')) {
 $catStmt = $pdo->prepare("SELECT id, name FROM categories WHERE is_deleted = 0 $categoryWhere ORDER BY name ASC");
 $catStmt->execute($categoryReadCondition['params'] ?? []);
 $categories = $catStmt->fetchAll(PDO::FETCH_ASSOC);
+$categoryLabelCache = [];
+$categoryDisplayLabel = static function (int $catId) use ($catsMap, &$categoryLabelCache): string {
+    if (isset($categoryLabelCache[$catId])) return $categoryLabelCache[$catId];
+    $segments = [];
+    $current = $catId;
+    $seen = [];
+    while ($current > 0 && isset($catsMap[$current]) && !isset($seen[$current])) {
+        $seen[$current] = true;
+        array_unshift($segments, (string)$catsMap[$current]['name']);
+        $current = (int)($catsMap[$current]['parent_id'] ?? 0);
+    }
+    return $categoryLabelCache[$catId] = implode(' / ', $segments);
+};
+$categoryDisplayLabels = [];
+$categoryLabelCounts = [];
+foreach ($categories as $category) {
+    $categoryId = (int)$category['id'];
+    $categoryLabel = $categoryDisplayLabel($categoryId);
+    $categoryDisplayLabels[$categoryId] = $categoryLabel;
+    $categoryLabelCounts[$categoryLabel] = ($categoryLabelCounts[$categoryLabel] ?? 0) + 1;
+}
+foreach ($categoryDisplayLabels as $categoryId => $categoryLabel) {
+    if (($categoryLabelCounts[$categoryLabel] ?? 0) > 1) {
+        $categoryDisplayLabels[$categoryId] .= ' (#' . $categoryId . ')';
+    }
+}
+usort($categories, static fn(array $left, array $right): int => strnatcasecmp(
+    $categoryDisplayLabels[(int)$left['id']],
+    $categoryDisplayLabels[(int)$right['id']]
+));
 
 $canChangeOwner = user_permission_scope($pdo, $uid, 'core.posts.change_owner') !== null;
+$filterAuthorsStmt = $pdo->prepare(
+    "SELECT DISTINCT u.id, u.name, u.username
+     FROM posts p
+     JOIN users u ON u.id = p.created_by AND u.is_deleted = 0
+     WHERE p.type = 'article' AND p.is_deleted = 0
+       AND (" . $readCondition['sql'] . ")
+     ORDER BY u.name ASC, u.username ASC"
+);
+$filterAuthorsStmt->execute($readCondition['params']);
+$filterAuthors = $filterAuthorsStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 $authorsStmt = $canChangeOwner ? $pdo->query("
     SELECT id, name, username
     FROM users
@@ -221,9 +314,23 @@ $canBulk = $canUpdate || $canTrash || $canPublish || $canChangeOwner || $canChan
 $canOpenTrash = user_permission_scope($pdo, $uid, 'core.posts.restore') !== null
     || user_permission_scope($pdo, $uid, 'core.posts.purge') !== null;
 
-$currentQuery = $_GET;
-$currentQuery['page'] = 'admin/posts/index';
-$currentReturnTo = $base . '/?' . http_build_query($currentQuery);
+$normalizedListQuery = ['page' => 'admin/posts/index'];
+if ($search !== '') $normalizedListQuery['q'] = $search;
+if ($filter_status !== '') $normalizedListQuery['status'] = $filter_status;
+if ($filter_category !== '') $normalizedListQuery['category'] = $filter_category;
+if ($filter_author !== '') $normalizedListQuery['author'] = $filter_author;
+if ($filter_date_from !== '') $normalizedListQuery['date_from'] = $filter_date_from;
+if ($filter_date_to !== '') $normalizedListQuery['date_to'] = $filter_date_to;
+$normalizedListQuery['sort'] = $sort;
+$normalizedListQuery['direction'] = $direction;
+$buildListUrl = static function (array $changes = [], array $remove = []) use ($base, $normalizedListQuery): string {
+    $query = array_replace($normalizedListQuery, $changes);
+    foreach ($remove as $key) unset($query[$key]);
+    return $base . '/?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+};
+$currentQuery = $normalizedListQuery;
+if ($page_num > 1) $currentQuery['p'] = $page_num;
+$currentReturnTo = $base . '/?' . http_build_query($currentQuery, '', '&', PHP_QUERY_RFC3986);
 $addHref = $base . '/?' . http_build_query([
     'page' => 'admin/posts/add',
     'return_to' => $currentReturnTo,
@@ -280,7 +387,9 @@ function build_pagination_items(int $current, int $total, int $max_visible = 9):
 }
 
 $paging_items = build_pagination_items($page_num, $pages, 9);
-$activeFilterCount = ($filter_status !== '' ? 1 : 0) + ($filter_category !== '' ? 1 : 0);
+$activeFilterCount = ($filter_status !== '' ? 1 : 0) + ($filter_category !== '' ? 1 : 0)
+    + ($filter_author !== '' ? 1 : 0)
+    + ($filter_date_from !== '' || $filter_date_to !== '' ? 1 : 0);
 $hasActiveQuery = $search !== '' || $activeFilterCount > 0;
 $activeCategoryLabel = '';
 foreach ($categories as $category) {
@@ -289,12 +398,41 @@ foreach ($categories as $category) {
         break;
     }
 }
-$filterUrlWithout = static function (string $key) use ($base): string {
-    $query = $_GET;
-    unset($query[$key], $query['p']);
-    $query['page'] = 'admin/posts/index';
-    return $base . '/?' . http_build_query($query);
+$activeAuthorLabel = '';
+foreach ($filterAuthors as $author) {
+    if ((string)$author['id'] === $filter_author) {
+        $activeAuthorLabel = (string)($author['name'] ?: ($author['username'] ?: $author['id']));
+        break;
+    }
+}
+$filterUrlWithout = static function (string $key) use ($buildListUrl): string {
+    return $buildListUrl([], [$key, 'p']);
 };
+$statusFilterUrl = static function (string $status) use ($buildListUrl): string {
+    return $status === ''
+        ? $buildListUrl([], ['status', 'p'])
+        : $buildListUrl(['status' => $status], ['p']);
+};
+$renderSortableHeader = static function (string $key, string $label, string $class = '') use ($sort, $direction, $sortDefaults, $buildListUrl): string {
+    $active = $sort === $key;
+    $nextDirection = $active && $direction === 'asc' ? 'desc' : ($active ? 'asc' : $sortDefaults[$key]);
+    $ariaSort = $active ? ' aria-sort="' . ($direction === 'asc' ? 'ascending' : 'descending') . '"' : '';
+    $classes = trim($class . ' posts-sortable' . ($active ? ' is-active' : ''));
+    $actionLabel = sprintf(__('Sort by %s %s'), __($label), __($nextDirection === 'asc' ? 'Ascending' : 'Descending'));
+    $icon = $active
+        ? svg_ico($direction === 'desc' ? 'arrow-down' : 'arrow-up')
+        : svg_ico('chevron-down');
+    return '<th class="' . htmlspecialchars($classes, ENT_QUOTES, 'UTF-8') . '"' . $ariaSort . '>'
+        . '<a class="posts-sort-link" href="' . htmlspecialchars($buildListUrl(['sort' => $key, 'direction' => $nextDirection], ['p']), ENT_QUOTES, 'UTF-8') . '"'
+        . ' aria-label="' . htmlspecialchars($actionLabel, ENT_QUOTES, 'UTF-8') . '">'
+        . '<span>' . htmlspecialchars(__($label), ENT_QUOTES, 'UTF-8') . '</span><span class="posts-sort-icon" aria-hidden="true">' . $icon . '</span></a></th>';
+};
+$sortLabels = ['title' => __('Title'), 'created' => __('Created'), 'updated' => __('Updated'), 'author' => __('Author')];
+$hasCustomSort = $sort !== 'updated' || $direction !== 'desc';
+$sortResetUrl = $buildListUrl([], ['sort', 'direction', 'p']);
+$sortSummaryLabel = $hasCustomSort
+    ? __('Sort') . ': ' . $sortLabels[$sort] . ' ' . __($direction === 'asc' ? 'Ascending' : 'Descending')
+    : __('Default order');
 ?>
 
 <section class="adam-card posts-list-card">
@@ -303,11 +441,11 @@ $filterUrlWithout = static function (string $key) use ($base): string {
       <div class="posts-toolbar-title">
         <h2 class="page-heading"><?=_e('Post')?></h2>
         <div class="posts-toolbar-counts" aria-label="<?= htmlspecialchars(__('Status'), ENT_QUOTES, 'UTF-8') ?>">
-          <?php if ($postSummaryTotal > 0): ?><span class="posts-toolbar-count posts-toolbar-count--total" tabindex="0" aria-label="<?= htmlspecialchars(__('Total') . ' ' . number_format($postSummaryTotal), ENT_QUOTES, 'UTF-8') ?>"><strong><?= number_format($postSummaryTotal) ?></strong><span><?=_e('Total')?></span></span><?php endif; ?>
-          <?php if ($postSummaryCounts['published'] > 0): ?><span class="posts-toolbar-count posts-toolbar-count--published" tabindex="0" aria-label="<?= htmlspecialchars(__('Published') . ' ' . number_format($postSummaryCounts['published']), ENT_QUOTES, 'UTF-8') ?>"><strong><?= number_format($postSummaryCounts['published']) ?></strong><span><?=_e('Published')?></span></span><?php endif; ?>
-          <?php if ($postSummaryCounts['private'] > 0): ?><span class="posts-toolbar-count posts-toolbar-count--private" tabindex="0" aria-label="<?= htmlspecialchars(__('Private') . ' ' . number_format($postSummaryCounts['private']), ENT_QUOTES, 'UTF-8') ?>"><strong><?= number_format($postSummaryCounts['private']) ?></strong><span><?=_e('Private')?></span></span><?php endif; ?>
-          <?php if ($postSummaryCounts['draft'] > 0): ?><span class="posts-toolbar-count posts-toolbar-count--draft" tabindex="0" aria-label="<?= htmlspecialchars(__('Draft') . ' ' . number_format($postSummaryCounts['draft']), ENT_QUOTES, 'UTF-8') ?>"><strong><?= number_format($postSummaryCounts['draft']) ?></strong><span><?=_e('Draft')?></span></span><?php endif; ?>
-          <?php if ($postSummaryCounts['scheduled'] > 0): ?><span class="posts-toolbar-count posts-toolbar-count--scheduled" tabindex="0" aria-label="<?= htmlspecialchars(__('Scheduled') . ' ' . number_format($postSummaryCounts['scheduled']), ENT_QUOTES, 'UTF-8') ?>"><strong><?= number_format($postSummaryCounts['scheduled']) ?></strong><span><?=_e('Scheduled')?></span></span><?php endif; ?>
+          <?php if ($postSummaryTotal > 0): ?><a class="posts-toolbar-count posts-toolbar-count--total<?= $filter_status === '' ? ' is-active' : '' ?>" href="<?= htmlspecialchars($statusFilterUrl(''), ENT_QUOTES, 'UTF-8') ?>"<?= $filter_status === '' ? ' aria-current="page"' : '' ?> aria-label="<?= htmlspecialchars(__('Total') . ' ' . number_format($postSummaryTotal), ENT_QUOTES, 'UTF-8') ?>"><strong><?= number_format($postSummaryTotal) ?></strong><span><?=_e('Total')?></span></a><?php endif; ?>
+          <?php if ($postSummaryCounts['published'] > 0): ?><a class="posts-toolbar-count posts-toolbar-count--published<?= $filter_status === 'published' ? ' is-active' : '' ?>" href="<?= htmlspecialchars($statusFilterUrl('published'), ENT_QUOTES, 'UTF-8') ?>"<?= $filter_status === 'published' ? ' aria-current="page"' : '' ?> aria-label="<?= htmlspecialchars(__('Published') . ' ' . number_format($postSummaryCounts['published']), ENT_QUOTES, 'UTF-8') ?>"><strong><?= number_format($postSummaryCounts['published']) ?></strong><span><?=_e('Published')?></span></a><?php endif; ?>
+          <?php if ($postSummaryCounts['private'] > 0): ?><a class="posts-toolbar-count posts-toolbar-count--private<?= $filter_status === 'private' ? ' is-active' : '' ?>" href="<?= htmlspecialchars($statusFilterUrl('private'), ENT_QUOTES, 'UTF-8') ?>"<?= $filter_status === 'private' ? ' aria-current="page"' : '' ?> aria-label="<?= htmlspecialchars(__('Private') . ' ' . number_format($postSummaryCounts['private']), ENT_QUOTES, 'UTF-8') ?>"><strong><?= number_format($postSummaryCounts['private']) ?></strong><span><?=_e('Private')?></span></a><?php endif; ?>
+          <?php if ($postSummaryCounts['draft'] > 0): ?><a class="posts-toolbar-count posts-toolbar-count--draft<?= $filter_status === 'draft' ? ' is-active' : '' ?>" href="<?= htmlspecialchars($statusFilterUrl('draft'), ENT_QUOTES, 'UTF-8') ?>"<?= $filter_status === 'draft' ? ' aria-current="page"' : '' ?> aria-label="<?= htmlspecialchars(__('Draft') . ' ' . number_format($postSummaryCounts['draft']), ENT_QUOTES, 'UTF-8') ?>"><strong><?= number_format($postSummaryCounts['draft']) ?></strong><span><?=_e('Draft')?></span></a><?php endif; ?>
+          <?php if ($postSummaryCounts['scheduled'] > 0): ?><a class="posts-toolbar-count posts-toolbar-count--scheduled<?= $filter_status === 'scheduled' ? ' is-active' : '' ?>" href="<?= htmlspecialchars($statusFilterUrl('scheduled'), ENT_QUOTES, 'UTF-8') ?>"<?= $filter_status === 'scheduled' ? ' aria-current="page"' : '' ?> aria-label="<?= htmlspecialchars(__('Scheduled') . ' ' . number_format($postSummaryCounts['scheduled']), ENT_QUOTES, 'UTF-8') ?>"><strong><?= number_format($postSummaryCounts['scheduled']) ?></strong><span><?=_e('Scheduled')?></span></a><?php endif; ?>
         </div>
       </div>
       <div class="posts-toolbar-actions">
@@ -328,6 +466,8 @@ $filterUrlWithout = static function (string $key) use ($base): string {
     <div class="posts-command-bar">
     <form method="get" class="toolbar-filter posts-filter-shell" id="posts-list-filter">
       <input type="hidden" name="page" value="admin/posts/index">
+      <input type="hidden" name="sort" value="<?= htmlspecialchars($sort, ENT_QUOTES, 'UTF-8') ?>">
+      <input type="hidden" name="direction" value="<?= htmlspecialchars($direction, ENT_QUOTES, 'UTF-8') ?>">
       <div class="posts-search-control">
         <label class="sr-only" for="posts-search"><?=_e('Search')?></label>
         <input id="posts-search" type="search" name="q" placeholder="<?= _e('Search…') ?>" value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>" class="inp posts-search-input">
@@ -364,9 +504,34 @@ $filterUrlWithout = static function (string $key) use ($base): string {
               <?php endforeach; ?>
             </select>
           </label>
+          <label class="posts-filter-field">
+            <span><?=_e('Author')?></span>
+            <select name="author" class="inp">
+              <option value=""><?= _e('All Authors') ?></option>
+              <?php foreach ($filterAuthors as $author):
+                  $authorLabel = $author['name'] ?: ($author['username'] ?: $author['id']);
+              ?>
+                <option value="<?= (int)$author['id'] ?>" <?= $filter_author === (string)$author['id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$authorLabel, ENT_QUOTES, 'UTF-8') ?></option>
+              <?php endforeach; ?>
+            </select>
+          </label>
+          <div class="posts-filter-divider" role="separator"></div>
+          <div class="posts-filter-date-range">
+            <span class="posts-filter-group-label"><?=_e('Created')?></span>
+            <div class="posts-filter-date-fields">
+              <label class="posts-filter-field">
+                <span><?=_e('Created from')?></span>
+                <input type="date" name="date_from" class="inp" value="<?= htmlspecialchars($filter_date_from, ENT_QUOTES, 'UTF-8') ?>">
+              </label>
+              <label class="posts-filter-field">
+                <span><?=_e('Created to')?></span>
+                <input type="date" name="date_to" class="inp" value="<?= htmlspecialchars($filter_date_to, ENT_QUOTES, 'UTF-8') ?>">
+              </label>
+            </div>
+          </div>
           <div class="posts-filter-actions">
             <button type="submit" class="adam-button posts-filter-apply"><?= svg_ico('circle-check') ?><span><?=_e('Apply filters')?></span></button>
-            <?php if ($hasActiveQuery): ?><a href="<?= htmlspecialchars($base . '/?page=admin/posts/index', ENT_QUOTES, 'UTF-8') ?>" class="adam-cancle posts-filter-reset"><?= svg_ico('rotate-ccw') ?><span><?=_e('Reset')?></span></a><?php endif; ?>
+            <?php if ($hasActiveQuery): ?><a href="<?= htmlspecialchars($buildListUrl([], ['q', 'status', 'category', 'author', 'date_from', 'date_to', 'p']), ENT_QUOTES, 'UTF-8') ?>" class="adam-cancle posts-filter-reset"><?= svg_ico('rotate-ccw') ?><span><?=_e('Reset')?></span></a><?php endif; ?>
           </div>
         </div>
       </details>
@@ -429,17 +594,18 @@ $filterUrlWithout = static function (string $key) use ($base): string {
         <div id="bulkCategoriesOption" class="posts-bulk-option posts-bulk-option--categories" hidden>
           <label>
             <span><?=_e('Manage Categories')?></span>
-            <select id="bulkCatMode" name="cat_mode" class="inp">
-              <option value="add"><?= _e('Add') ?></option>
-              <option value="remove"><?= _e('Delete') ?></option>
-              <option value="toggle"><?=_e('Toggle')?></option>
+            <select id="bulkCatMode" name="cat_mode" class="inp" aria-describedby="bulkCatModeHelp">
+              <option value="add"><?= _e('Add to articles') ?></option>
+              <option value="remove"><?= _e('Remove from articles') ?></option>
+              <option value="toggle"><?=_e('Invert per article')?></option>
             </select>
+            <span id="bulkCatModeHelp" class="field-note"></span>
           </label>
           <div id="bulkCategoriesPanel" class="cat-panel">
             <?php foreach ($categories as $cat): ?>
               <label class="nested-label">
                 <input type="checkbox" class="adam-choice" name="categories[]" value="<?= (int)$cat['id'] ?>">
-                <?= htmlspecialchars($cat['name'], ENT_QUOTES, 'UTF-8') ?>
+                <?= htmlspecialchars($categoryDisplayLabels[(int)$cat['id']], ENT_QUOTES, 'UTF-8') ?>
               </label>
             <?php endforeach; ?>
           </div>
@@ -479,12 +645,40 @@ $filterUrlWithout = static function (string $key) use ($base): string {
     <?php endif; ?>
     </div>
 
-    <?php if ($canBulk): ?>
-      <span id="bulkSelectionCount" class="bulk-selection-count posts-bulk-selection-count" role="status" aria-live="polite" hidden>
-        <span class="bsc-number">0</span>
-        <span class="bsc-label"><?= _e('Post Selected') ?></span>
-      </span>
-    <?php endif; ?>
+    <div id="postsListMetaRow" class="posts-list-meta-row" data-custom-sort="<?= $hasCustomSort ? '1' : '0' ?>"<?= !$hasCustomSort ? ' hidden' : '' ?>>
+      <?php if ($canBulk): ?>
+        <span id="bulkSelectionCount" class="bulk-selection-count posts-bulk-selection-count" role="status" aria-live="polite" hidden>
+          <span class="bsc-number">0</span>
+          <span class="bsc-label"><?= _e('Post Selected') ?></span>
+        </span>
+      <?php endif; ?>
+
+      <div class="posts-sort-control">
+        <details class="posts-sort-disclosure">
+          <summary class="posts-sort-summary">
+            <?= svg_ico($direction === 'asc' ? 'arrow-up' : 'arrow-down') ?>
+            <strong><?= htmlspecialchars($sortSummaryLabel, ENT_QUOTES, 'UTF-8') ?></strong>
+            <button type="button" class="posts-sort-close" data-reset-url="<?= htmlspecialchars($sortResetUrl, ENT_QUOTES, 'UTF-8') ?>" aria-label="<?= htmlspecialchars(__('Reset sorting'), ENT_QUOTES, 'UTF-8') ?>" title="<?= htmlspecialchars(__('Reset sorting'), ENT_QUOTES, 'UTF-8') ?>"><?= svg_ico('x') ?></button>
+          </summary>
+          <form method="get" class="posts-sort-panel">
+            <input type="hidden" name="page" value="admin/posts/index">
+            <?php if ($search !== ''): ?><input type="hidden" name="q" value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>"><?php endif; ?>
+            <?php if ($filter_status !== ''): ?><input type="hidden" name="status" value="<?= htmlspecialchars($filter_status, ENT_QUOTES, 'UTF-8') ?>"><?php endif; ?>
+            <?php if ($filter_category !== ''): ?><input type="hidden" name="category" value="<?= htmlspecialchars((string)$filter_category, ENT_QUOTES, 'UTF-8') ?>"><?php endif; ?>
+            <label class="posts-sort-field"><span><?=_e('Sort')?></span><select name="sort" class="inp">
+              <?php foreach ($sortLabels as $sortKey => $sortLabel): ?><option value="<?= htmlspecialchars($sortKey, ENT_QUOTES, 'UTF-8') ?>"<?= $sort === $sortKey ? ' selected' : '' ?>><?= htmlspecialchars($sortLabel, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
+            </select></label>
+            <label class="posts-sort-field"><span><?=_e('Direction')?></span><select name="direction" class="inp">
+              <option value="asc"<?= $direction === 'asc' ? ' selected' : '' ?>><?=_e('Ascending')?></option>
+              <option value="desc"<?= $direction === 'desc' ? ' selected' : '' ?>><?=_e('Descending')?></option>
+            </select></label>
+            <div class="posts-sort-actions">
+              <button type="submit" class="adam-button posts-sort-apply"><?=_e('Apply')?></button>
+            </div>
+          </form>
+        </details>
+      </div>
+    </div>
 
     <?php if ($activeFilterCount > 0): ?>
       <div class="posts-filter-chips" aria-label="<?= htmlspecialchars(__('Filters'), ENT_QUOTES, 'UTF-8') ?>">
@@ -498,6 +692,16 @@ $filterUrlWithout = static function (string $key) use ($base): string {
             <span><?=_e('Category')?>:</span><strong><?= htmlspecialchars($activeCategoryLabel, ENT_QUOTES, 'UTF-8') ?></strong><?= svg_ico('x') ?>
           </a>
         <?php endif; ?>
+        <?php if ($filter_author !== '' && $activeAuthorLabel !== ''): ?>
+          <a class="posts-filter-chip" href="<?= htmlspecialchars($filterUrlWithout('author'), ENT_QUOTES, 'UTF-8') ?>" title="<?= htmlspecialchars(__('Reset') . ' ' . __('Author'), ENT_QUOTES, 'UTF-8') ?>">
+            <span><?=_e('Author')?>:</span><strong><?= htmlspecialchars($activeAuthorLabel, ENT_QUOTES, 'UTF-8') ?></strong><?= svg_ico('x') ?>
+          </a>
+        <?php endif; ?>
+        <?php if ($filter_date_from !== '' || $filter_date_to !== ''): ?>
+          <a class="posts-filter-chip" href="<?= htmlspecialchars($buildListUrl([], ['date_from', 'date_to', 'p']), ENT_QUOTES, 'UTF-8') ?>" title="<?= htmlspecialchars(__('Reset') . ' ' . __('Created'), ENT_QUOTES, 'UTF-8') ?>">
+            <span><?=_e('Created')?>:</span><strong><?= htmlspecialchars($filter_date_from !== '' ? $filter_date_from : '…', ENT_QUOTES, 'UTF-8') ?> – <?= htmlspecialchars($filter_date_to !== '' ? $filter_date_to : '…', ENT_QUOTES, 'UTF-8') ?></strong><?= svg_ico('x') ?>
+          </a>
+        <?php endif; ?>
       </div>
     <?php endif; ?>
   </div>
@@ -507,12 +711,12 @@ $filterUrlWithout = static function (string $key) use ($base): string {
         <thead>
           <tr>
             <th class="th-narrow"><?php if ($canBulk): ?><input type="checkbox" id="selectAll" class="adam-choice" aria-label="<?= htmlspecialchars(__('Select all on page'), ENT_QUOTES, 'UTF-8') ?>"><?php endif; ?></th>
-            <th><?= _e('Title') ?></th>
+            <?= $renderSortableHeader('title', 'Title') ?>
             <th class="col-status"><?=_e('Status')?></th>
             <th class="col-categories"><?= _e('Categories') ?></th>
-            <th class="col-created"><?= _e('Created') ?></th>
-            <th class="col-updated col-hidden"><?= _e('Updated') ?></th>
-            <th class="col-author"><?= _e('Author') ?></th>
+            <?= $renderSortableHeader('created', 'Created', 'col-created') ?>
+            <?= $renderSortableHeader('updated', 'Updated', 'col-updated col-hidden') ?>
+            <?= $renderSortableHeader('author', 'Author', 'col-author') ?>
           </tr>
         </thead>
         <tbody>
@@ -548,7 +752,7 @@ $filterUrlWithout = static function (string $key) use ($base): string {
             ?>
             <tr class="adam-row">
               <td class="td-center">
-                <?php if ($canBulk && $canSelectPost): ?><input type="checkbox" class="bulkCheckbox adam-choice" name="ids[]" value="<?= (int)$p['id'] ?>" form="bulkForm"><?php else: ?>&mdash;<?php endif; ?>
+                <?php if ($canBulk && $canSelectPost): ?><input type="checkbox" class="bulkCheckbox adam-choice" name="ids[]" value="<?= (int)$p['id'] ?>" form="bulkForm" data-can-delete="<?= $canTrashPost ? '1' : '0' ?>" data-can-update="<?= $canUpdatePost ? '1' : '0' ?>" data-can-author="<?= $canChangeOwnerPost ? '1' : '0' ?>" data-can-date="<?= $canChangeDatesPost ? '1' : '0' ?>"><?php else: ?>&mdash;<?php endif; ?>
               </td>
 
               <td>
@@ -672,9 +876,7 @@ $filterUrlWithout = static function (string $key) use ($base): string {
           continue;
         }
         $i = (int)$item;
-        $query = $_GET;
-        $query['p'] = $i;
-        $link = $base . '/?' . http_build_query($query);
+        $link = $buildListUrl(['p' => $i]);
       ?>
         <?php if ($i === $page_num): ?>
           <strong><?= $i ?></strong>
@@ -710,22 +912,33 @@ if (!empty($page_toasts) && function_exists('adiwira_bootstrap_toasts_script')) 
   const bulkAuthor = document.getElementById('bulkAuthor');
   const bulkCategoriesOption = document.getElementById('bulkCategoriesOption');
   const bulkCatMode = document.getElementById('bulkCatMode');
+  const bulkCatModeHelp = document.getElementById('bulkCatModeHelp');
   const bulkCategoriesPanel = document.getElementById('bulkCategoriesPanel');
   const bulkDatesPanel = document.getElementById('bulkDatesPanel');
   const bulkCreatedAt = document.getElementById('bulkCreatedAt');
   const bulkUpdatedAt = document.getElementById('bulkUpdatedAt');
   const bulkSelectionCount = document.getElementById('bulkSelectionCount');
+  const postsListMetaRow = document.getElementById('postsListMetaRow');
+  const postsFilterDisclosure = document.querySelector('.posts-filter-disclosure');
+  const postsSortDisclosure = document.querySelector('.posts-sort-disclosure');
+  const postsSortClose = document.querySelector('.posts-sort-close');
   const deleteForm = document.getElementById('newnotif-delete-form');
   const deleteIdInput = document.getElementById('newnotif-delete-id');
   const deleteReturnTo = document.getElementById('newnotif-delete-return-to');
 
   function updateSelectionCount(){
-    if (!bulkSelectionCount) return;
     const checkboxes = Array.from(document.querySelectorAll('.bulkCheckbox'));
+    const eligible = checkboxes.filter(function(checkbox){ return !checkbox.disabled; });
     const count = checkboxes.filter(function(checkbox){ return checkbox.checked; }).length;
+    if (postsListMetaRow) {
+      const hasCustomSort = postsListMetaRow.dataset.customSort === '1';
+      postsListMetaRow.hidden = !hasCustomSort && count === 0;
+    }
+    if (!bulkSelectionCount) return;
     if (selectAll) {
-      selectAll.checked = checkboxes.length > 0 && count === checkboxes.length;
-      selectAll.indeterminate = count > 0 && count < checkboxes.length;
+      selectAll.disabled = eligible.length === 0;
+      selectAll.checked = eligible.length > 0 && count === eligible.length;
+      selectAll.indeterminate = count > 0 && count < eligible.length;
     }
     const numEl = bulkSelectionCount.querySelector('.bsc-number');
     const labelEl = bulkSelectionCount.querySelector('.bsc-label');
@@ -759,6 +972,35 @@ if (!empty($page_toasts) && function_exists('adiwira_bootstrap_toasts_script')) 
     return Promise.resolve(window.confirm(opts.message || '<?=__('Proceed with this action?')?>'));
   }
 
+  function formatBulkMessage(template, count, labels){
+    return template.replace('%1$d', String(count)).replace('%2$s', labels);
+  }
+
+  function updateBulkEligibility(){
+    const action = bulkAction ? bulkAction.value : '';
+    const permissionAttribute = action === 'delete' ? 'canDelete'
+      : (action === 'change_status' || action === 'change_categories' ? 'canUpdate'
+      : (action === 'change_author' ? 'canAuthor'
+      : (action === 'change_date' ? 'canDate' : '')));
+    document.querySelectorAll('.bulkCheckbox').forEach(function(checkbox){
+      const eligible = !permissionAttribute || checkbox.dataset[permissionAttribute] === '1';
+      checkbox.disabled = !eligible;
+      if (!eligible) checkbox.checked = false;
+    });
+    updateSelectionCount();
+  }
+
+  function updateCategoryModeHelp(){
+    if (!bulkCatModeHelp) return;
+    const mode = bulkCatMode ? bulkCatMode.value : 'add';
+    const messages = {
+      add: <?= json_encode(__('Categories already assigned remain unchanged.')) ?>,
+      remove: <?= json_encode(__('Only selected category assignments are removed; categories themselves are not deleted.')) ?>,
+      toggle: <?= json_encode(__('For each article, existing assignments are removed and missing assignments are added.')) ?>
+    };
+    bulkCatModeHelp.textContent = messages[mode] || messages.add;
+  }
+
   function toggleBulkExtras(){
     const v = bulkAction ? bulkAction.value : '';
     const options = [bulkStatusOption, bulkAuthorOption, bulkCategoriesOption, bulkDatesPanel];
@@ -769,6 +1011,8 @@ if (!empty($page_toasts) && function_exists('adiwira_bootstrap_toasts_script')) 
       : (v === 'change_date' ? bulkDatesPanel : null)));
     if (activeOption) activeOption.hidden = false;
     if (bulkOptionsPanel) bulkOptionsPanel.hidden = !activeOption;
+    updateBulkEligibility();
+    updateCategoryModeHelp();
   }
 
   function checkedCount(){
@@ -824,16 +1068,20 @@ if (!empty($page_toasts) && function_exists('adiwira_bootstrap_toasts_script')) 
         return { ok:false, message: <?= json_encode(__('Select at least one category for bulk categories.')) ?> };
       }
 
-      const modeText = mode === 'remove' ? '<?=__('remove from')?>' : (mode === 'toggle' ? '<?=__('toggle on')?>' : '<?=__('add to')?>');
       const labelText = names.length > 3
-        ? names.slice(0, 3).join(', ') + ' +' + (names.length - 3) + ' lagi'
+        ? names.slice(0, 3).join(', ') + ' ' + <?= json_encode(__('+%d more')) ?>.replace('%d', String(names.length - 3))
         : names.join(', ');
+      const templates = {
+        add: <?= json_encode(__('Add the selected categories to %1$d article(s): %2$s. Continue?')) ?>,
+        remove: <?= json_encode(__('Remove the selected categories from %1$d article(s): %2$s. Continue?')) ?>,
+        toggle: <?= json_encode(__('Invert each selected category per article for %1$d article(s): %2$s. Existing assignments will be removed and missing assignments added. Continue?')) ?>
+      };
 
       return {
         ok: true,
         variant: 'warning',
         title: <?= json_encode(__('Manage article categories')) ?>,
-        message: '<?=__('Apply mode')?> "' + mode + '" <?=__('for')?> ' + count + ' <?=__('articles with categories:')?> ' + labelText + '. <?=__('Continue?')?>',
+        message: formatBulkMessage(templates[mode] || templates.add, count, labelText),
         confirmText: <?= json_encode(__('Yes, apply')) ?>
       };
     }
@@ -891,7 +1139,7 @@ if (!empty($page_toasts) && function_exists('adiwira_bootstrap_toasts_script')) 
     selectAll.addEventListener('change', function(){
       const checked = !!this.checked;
       document.querySelectorAll('.bulkCheckbox').forEach(function(cb){
-        cb.checked = checked;
+        if (!cb.disabled) cb.checked = checked;
       });
       updateSelectionCount();
     });
@@ -904,6 +1152,40 @@ if (!empty($page_toasts) && function_exists('adiwira_bootstrap_toasts_script')) 
   if (bulkAction) {
     bulkAction.addEventListener('change', toggleBulkExtras);
     toggleBulkExtras();
+  }
+  if (bulkCatMode) bulkCatMode.addEventListener('change', updateCategoryModeHelp);
+  if (postsSortClose && postsSortDisclosure) {
+    postsSortClose.addEventListener('click', function(event){
+      event.preventDefault();
+      event.stopPropagation();
+      window.location.href = postsSortClose.dataset.resetUrl;
+    });
+    document.addEventListener('click', function(event){
+      if (postsSortDisclosure.open && !postsSortDisclosure.contains(event.target)) {
+        postsSortDisclosure.open = false;
+      }
+    });
+    document.addEventListener('keydown', function(event){
+      if (event.key === 'Escape' && postsSortDisclosure.open) {
+        postsSortDisclosure.open = false;
+        const summary = postsSortDisclosure.querySelector('.posts-sort-summary');
+        if (summary) summary.focus();
+      }
+    });
+  }
+  if (postsFilterDisclosure) {
+    document.addEventListener('click', function(event){
+      if (postsFilterDisclosure.open && !postsFilterDisclosure.contains(event.target)) {
+        postsFilterDisclosure.open = false;
+      }
+    });
+    document.addEventListener('keydown', function(event){
+      if (event.key === 'Escape' && postsFilterDisclosure.open) {
+        postsFilterDisclosure.open = false;
+        const summary = postsFilterDisclosure.querySelector('.posts-filter-trigger');
+        if (summary) summary.focus();
+      }
+    });
   }
 
   updateSelectionCount();

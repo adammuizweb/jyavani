@@ -45,8 +45,10 @@ $check(str_contains($page, 'id="selectAllPages" class="adam-choice" aria-label='
     && str_contains($theme, 'id="selectAllThemes" class="adam-choice" aria-label=')
     && str_contains($category, 'id="selectAllCategories" class="adam-choice" aria-label='),
     'Page, Theme Content, and Category place accessible select-all controls in table headings');
-$check(str_contains($page, "new Set(['col-slug', 'col-created', 'col-author'])")
-    && str_contains($theme, "new Set(['col-slug', 'col-public-path', 'col-created'])")
+ $check(str_contains($page, "new Set(['col-created', 'col-author'])")
+     && str_contains($page, "const defaultHiddenColumns = new Set(['col-updated']);")
+     && str_contains($page, "data-col=\"col-updated\">")
+     && str_contains($theme, "new Set(['col-slug', 'col-public-path', 'col-created', 'col-updated'])")
     && substr_count($page, 'class="cols-toggle"') === 2
     && substr_count($theme, 'class="cols-toggle"') === 2,
     'Page and Theme Content preserve status while hiding secondary mobile columns for every permission mode');
@@ -59,10 +61,14 @@ $check(str_contains($theme, '$canBulkUpdate =')
     && str_contains($theme, 'if ($canBulkUpdate)'),
     'Theme Content bulk choices follow their independent update and delete permissions');
 $check(str_contains($category, 'WHERE c.is_deleted = 0 AND ({$readCondition[\'sql\']})')
-    && str_contains($category, '$filterOptionCategories')
-    && str_contains($category, '$activeParentLabel')
-    && str_contains($category, '$activeAuthorLabel'),
-    'Category filter choices remain stable, localized, and owner-scoped');
+     && str_contains($category, '$filterOptionCategories')
+     && str_contains($category, '$activeParentLabel')
+     && str_contains($category, '$activeAuthorLabel'),
+     'Category filter choices remain stable, localized, and owner-scoped');
+$check(str_contains($category, '.cat-level-1{ margin-left:28px;')
+    && str_contains($category, '.cat-level-2{ margin-left:56px;')
+    && str_contains($category, '.cat-level-3{ margin-left:84px;'),
+    'Category children use clear stepped indentation');
 $check(str_contains($css, ".posts-list-card .adam-table-wrapper,\n  .bin-table-wrapper{")
     && str_contains($css, '.posts-command-bar--no-columns{')
     && str_contains($css, '.posts-filter-panel--single{ grid-template-columns:1fr; }')

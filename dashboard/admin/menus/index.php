@@ -203,7 +203,7 @@ if (!function_exists('render_menu_items_admin')) {
           <?php endif; ?>
         </div>
 
-        <form id="menu-items-draft-form" data-unsaved-guard style="display:none;">
+        <form id="menu-items-draft-form" data-unsaved-guard data-unsaved-floating-save data-unsaved-floating-save-target="#btnSaveItems" style="display:none;">
           <input type="hidden" name="menu_items_json" id="menuItemsDraftState" value="">
         </form>
 
@@ -243,8 +243,9 @@ if (!function_exists('render_menu_items_admin')) {
         </form>
         </div>
 
-        <div class="menus-save-row" style="margin-top:12px;display:flex;gap:8px;">
-          <button type="button" id="btnSaveItems" class="adam-button"><?=_e('Save All Items')?></button>
+        <div class="menus-save-row settings-floating-actions" style="display:flex;gap:8px;">
+          <span class="settings-floating-save-tip" data-unsaved-clean-title="<?= e(__('No changes to save')) ?>"><button type="button" id="btnSaveItems" class="adam-button settings-floating-save"><?=_e('Save All Items')?></button></span>
+          <a class="adam-cancle settings-floating-back" href="<?= htmlspecialchars($base . '/?page=admin/settings/index', ENT_QUOTES, 'UTF-8') ?>"><?= svg_ico('arrow-left') ?> <?=_e('Back to Settings')?></a>
           <span id="saveItemsStatus" style="font-size:12px;color:var(--adam-muted);align-self:center;"></span>
         </div>
 

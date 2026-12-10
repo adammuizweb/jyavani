@@ -154,8 +154,12 @@ if ($isReadOnly) {
                value="<?= htmlspecialchars($pref_slug, ENT_QUOTES, 'UTF-8') ?>"
                class="inpud">
 
-        <label style="margin-top:.6rem;display:block"><?=_e('Public path (optional)')?><br>
-          <input type="text" name="public_path"
+        <div class="field-heading field-heading--spaced">
+          <label for="theme-edit-public-path"><?=_e('Public path (optional)')?></label>
+          <span class="field-help"><button type="button" class="field-help__trigger" aria-label="<?= htmlspecialchars(__('What is a public path?'), ENT_QUOTES, 'UTF-8') ?>" aria-describedby="theme-edit-public-path-help" aria-controls="theme-edit-public-path-help" aria-expanded="false">?</button><span id="theme-edit-public-path-help" class="field-help__tooltip" role="tooltip"><?= htmlspecialchars(__('A public path is the web address visitors use for this theme partial. Leave it empty for assignment-only partials.'), ENT_QUOTES, 'UTF-8') ?></span></span>
+        </div>
+        <label>
+          <input type="text" id="theme-edit-public-path" name="public_path"
                  value="<?= htmlspecialchars($pref_public_path, ENT_QUOTES, 'UTF-8') ?>"
                  class="inpud" placeholder="showcase/themes/example">
           <small class="adam-muted"><?=_e('Changing this path keeps the previous URL as a permanent redirect.')?></small>

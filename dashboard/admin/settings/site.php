@@ -707,9 +707,9 @@ $show_inline_errors  = (!empty($errors) && !function_exists('adiwira_bootstrap_t
       </div>
     </div>
 
-    <div class="btn-row" style="margin-top:14px;margin-bottom:0;">
-      <button type="submit" class="adam-button settings-floating-save"><?= svg_ico('save', '', ['style' => 'width:15px;height:15px;vertical-align:middle;margin-right:4px']) ?> <?=_e('Save')?></button>
-      <a class="adam-cancle" href="<?= ADMIN_BASE_PATH ?>/?page=admin/settings/index"><?=_e('Back')?></a>
+    <div class="settings-floating-actions">
+      <span class="settings-floating-save-tip" data-unsaved-clean-title="<?= e(__('No changes to save')) ?>"><button type="submit" class="adam-button settings-floating-save"><?= svg_ico('save') ?> <?=_e('Save')?></button></span>
+      <a class="adam-cancle settings-floating-back" href="<?= ADMIN_BASE_PATH ?>/?page=admin/settings/index"><?= svg_ico('arrow-left') ?> <?=_e('Back')?></a>
     </div>
   </form>
 </section>

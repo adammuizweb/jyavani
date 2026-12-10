@@ -20,7 +20,37 @@ $page_toasts = function_exists('adiwira_collect_query_toasts')
     : [];
 
 $filter_status = (string)($_GET['status'] ?? '');
+$filter_date_from = trim((string)($_GET['date_from'] ?? ''));
+$filter_date_to = trim((string)($_GET['date_to'] ?? ''));
 $search        = trim((string)($_GET['q'] ?? ''));
+$normalizeFilterDate = static function (string $value): string {
+    if (!preg_match('/\A\d{4}-\d{2}-\d{2}\z/D', $value)) return '';
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+    $errors = DateTimeImmutable::getLastErrors();
+    return $date instanceof DateTimeImmutable
+        && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))
+        && $date->format('Y-m-d') === $value
+        ? $value
+        : '';
+};
+$filter_date_from = $normalizeFilterDate($filter_date_from);
+$filter_date_to = $normalizeFilterDate($filter_date_to);
+if ($filter_date_from !== '' && $filter_date_to !== '' && $filter_date_from > $filter_date_to) {
+    [$filter_date_from, $filter_date_to] = [$filter_date_to, $filter_date_from];
+}
+$sortColumns = [
+    'title' => 'p.title',
+    'created' => 'p.created_at',
+    'updated' => 'p.updated_at',
+    'path' => 'cr.path',
+];
+$sortDefaults = ['title' => 'asc', 'created' => 'desc', 'updated' => 'desc', 'path' => 'asc'];
+$sort = strtolower(trim((string)($_GET['sort'] ?? 'created')));
+$sortWasValid = isset($sortColumns[$sort]);
+if (!$sortWasValid) $sort = 'created';
+$direction = strtolower(trim((string)($_GET['direction'] ?? $sortDefaults[$sort])));
+if (!$sortWasValid || !in_array($direction, ['asc', 'desc'], true)) $direction = $sortDefaults[$sort];
+$sortDirectionSql = strtoupper($direction);
 
 $page_num = max(1, (int)($_GET['p'] ?? 1));
 $per_page = 10;
@@ -37,17 +67,16 @@ $listContext = [
     'filter_form_id' => 'themes-list-filter',
     'status' => $filter_status,
     'search' => $search,
+    'date_from' => $filter_date_from,
+    'date_to' => $filter_date_to,
+    'sort' => $sort,
+    'direction' => $direction,
 ];
 $extensionStatusExpression = apply_filters('post_list_status_expression', 'p.status', $listContext);
 if (!is_string($extensionStatusExpression) || trim($extensionStatusExpression) === '' || str_contains($extensionStatusExpression, ';')) {
     $extensionStatusExpression = 'p.status';
 }
 $statusExpression = content_schedule_status_sql($extensionStatusExpression, 'p');
-
-if ($filter_status !== '') {
-    $where[] = "({$statusExpression}) = :status";
-    $params[':status'] = $filter_status;
-}
 
 if ($search !== '') {
     $searchCondition = apply_filters('post_list_search_condition', '(p.title LIKE :search OR p.slug LIKE :search OR cr.path LIKE :search)', $listContext);
@@ -58,9 +87,47 @@ if ($search !== '') {
     $params[':search'] = '%' . $search . '%';
 }
 
+if ($filter_date_from !== '') {
+    $where[] = 'p.created_at >= :date_from';
+    $params[':date_from'] = $filter_date_from . ' 00:00:00';
+}
+
+if ($filter_date_to !== '') {
+    $dateToExclusive = DateTimeImmutable::createFromFormat('!Y-m-d', $filter_date_to)->modify('+1 day')->format('Y-m-d');
+    $where[] = 'p.created_at < :date_to_exclusive';
+    $params[':date_to_exclusive'] = $dateToExclusive . ' 00:00:00';
+}
+
+$summaryWhereSql = implode(' AND ', $where);
+$summaryParams = $params;
+
+if ($filter_status !== '') {
+    $where[] = "({$statusExpression}) = :status";
+    $params[':status'] = $filter_status;
+}
+
 $where_sql = implode(' AND ', $where);
 $listJoin = apply_filters('post_list_join', '', $where_sql, $listContext);
 if (!is_string($listJoin) || str_contains($listJoin, ';')) $listJoin = '';
+
+$summarySql = "
+SELECT ({$statusExpression}) AS summary_status, COUNT(DISTINCT p.id) AS summary_total
+FROM posts p
+LEFT JOIN content_routes cr ON cr.post_id = p.id AND cr.locale = '' AND cr.canonical_slot = 1
+$listJoin
+WHERE $summaryWhereSql
+GROUP BY summary_status
+";
+$summaryStmt = $pdo->prepare($summarySql);
+$summaryStmt->execute($summaryParams);
+$postSummaryCounts = ['published' => 0, 'private' => 0, 'draft' => 0, 'scheduled' => 0];
+$postSummaryTotal = 0;
+foreach ($summaryStmt->fetchAll(PDO::FETCH_ASSOC) as $summaryRow) {
+    $summaryStatus = strtolower(trim((string)($summaryRow['summary_status'] ?? '')));
+    $summaryCount = (int)($summaryRow['summary_total'] ?? 0);
+    $postSummaryTotal += $summaryCount;
+    if (array_key_exists($summaryStatus, $postSummaryCounts)) $postSummaryCounts[$summaryStatus] = $summaryCount;
+}
 
 $count_sql = "SELECT COUNT(DISTINCT p.id) FROM posts p LEFT JOIN content_routes cr ON cr.post_id = p.id AND cr.locale = '' AND cr.canonical_slot = 1 $listJoin WHERE $where_sql";
 $countStmt = $pdo->prepare($count_sql);
@@ -81,7 +148,7 @@ $sql = "
   LEFT JOIN content_routes cr ON cr.post_id = p.id AND cr.locale = '' AND cr.canonical_slot = 1
   $listJoin
   WHERE $where_sql
-  ORDER BY p.created_at DESC
+  ORDER BY {$sortColumns[$sort]} {$sortDirectionSql}, p.id {$sortDirectionSql}
   LIMIT :limit OFFSET :offset
 ";
 $stmt = $pdo->prepare($sql);
@@ -103,9 +170,21 @@ $canBulk = $canBulkUpdate || $canBulkDelete;
 $canOpenTrash = user_permission_scope($pdo, $uid, 'core.theme_content.restore') !== null
     || user_permission_scope($pdo, $uid, 'core.theme_content.purge') !== null;
 
-$currentQuery = $_GET;
-$currentQuery['page'] = 'admin/themes/index';
-$currentReturnTo = $base . '/?' . http_build_query($currentQuery);
+$normalizedListQuery = ['page' => 'admin/themes/index'];
+if ($search !== '') $normalizedListQuery['q'] = $search;
+if ($filter_status !== '') $normalizedListQuery['status'] = $filter_status;
+if ($filter_date_from !== '') $normalizedListQuery['date_from'] = $filter_date_from;
+if ($filter_date_to !== '') $normalizedListQuery['date_to'] = $filter_date_to;
+$normalizedListQuery['sort'] = $sort;
+$normalizedListQuery['direction'] = $direction;
+$buildListUrl = static function (array $changes = [], array $remove = []) use ($base, $normalizedListQuery): string {
+    $query = array_replace($normalizedListQuery, $changes);
+    foreach ($remove as $key) unset($query[$key]);
+    return $base . '/?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+};
+$currentQuery = $normalizedListQuery;
+if ($page_num > 1) $currentQuery['p'] = $page_num;
+$currentReturnTo = $base . '/?' . http_build_query($currentQuery, '', '&', PHP_QUERY_RFC3986);
 
 $addHref = $base . '/?' . http_build_query([
     'page'      => 'admin/themes/add',
@@ -148,20 +227,49 @@ if (!function_exists('build_pagination_items')) {
     }
 }
 $paging_items = build_pagination_items($page_num, $pages, 9);
-$activeFilterCount = $filter_status !== '' ? 1 : 0;
+$activeFilterCount = ($filter_status !== '' ? 1 : 0) + ($filter_date_from !== '' || $filter_date_to !== '' ? 1 : 0);
 $hasActiveQuery = $search !== '' || $activeFilterCount > 0;
-$filterUrlWithout = static function (string $key) use ($base): string {
-    $query = $_GET;
-    unset($query[$key], $query['p']);
-    $query['page'] = 'admin/themes/index';
-    return $base . '/?' . http_build_query($query);
+$filterUrlWithout = static function (string $key) use ($buildListUrl): string {
+    return $buildListUrl([], [$key, 'p']);
 };
+$statusFilterUrl = static function (string $status) use ($buildListUrl): string {
+    return $status === ''
+        ? $buildListUrl([], ['status', 'p'])
+        : $buildListUrl(['status' => $status], ['p']);
+};
+$renderSortableHeader = static function (string $key, string $label, string $class = '') use ($sort, $direction, $sortDefaults, $buildListUrl): string {
+    $active = $sort === $key;
+    $nextDirection = $active && $direction === 'asc' ? 'desc' : ($active ? 'asc' : $sortDefaults[$key]);
+    $ariaSort = $active ? ' aria-sort="' . ($direction === 'asc' ? 'ascending' : 'descending') . '"' : '';
+    $classes = trim($class . ' posts-sortable' . ($active ? ' is-active' : ''));
+    $actionLabel = sprintf(__('Sort by %s %s'), __($label), __($nextDirection === 'asc' ? 'Ascending' : 'Descending'));
+    $icon = $active ? svg_ico($direction === 'desc' ? 'arrow-down' : 'arrow-up') : svg_ico('chevron-down');
+    return '<th class="' . htmlspecialchars($classes, ENT_QUOTES, 'UTF-8') . '"' . $ariaSort . '>'
+        . '<a class="posts-sort-link" href="' . htmlspecialchars($buildListUrl(['sort' => $key, 'direction' => $nextDirection], ['p']), ENT_QUOTES, 'UTF-8') . '"'
+        . ' aria-label="' . htmlspecialchars($actionLabel, ENT_QUOTES, 'UTF-8') . '">'
+        . '<span>' . htmlspecialchars(__($label), ENT_QUOTES, 'UTF-8') . '</span><span class="posts-sort-icon" aria-hidden="true">' . $icon . '</span></a></th>';
+};
+$sortLabels = ['title' => __('Title'), 'created' => __('Created'), 'updated' => __('Updated'), 'path' => __('Public path')];
+$hasCustomSort = $sort !== 'created' || $direction !== 'desc';
+$sortResetUrl = $buildListUrl([], ['sort', 'direction', 'p']);
+$sortSummaryLabel = $hasCustomSort
+    ? __('Sort') . ': ' . $sortLabels[$sort] . ' ' . __($direction === 'asc' ? 'Ascending' : 'Descending')
+    : __('Default order');
 ?>
 
 <section class="adam-card posts-list-card">
   <div class="posts-toolbar">
     <div class="posts-toolbar-head">
-      <div class="posts-toolbar-title"><h2 class="page-heading"><?=_e('Themes / Partials')?></h2></div>
+      <div class="posts-toolbar-title">
+        <h2 class="page-heading"><?=_e('Themes / Partials')?></h2>
+        <div class="posts-toolbar-counts" aria-label="<?= htmlspecialchars(__('Status'), ENT_QUOTES, 'UTF-8') ?>">
+          <?php if ($postSummaryTotal > 0): ?><a class="posts-toolbar-count posts-toolbar-count--total<?= $filter_status === '' ? ' is-active' : '' ?>" href="<?= htmlspecialchars($statusFilterUrl(''), ENT_QUOTES, 'UTF-8') ?>"<?= $filter_status === '' ? ' aria-current="page"' : '' ?> aria-label="<?= htmlspecialchars(__('Total') . ' ' . number_format($postSummaryTotal), ENT_QUOTES, 'UTF-8') ?>"><strong><?= number_format($postSummaryTotal) ?></strong><span><?=_e('Total')?></span></a><?php endif; ?>
+          <?php if ($postSummaryCounts['published'] > 0): ?><a class="posts-toolbar-count posts-toolbar-count--published<?= $filter_status === 'published' ? ' is-active' : '' ?>" href="<?= htmlspecialchars($statusFilterUrl('published'), ENT_QUOTES, 'UTF-8') ?>"<?= $filter_status === 'published' ? ' aria-current="page"' : '' ?> aria-label="<?= htmlspecialchars(__('Published') . ' ' . number_format($postSummaryCounts['published']), ENT_QUOTES, 'UTF-8') ?>"><strong><?= number_format($postSummaryCounts['published']) ?></strong><span><?=_e('Published')?></span></a><?php endif; ?>
+          <?php if ($postSummaryCounts['private'] > 0): ?><a class="posts-toolbar-count posts-toolbar-count--private<?= $filter_status === 'private' ? ' is-active' : '' ?>" href="<?= htmlspecialchars($statusFilterUrl('private'), ENT_QUOTES, 'UTF-8') ?>"<?= $filter_status === 'private' ? ' aria-current="page"' : '' ?> aria-label="<?= htmlspecialchars(__('Private') . ' ' . number_format($postSummaryCounts['private']), ENT_QUOTES, 'UTF-8') ?>"><strong><?= number_format($postSummaryCounts['private']) ?></strong><span><?=_e('Private')?></span></a><?php endif; ?>
+          <?php if ($postSummaryCounts['draft'] > 0): ?><a class="posts-toolbar-count posts-toolbar-count--draft<?= $filter_status === 'draft' ? ' is-active' : '' ?>" href="<?= htmlspecialchars($statusFilterUrl('draft'), ENT_QUOTES, 'UTF-8') ?>"<?= $filter_status === 'draft' ? ' aria-current="page"' : '' ?> aria-label="<?= htmlspecialchars(__('Draft') . ' ' . number_format($postSummaryCounts['draft']), ENT_QUOTES, 'UTF-8') ?>"><strong><?= number_format($postSummaryCounts['draft']) ?></strong><span><?=_e('Draft')?></span></a><?php endif; ?>
+          <?php if ($postSummaryCounts['scheduled'] > 0): ?><a class="posts-toolbar-count posts-toolbar-count--scheduled<?= $filter_status === 'scheduled' ? ' is-active' : '' ?>" href="<?= htmlspecialchars($statusFilterUrl('scheduled'), ENT_QUOTES, 'UTF-8') ?>"<?= $filter_status === 'scheduled' ? ' aria-current="page"' : '' ?> aria-label="<?= htmlspecialchars(__('Scheduled') . ' ' . number_format($postSummaryCounts['scheduled']), ENT_QUOTES, 'UTF-8') ?>"><strong><?= number_format($postSummaryCounts['scheduled']) ?></strong><span><?=_e('Scheduled')?></span></a><?php endif; ?>
+        </div>
+      </div>
       <div class="posts-toolbar-actions">
         <div class="posts-toolbar-extensions"><?php do_action('admin_content_list_filters', $listContext, $pdo); ?></div>
         <?php if ($canCreate): ?><a class="adam-button toolbar-add posts-toolbar-add" href="<?= htmlspecialchars($addHref, ENT_QUOTES, 'UTF-8') ?>"><?= svg_ico('plus') ?><span><?=_e('Add Theme Partial')?></span></a><?php endif; ?>
@@ -172,6 +280,8 @@ $filterUrlWithout = static function (string $key) use ($base): string {
     <div class="posts-command-bar">
       <form method="get" class="toolbar-filter posts-filter-shell" id="themes-list-filter">
         <input type="hidden" name="page" value="admin/themes/index">
+        <input type="hidden" name="sort" value="<?= htmlspecialchars($sort, ENT_QUOTES, 'UTF-8') ?>">
+        <input type="hidden" name="direction" value="<?= htmlspecialchars($direction, ENT_QUOTES, 'UTF-8') ?>">
         <div class="posts-search-control">
           <label class="sr-only" for="themes-search"><?=_e('Search')?></label>
           <input id="themes-search" type="search" name="q" placeholder="<?= _e('Search title, internal slug, or public path...') ?>" value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>" class="inp posts-search-input">
@@ -180,7 +290,7 @@ $filterUrlWithout = static function (string $key) use ($base): string {
         </div>
         <details class="posts-filter-disclosure<?= $activeFilterCount > 0 ? ' has-active' : '' ?>">
           <summary class="posts-filter-trigger"><?= svg_ico('list-collapse') ?><span><?=_e('Filters')?></span><?php if ($activeFilterCount > 0): ?><span class="posts-filter-count"><?= $activeFilterCount ?></span><?php endif; ?><span class="posts-filter-chevron" aria-hidden="true"><?= svg_ico('chevron-down') ?></span></summary>
-          <div class="posts-filter-panel posts-filter-panel--single">
+           <div class="posts-filter-panel">
             <label class="posts-filter-field">
               <span><?=_e('Status')?></span>
               <select name="status" class="inp">
@@ -191,9 +301,17 @@ $filterUrlWithout = static function (string $key) use ($base): string {
                 <option value="scheduled" <?= $filter_status === 'scheduled' ? 'selected' : '' ?>><?=_e('Scheduled')?></option>
               </select>
             </label>
+            <div class="posts-filter-divider" role="separator"></div>
+            <div class="posts-filter-date-range">
+              <span class="posts-filter-group-label"><?=_e('Created')?></span>
+              <div class="posts-filter-date-fields">
+                <label class="posts-filter-field"><span><?=_e('Created from')?></span><input type="date" name="date_from" class="inp" value="<?= htmlspecialchars($filter_date_from, ENT_QUOTES, 'UTF-8') ?>"></label>
+                <label class="posts-filter-field"><span><?=_e('Created to')?></span><input type="date" name="date_to" class="inp" value="<?= htmlspecialchars($filter_date_to, ENT_QUOTES, 'UTF-8') ?>"></label>
+              </div>
+            </div>
             <div class="posts-filter-actions">
               <button type="submit" class="adam-button posts-filter-apply"><?= svg_ico('circle-check') ?><span><?=_e('Apply filters')?></span></button>
-              <?php if ($hasActiveQuery): ?><a href="<?= htmlspecialchars($base . '/?page=admin/themes/index', ENT_QUOTES, 'UTF-8') ?>" class="adam-cancle posts-filter-reset"><?= svg_ico('rotate-ccw') ?><span><?=_e('Reset')?></span></a><?php endif; ?>
+              <?php if ($hasActiveQuery): ?><a href="<?= htmlspecialchars($buildListUrl([], ['q', 'status', 'date_from', 'date_to', 'p']), ENT_QUOTES, 'UTF-8') ?>" class="adam-cancle posts-filter-reset"><?= svg_ico('rotate-ccw') ?><span><?=_e('Reset')?></span></a><?php endif; ?>
             </div>
           </div>
         </details>
@@ -218,6 +336,7 @@ $filterUrlWithout = static function (string $key) use ($base): string {
                   <label class="cols-opt"><input type="checkbox" class="adam-choice" data-col="col-public-path" checked> <?=_e('Public path')?></label>
                   <label class="cols-opt"><input type="checkbox" class="adam-choice" data-col="col-status" checked> <?=_e('Status')?></label>
                   <label class="cols-opt"><input type="checkbox" class="adam-choice" data-col="col-created" checked> <?=_e('Created')?></label>
+                  <label class="cols-opt"><input type="checkbox" class="adam-choice" data-col="col-updated"> <?=_e('Updated')?></label>
                 </div>
               </div>
             </div>
@@ -242,16 +361,39 @@ $filterUrlWithout = static function (string $key) use ($base): string {
               <label class="cols-opt"><input type="checkbox" class="adam-choice" data-col="col-public-path" checked> <?=_e('Public path')?></label>
               <label class="cols-opt"><input type="checkbox" class="adam-choice" data-col="col-status" checked> <?=_e('Status')?></label>
               <label class="cols-opt"><input type="checkbox" class="adam-choice" data-col="col-created" checked> <?=_e('Created')?></label>
+              <label class="cols-opt"><input type="checkbox" class="adam-choice" data-col="col-updated"> <?=_e('Updated')?></label>
             </div>
           </div>
         </div>
       <?php endif; ?>
     </div>
 
-    <?php if ($canBulk): ?><span id="bulkSelectionCountThemes" class="bulk-selection-count posts-bulk-selection-count" role="status" aria-live="polite" hidden><span class="bsc-number">0</span><span class="bsc-label"><?=_e('Theme Selected')?></span></span><?php endif; ?>
+    <div id="themesListMetaRow" class="posts-list-meta-row" data-custom-sort="<?= $hasCustomSort ? '1' : '0' ?>"<?= !$hasCustomSort ? ' hidden' : '' ?>>
+      <?php if ($canBulk): ?><span id="bulkSelectionCountThemes" class="bulk-selection-count posts-bulk-selection-count" role="status" aria-live="polite" hidden><span class="bsc-number">0</span><span class="bsc-label"><?=_e('Theme Selected')?></span></span><?php endif; ?>
+      <div class="posts-sort-control">
+        <details class="posts-sort-disclosure">
+          <summary class="posts-sort-summary">
+            <?= svg_ico($direction === 'asc' ? 'arrow-up' : 'arrow-down') ?>
+            <strong><?= htmlspecialchars($sortSummaryLabel, ENT_QUOTES, 'UTF-8') ?></strong>
+            <button type="button" class="posts-sort-close" data-reset-url="<?= htmlspecialchars($sortResetUrl, ENT_QUOTES, 'UTF-8') ?>" aria-label="<?= htmlspecialchars(__('Reset sorting'), ENT_QUOTES, 'UTF-8') ?>" title="<?= htmlspecialchars(__('Reset sorting'), ENT_QUOTES, 'UTF-8') ?>"><?= svg_ico('x') ?></button>
+          </summary>
+          <form method="get" class="posts-sort-panel">
+            <input type="hidden" name="page" value="admin/themes/index">
+            <?php if ($search !== ''): ?><input type="hidden" name="q" value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>"><?php endif; ?>
+            <?php if ($filter_status !== ''): ?><input type="hidden" name="status" value="<?= htmlspecialchars($filter_status, ENT_QUOTES, 'UTF-8') ?>"><?php endif; ?>
+            <?php if ($filter_date_from !== ''): ?><input type="hidden" name="date_from" value="<?= htmlspecialchars($filter_date_from, ENT_QUOTES, 'UTF-8') ?>"><?php endif; ?>
+            <?php if ($filter_date_to !== ''): ?><input type="hidden" name="date_to" value="<?= htmlspecialchars($filter_date_to, ENT_QUOTES, 'UTF-8') ?>"><?php endif; ?>
+            <label class="posts-sort-field"><span><?=_e('Sort')?></span><select name="sort" class="inp"><?php foreach ($sortLabels as $sortKey => $sortLabel): ?><option value="<?= htmlspecialchars($sortKey, ENT_QUOTES, 'UTF-8') ?>"<?= $sort === $sortKey ? ' selected' : '' ?>><?= htmlspecialchars($sortLabel, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></label>
+            <label class="posts-sort-field"><span><?=_e('Direction')?></span><select name="direction" class="inp"><option value="asc"<?= $direction === 'asc' ? ' selected' : '' ?>><?=_e('Ascending')?></option><option value="desc"<?= $direction === 'desc' ? ' selected' : '' ?>><?=_e('Descending')?></option></select></label>
+            <div class="posts-sort-actions"><button type="submit" class="adam-button posts-sort-apply"><?=_e('Apply')?></button></div>
+          </form>
+        </details>
+      </div>
+    </div>
     <?php if ($activeFilterCount > 0): ?>
       <div class="posts-filter-chips" aria-label="<?= htmlspecialchars(__('Filters'), ENT_QUOTES, 'UTF-8') ?>">
-        <a class="posts-filter-chip" href="<?= htmlspecialchars($filterUrlWithout('status'), ENT_QUOTES, 'UTF-8') ?>" title="<?= htmlspecialchars(__('Reset') . ' ' . __('Status'), ENT_QUOTES, 'UTF-8') ?>"><span><?=_e('Status')?>:</span><strong><?= htmlspecialchars(__(ucfirst($filter_status)), ENT_QUOTES, 'UTF-8') ?></strong><?= svg_ico('x') ?></a>
+        <?php if ($filter_status !== ''): ?><a class="posts-filter-chip" href="<?= htmlspecialchars($filterUrlWithout('status'), ENT_QUOTES, 'UTF-8') ?>" title="<?= htmlspecialchars(__('Reset') . ' ' . __('Status'), ENT_QUOTES, 'UTF-8') ?>"><span><?=_e('Status')?>:</span><strong><?= htmlspecialchars(__(ucfirst($filter_status)), ENT_QUOTES, 'UTF-8') ?></strong><?= svg_ico('x') ?></a><?php endif; ?>
+        <?php if ($filter_date_from !== '' || $filter_date_to !== ''): ?><a class="posts-filter-chip" href="<?= htmlspecialchars($buildListUrl([], ['date_from', 'date_to', 'p']), ENT_QUOTES, 'UTF-8') ?>" title="<?= htmlspecialchars(__('Reset') . ' ' . __('Created'), ENT_QUOTES, 'UTF-8') ?>"><span><?=_e('Created')?>:</span><strong><?= htmlspecialchars($filter_date_from !== '' ? $filter_date_from : '…', ENT_QUOTES, 'UTF-8') ?> – <?= htmlspecialchars($filter_date_to !== '' ? $filter_date_to : '…', ENT_QUOTES, 'UTF-8') ?></strong><?= svg_ico('x') ?></a><?php endif; ?>
       </div>
     <?php endif; ?>
   </div>
@@ -261,16 +403,17 @@ $filterUrlWithout = static function (string $key) use ($base): string {
       <thead>
         <tr>
           <?php if ($canBulk): ?><th class="th-narrow"><input type="checkbox" id="selectAllThemes" class="adam-choice" aria-label="<?= htmlspecialchars(__('Select all on page'), ENT_QUOTES, 'UTF-8') ?>"></th><?php endif; ?>
-          <th><?= _e('Name') ?></th>
+          <?= $renderSortableHeader('title', 'Name') ?>
           <th class="col-slug"><?=_e('Internal slug')?></th>
-          <th class="col-public-path"><?=_e('Public path')?></th>
+          <?= $renderSortableHeader('path', 'Public path', 'col-public-path') ?>
           <th class="col-status"><?=_e('Status')?></th>
-          <th class="col-created"><?= _e('Created') ?></th>
+          <?= $renderSortableHeader('created', 'Created', 'col-created') ?>
+          <?= $renderSortableHeader('updated', 'Updated', 'col-updated col-hidden') ?>
         </tr>
       </thead>
       <tbody>
         <?php if (empty($themes)): ?>
-          <tr class="empty-state"><td colspan="<?= $canBulk ? 6 : 5 ?>"><?=_e('No theme partials.')?></td></tr>
+          <tr class="empty-state"><td colspan="<?= $canBulk ? 7 : 6 ?>"><?=_e('No theme partials.')?></td></tr>
         <?php else: ?>
           <?php foreach ($themes as $t): ?>
             <?php
@@ -369,6 +512,7 @@ $filterUrlWithout = static function (string $key) use ($base): string {
               </td>
 
               <td class="col-created"><?= htmlspecialchars(function_exists('format_date_ddmmyyyy_time_bracket') ? format_date_ddmmyyyy_time_bracket((string)$t['created_at']) : (string)$t['created_at'], ENT_QUOTES, 'UTF-8') ?></td>
+              <td class="col-updated col-hidden"><?= htmlspecialchars(function_exists('format_date_ddmmyyyy_time_bracket') ? format_date_ddmmyyyy_time_bracket((string)$t['updated_at']) : (string)$t['updated_at'], ENT_QUOTES, 'UTF-8') ?></td>
             </tr>
           <?php endforeach; ?>
         <?php endif; ?>
@@ -384,9 +528,7 @@ $filterUrlWithout = static function (string $key) use ($base): string {
           continue;
         }
         $i = (int)$item;
-        $query = $_GET;
-        $query['p'] = $i;
-        $link = $base . '/?' . http_build_query($query);
+        $link = $buildListUrl(['p' => $i]);
       ?>
         <?php if ($i === $page_num): ?>
           <strong><?= $i ?></strong>
@@ -425,6 +567,7 @@ if (!empty($page_toasts) && function_exists('adiwira_bootstrap_toasts_script')) 
   const deleteForm = document.getElementById('newnotif-theme-delete-form');
   const deleteIdInput = document.getElementById('newnotif-theme-delete-id');
   const deleteReturnTo = document.getElementById('newnotif-theme-delete-return-to');
+  const themesListMetaRow = document.getElementById('themesListMetaRow');
 
   function toast(type, message, title){
     if (window.NewNotifToast && typeof window.NewNotifToast.show === 'function') {
@@ -459,6 +602,10 @@ if (!empty($page_toasts) && function_exists('adiwira_bootstrap_toasts_script')) 
   function updateSelectionCount(){
     const checkboxes = Array.from(document.querySelectorAll('.bulkCheckboxTheme'));
     const count = checkboxes.filter(function(cb){ return cb.checked; }).length;
+    if (themesListMetaRow) {
+      const hasCustomSort = themesListMetaRow.dataset.customSort === '1';
+      themesListMetaRow.hidden = !hasCustomSort && count === 0;
+    }
     if (selectAll) {
       selectAll.checked = checkboxes.length > 0 && count === checkboxes.length;
       selectAll.indeterminate = count > 0 && count < checkboxes.length;
@@ -564,7 +711,8 @@ if (!empty($page_toasts) && function_exists('adiwira_bootstrap_toasts_script')) 
   (function(){
     const STORAGE_KEY = 'themes_columns';
     const mobileColumns = window.matchMedia('(max-width: 640px)');
-    const mobileDefaultHidden = new Set(['col-slug', 'col-public-path', 'col-created']);
+    const defaultHiddenColumns = new Set(['col-updated']);
+    const mobileDefaultHidden = new Set(['col-slug', 'col-public-path', 'col-created', 'col-updated']);
     const toggleBtn = document.querySelector('.cols-toggle-btn');
     const dropdown = document.querySelector('.cols-dropdown');
     const checkboxes = dropdown ? dropdown.querySelectorAll('input[data-col]') : [];
@@ -586,7 +734,7 @@ if (!empty($page_toasts) && function_exists('adiwira_bootstrap_toasts_script')) 
       const state = {};
       checkboxes.forEach(function(cb){
         const col = cb.getAttribute('data-col');
-        state[col] = !(mobileColumns.matches && mobileDefaultHidden.has(col));
+        state[col] = !defaultHiddenColumns.has(col) && !(mobileColumns.matches && mobileDefaultHidden.has(col));
       });
       return state;
     }
@@ -672,3 +820,41 @@ if (!empty($page_toasts) && function_exists('adiwira_bootstrap_toasts_script')) 
 })();
 </script>
 <?php endif; ?>
+<script>
+(function(){
+  const filterDisclosure = document.querySelector('.posts-filter-disclosure');
+  const sortDisclosure = document.querySelector('.posts-sort-disclosure');
+  const sortReset = document.querySelector('.posts-sort-close');
+
+  if (sortReset && sortDisclosure) {
+    sortReset.addEventListener('click', function(event){
+      event.preventDefault();
+      event.stopPropagation();
+      window.location.href = sortReset.dataset.resetUrl;
+    });
+    document.addEventListener('click', function(event){
+      if (sortDisclosure.open && !sortDisclosure.contains(event.target)) sortDisclosure.open = false;
+    });
+    document.addEventListener('keydown', function(event){
+      if (event.key === 'Escape' && sortDisclosure.open) {
+        sortDisclosure.open = false;
+        const summary = sortDisclosure.querySelector('.posts-sort-summary');
+        if (summary) summary.focus();
+      }
+    });
+  }
+
+  if (filterDisclosure) {
+    document.addEventListener('click', function(event){
+      if (filterDisclosure.open && !filterDisclosure.contains(event.target)) filterDisclosure.open = false;
+    });
+    document.addEventListener('keydown', function(event){
+      if (event.key === 'Escape' && filterDisclosure.open) {
+        filterDisclosure.open = false;
+        const summary = filterDisclosure.querySelector('.posts-filter-trigger');
+        if (summary) summary.focus();
+      }
+    });
+  }
+})();
+</script>

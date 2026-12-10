@@ -175,7 +175,11 @@ foreach ($pa['css'] ?? [] as $css_url) {
     <div id="adam-toast-root" aria-live="polite" aria-atomic="true" style="position:fixed;right:16px;bottom:20px;z-index:120000;pointer-events:none;"></div>
   </div>
 
-  <script src="/static/components/toast/toast.js" defer></script>
+<?php
+  $toastFile = defined('PUBLIC_PATH') ? PUBLIC_PATH . '/static/components/toast/toast.js' : '';
+  $toastVer = is_file($toastFile) ? filemtime($toastFile) : '';
+?>
+  <script src="/static/components/toast/toast.js?v=<?= $toastVer ?>" defer></script>
   <script src="/static/components/confirm/confirm.js" defer></script>
 
 <?php

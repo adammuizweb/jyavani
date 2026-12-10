@@ -411,7 +411,10 @@ $hasActiveQuery = $searchActive || $activeFilterCount > 0;
         <details class="settings-details audit-settings-guide"><summary><?= _e('Retention worker') ?></summary><div class="inner"><p><?= _e('Older access events are pruned asynchronously. Action audit events are not affected.') ?></p><code>php tools/prune-access-log.php</code></div></details>
       </div>
     </section>
-    <div class="audit-settings-actions"><button class="adam-button settings-floating-save" type="submit"><?= svg_ico('save') ?> <?= _e('Save logging settings') ?></button></div>
+    <div class="audit-settings-actions settings-floating-actions">
+      <span class="settings-floating-save-tip" data-unsaved-clean-title="<?= e(__('No changes to save')) ?>"><button class="adam-button settings-floating-save" type="submit"><?= svg_ico('save') ?> <?= _e('Save logging settings') ?></button></span>
+      <a class="adam-cancle settings-floating-back" href="<?= e(ADMIN_BASE_PATH . '/?page=admin/settings/index') ?>"><?= svg_ico('arrow-left') ?> <?= _e('Back') ?></a>
+    </div>
   </form>
   </div>
   <?php endif; ?>

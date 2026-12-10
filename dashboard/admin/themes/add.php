@@ -226,9 +226,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
           class="inpud"
         >
 
-        <label style="margin-top:.6rem;display:block">
-          <?=_e('Public path (optional)')?><br>
-          <input type="text" name="public_path" value="<?= htmlspecialchars($publicPath, ENT_QUOTES, 'UTF-8') ?>" class="inpud" placeholder="showcase/themes/example">
+        <div class="field-heading field-heading--spaced">
+          <label for="theme-add-public-path"><?=_e('Public path (optional)')?></label>
+          <span class="field-help"><button type="button" class="field-help__trigger" aria-label="<?= htmlspecialchars(__('What is a public path?'), ENT_QUOTES, 'UTF-8') ?>" aria-describedby="theme-add-public-path-help" aria-controls="theme-add-public-path-help" aria-expanded="false">?</button><span id="theme-add-public-path-help" class="field-help__tooltip" role="tooltip"><?= htmlspecialchars(__('A public path is the web address visitors use for this theme partial. Leave it empty for assignment-only partials.'), ENT_QUOTES, 'UTF-8') ?></span></span>
+        </div>
+        <label>
+          <input type="text" id="theme-add-public-path" name="public_path" value="<?= htmlspecialchars($publicPath, ENT_QUOTES, 'UTF-8') ?>" class="inpud" placeholder="showcase/themes/example">
           <small class="adam-muted"><?=_e('Nested public URL. Leave empty for assignment-only partials.')?></small>
         </label>
 
