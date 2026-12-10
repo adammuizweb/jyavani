@@ -1,8 +1,8 @@
 {
     "name": "Jyavani",
-    "version": "2.3.208",
-    "build": "2026-12-07",
-    "generated": "2026-12-10T08:54:30+00:00",
+    "version": "2.3.209",
+    "build": "2026-12-10",
+    "generated": "2026-12-10T09:02:44+00:00",
     "edition": "Phoenix",
     "php_required": "8.1",
     "mysql_required": "5.7",
@@ -17,7 +17,7 @@
         "distribution_id": "org.jyavani.php",
         "implementation_id": "org.jyavani.php.mysql",
         "name": "Jyavani PHP",
-        "version": "2.3.208",
+        "version": "2.3.209",
         "platform_contract": "1.0.0",
         "runtime": {
             "language": "PHP",
@@ -90,7 +90,7 @@
     "total_files": 636,
     "files": {
         "LICENSE": "4ba0e25eb85d7e6256fbcc3a86fa4909f8c20864884180bc7c8fbff658006ee2",
-        "VERSION": "f1374846264075566fb5ebdd39444d59ff0df360360f61f54892bf46f50a4634",
+        "VERSION": "4f79966f6c703c4427fc41a423703b4f314e2d8dcaf2f208d15aff5c00dddc44",
         "app/bootstrap_core.php": "7783f6d83706fc30d8fc5c2dc7fa105a012580cdda0f93d49bab7e0683fe257c",
         "app/bootstrap_theme.php": "b4794818ef020f45e6044490dda5683aab3a087c198627eae7ce517c942b1760",
         "app/controllers/ArchiveController.php": "de929fe2b4b9e0f4e169503e769e27fae2a95d06a4be734e2abc24b14d3b0924",
@@ -724,6 +724,6 @@
         "tools/promote-site-owner.php": "a5703cd1ec9f92ebbaeeda0c9f83445a01b73d52245d32c9e564a52bb094aa66",
         "tools/prune-access-log.php": "d4504706837cad2c5001d887c49d3bc07e4b941c416a3beb0ba1caad789d2e1f",
         "tools/publish-scheduled.php": "bd0c59590cd79e96c87edeaa9e0def6e9864b5c13fde4049426a7bc357726349",
-        "version.json": "3c93cb338da8cfd6cb8848da4578e2799bdf1ab63b1512900c8c320c95bb382d"
+        "version.json": "dd0985d91885aecf494652ff9cdc5f0e0a282edb662a0425360d7e4178af6fc2"
     }
 }
