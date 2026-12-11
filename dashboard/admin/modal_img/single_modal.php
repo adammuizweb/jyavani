@@ -218,7 +218,7 @@ if (!function_exists('modalimg_human_filesize')) {
       <div class="mdlib-actions">
         <button type="button" class="mdlib-btn" id="mdlib-back-btn"><?=_e('← Back to Gallery')?></button>
         <button type="button" class="mdlib-btn mdlib-btn-primary" id="mdlib-media-save-btn"><?= $reviewMode ? _e('Save and use') : _e('Save') ?></button>
-        <button type="button" class="mdlib-btn mdlib-btn-danger" id="mdlib-media-delete-btn"><?=_e('Delete')?></button>
+        <?php if (!$reviewMode): ?><button type="button" class="mdlib-btn mdlib-btn-danger" id="mdlib-media-delete-btn"><?=_e('Delete')?></button><?php endif; ?>
       </div>
     </form>
   </div>

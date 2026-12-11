@@ -337,6 +337,9 @@ function media_extension_context(array $input = [], array $defaults = []): array
     $selectionMode = $source['selection_mode'] ?? 'immediate';
     $selectionMode = is_string($selectionMode) && in_array($selectionMode, ['immediate', 'review'], true)
         ? $selectionMode : 'immediate';
+    $flag = static function (mixed $value): bool {
+        return $value === true || $value === 1 || $value === '1' || $value === 'true';
+    };
 
     return [
         'schema' => 2,
@@ -346,6 +349,11 @@ function media_extension_context(array $input = [], array $defaults = []): array
         'field' => $value('field'),
         'content_locale' => $value('content_locale', 32),
         'selection_mode' => $selectionMode,
+        // Management actions are opt-in for trusted full-detail surfaces. Picker
+        // contexts remain selection-only unless an internal caller explicitly
+        // enables them; request query parameters never populate these flags.
+        'allow_edit' => $flag($source['allow_edit'] ?? false),
+        'allow_delete' => $flag($source['allow_delete'] ?? false),
     ];
 }
 

@@ -1,14 +1,14 @@
 {
     "name": "Jyavani",
-    "version": "2.3.209",
-    "build": "2026-12-10",
-    "changelog": "Polish dashboard content lists and settings forms with richer filtering, sorting, bulk category actions, and safer Save controls.",
+    "version": "2.3.210",
+    "build": "2026-12-11",
+    "changelog": "Separate media-picker selection actions from media-management actions and improve upload-preview button consistency.",
     "edition": "Phoenix",
     "php_required": "8.1",
     "mysql_required": "5.7",
     "author": "Adam Muiz",
     "homepage": "https://jyavani.com",
-    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.3.209",
+    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.3.210",
     "product": {
         "schema_version": 1,
         "id": "org.jyavani",
@@ -20,7 +20,7 @@
         "distribution_id": "org.jyavani.php",
         "implementation_id": "org.jyavani.php.mysql",
         "name": "Jyavani PHP",
-        "version": "2.3.209",
+        "version": "2.3.210",
         "platform_contract": "1.0.0",
         "runtime": {
             "language": "PHP",

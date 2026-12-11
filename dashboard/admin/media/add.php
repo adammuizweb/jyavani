@@ -31,6 +31,8 @@ $mediaContext = media_picker_context_from_request($_GET, [
     'surface' => 'admin.media.upload',
     'consumer' => 'core',
     'content_locale' => function_exists('content_default_locale') ? content_default_locale() : null,
+    'allow_edit' => true,
+    'allow_delete' => true,
 ]);
 ?>
 <section class="media-uploader">
@@ -85,6 +87,8 @@ $mediaContext = media_picker_context_from_request($_GET, [
   const browseBtn = document.getElementById('browse-btn');
   const progressWrap = document.getElementById('upload-progress');
   const previewWrap = document.getElementById('preview-container');
+  const editLabel = <?= json_encode(__('Edit')) ?>;
+  const deleteLabel = <?= json_encode(__('Delete')) ?>;
 
   if (!dz || !fileInput || !browseBtn || !progressWrap || !previewWrap) return;
 
@@ -284,8 +288,8 @@ $mediaContext = media_picker_context_from_request($_GET, [
           ${escapeHtml((media && (media.title || media.filename)) || '')}
         </div>
         <div style="display:flex;gap:6px;align-items:center">
-          <button class="edit-btn" type="button">Edit</button>
-          <button class="remove-btn" type="button" title="<?=_e('Delete from server')?>">Del</button>
+          <button class="edit-btn" type="button">${escapeHtml(editLabel)}</button>
+          <button class="remove-btn" type="button" title="<?= _e('Delete from server') ?>">${escapeHtml(deleteLabel)}</button>
         </div>
       </div>
     `;

@@ -2337,15 +2337,26 @@ html.theme-dark .adam-modal{
   max-width: 82px;
 }
 .thumb .meta button{
-  border:0;
-  background:transparent;
-  color: var(--adam-primary);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:30px;
+  border:1px solid var(--adam-border-2);
+  background:var(--adam-card);
+  color:var(--adam-text-2);
   cursor:pointer;
-  padding: 4px 6px;
+  padding: 5px 9px;
   border-radius: 8px;
-  font-size: .85rem;
+  font: inherit;
+  font-size: .78rem;
+  font-weight: 750;
+  line-height:1;
 }
-.thumb .meta button:hover{ background: var(--adam-primary-soft); }
+.thumb .meta button:hover{ background: var(--adam-surface-3); }
+.thumb .meta .edit-btn{ border-color:rgba(37,99,235,.3); color:var(--adam-primary); }
+.thumb .meta .edit-btn:hover{ background:var(--adam-primary-soft); }
+.thumb .meta .remove-btn{ border-color:var(--adam-danger); background:var(--adam-danger); color:#fff; }
+.thumb .meta .remove-btn:hover{ background:var(--adam-danger-600); }
 
 /* ============================
    MDLIB — shared modal CSS (modal_file + modal_img)
@@ -2857,17 +2868,14 @@ html.theme-dark .mdlib-actions{ border-top: 1px solid rgba(255,255,255,0.08); }
 }
 .mdlib-preview-actions{
   display:flex;
+  flex-wrap:wrap;
+  align-items:center;
   gap:6px;
   margin-top: 6px;
 }
 .mdlib-btn-edit{
-  border:0;
-  background:transparent;
-  color: var(--adam-primary);
-  cursor:pointer;
-  padding: 4px 6px;
-  border-radius: 8px;
-  font-size:.85rem;
+  border-color:rgba(37,99,235,.3);
+  color:var(--adam-primary);
 }
 .mdlib-btn-edit:hover{ background: var(--adam-primary-soft); }
 

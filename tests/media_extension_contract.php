@@ -35,11 +35,15 @@ $context = media_picker_context_from_request([
     'media_resource_id' => '42', 'media_field' => 'featured', 'media_content_locale' => 'pt-BR',
     'media_selection_mode' => 'review',
 ]);
-$check($context === ['schema' => 2, 'surface' => 'admin.content.editor', 'consumer' => 'post', 'resource_id' => 42, 'field' => 'featured', 'content_locale' => 'pt-BR', 'selection_mode' => 'review'],
+$check($context === ['schema' => 2, 'surface' => 'admin.content.editor', 'consumer' => 'post', 'resource_id' => 42, 'field' => 'featured', 'content_locale' => 'pt-BR', 'selection_mode' => 'review', 'allow_edit' => false, 'allow_delete' => false],
     'picker context has a stable validated structure');
 $invalid = media_extension_context(['surface' => '../bad', 'consumer' => str_repeat('x', 101), 'selection_mode' => 'later']);
 $check($invalid['surface'] === 'media' && $invalid['consumer'] === null && $invalid['selection_mode'] === 'immediate',
     'unsafe context values and selection modes fail to bounded defaults');
+$managed = media_extension_context(['surface' => 'admin.media.detail'], ['allow_edit' => true, 'allow_delete' => true]);
+$check($managed['allow_edit'] === true && $managed['allow_delete'] === true
+    && media_picker_context_from_request(['media_allow_edit' => '1', 'media_allow_delete' => '1'])['allow_edit'] === false,
+    'management capabilities are trusted defaults and cannot be enabled through picker query parameters');
 $pickerQuery = media_picker_query($context, 'picker-123');
 $check(str_contains($pickerQuery, 'media_resource_id=42') && str_contains($pickerQuery, 'media_content_locale=pt-BR')
     && str_contains($pickerQuery, 'media_selection_mode=review') && str_contains($pickerQuery, 'media_picker_id=picker-123'),
@@ -473,6 +477,12 @@ $check(str_contains($modalDetail, "\$reviewMode ? _e('Save and use')")
     && !str_contains($modalDetail, 'mdlib-media-use-btn')
     && str_contains($modalList, 'media_admin_list_badges('),
     'review details use one unambiguous save-and-use action and media cards expose extension badges');
+$check(str_contains($modalUpload, 'const allowEdit = <?= json_encode($allowEdit) ?>')
+    && str_contains($modalUpload, 'const allowDelete = <?= json_encode($allowDelete) ?>')
+    && str_contains($modalUpload, 'allowEdit ?') && str_contains($modalUpload, 'allowDelete ?')
+    && str_contains($modalUpload, 'mdlib-btn-delete')
+    && preg_match('/if \(!\$reviewMode\): \?><button[^>]+id="mdlib-media-delete-btn"/s', $modalDetail) === 1,
+    'picker upload and review-detail surfaces keep media management actions opt-in');
 $pickerMessageSources = $modalUpload . $modalList . $modalDetail . $modalIndex;
 $check(!preg_match('/postMessage\([^\n]+,\s*[\'\"]\*[\'\"]\)/', $pickerMessageSources)
     && substr_count($pickerMessageSources, 'window.location.origin') >= 4

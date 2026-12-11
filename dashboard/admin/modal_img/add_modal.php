@@ -28,6 +28,8 @@ $mediaContext = isset($mediaContext) && is_array($mediaContext)
     ? media_extension_context($mediaContext)
     : media_picker_context_from_request($_GET, ['surface' => 'admin.media.modal']);
 $mediaPickerId = isset($mediaPickerId) ? $mediaPickerId : media_picker_id_from_request($_GET);
+$allowEdit = !empty($mediaContext['allow_edit']);
+$allowDelete = !empty($mediaContext['allow_delete']);
 
 ?>
 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
@@ -88,6 +90,8 @@ $mediaPickerId = isset($mediaPickerId) ? $mediaPickerId : media_picker_id_from_r
   const accessScopeEl = document.getElementById('mdlib-access-scope');
   const downloadableEl = document.getElementById('mdlib-is-downloadable');
   const reviewMode = <?= json_encode($mediaContext['selection_mode'] === 'review') ?>;
+  const allowEdit = <?= json_encode($allowEdit) ?>;
+  const allowDelete = <?= json_encode($allowDelete) ?>;
   const mediaPickerId = <?= json_encode($mediaPickerId) ?>;
 
   if (!dropzone || !fileInput || !browseBtn || !progressWrap || !previewWrap) return;
@@ -366,6 +370,8 @@ $mediaPickerId = isset($mediaPickerId) ? $mediaPickerId : media_picker_id_from_r
     const showAccessScope = !(visibility === 'public' && scope === 'public');
 
     const useButton = reviewMode ? '<button class="mdlib-btn mdlib-btn-use" type="button">' + <?= json_encode(__('Use')) ?> + '</button>' : '';
+    const editButton = allowEdit ? '<button class="mdlib-btn mdlib-btn-edit" type="button">' + <?= json_encode(__('Edit')) ?> + '</button>' : '';
+    const deleteButton = allowDelete ? '<button class="mdlib-btn mdlib-btn-danger mdlib-btn-delete" type="button">' + <?= json_encode(__('Delete')) ?> + '</button>' : '';
     box.innerHTML = `
       <img src="${escapeHtml(url)}" alt="${escapeHtml(media && (media.alt || media.title) || '')}">
       <div class="mdlib-preview-meta">
@@ -376,8 +382,8 @@ $mediaPickerId = isset($mediaPickerId) ? $mediaPickerId : media_picker_id_from_r
         </div>
         <div class="mdlib-preview-actions">
           ${useButton}
-          <button class="mdlib-btn-edit" type="button">Edit</button>
-          <button class="mdlib-btn-danger" type="button">Del</button>
+          ${editButton}
+          ${deleteButton}
         </div>
       </div>
     `;
@@ -387,7 +393,7 @@ $mediaPickerId = isset($mediaPickerId) ? $mediaPickerId : media_picker_id_from_r
 
     box.querySelector('.mdlib-btn-use')?.addEventListener('click', function(){ useMedia(media); });
 
-    box.querySelector('.mdlib-btn-edit').addEventListener('click', function(){
+    box.querySelector('.mdlib-btn-edit')?.addEventListener('click', function(){
       const id = box.dataset.mediaId || (media && media.id);
       if (!id) return;
 
@@ -410,7 +416,7 @@ $mediaPickerId = isset($mediaPickerId) ? $mediaPickerId : media_picker_id_from_r
       window.open(link, '_blank');
     });
 
-    box.querySelector('.mdlib-btn-danger').addEventListener('click', async function(){
+    box.querySelector('.mdlib-btn-delete')?.addEventListener('click', async function(){
       const ok = await uiAsk('danger', {
         title: <?= json_encode(__('Move media to trash')) ?>,
         message: '<?=__('This media will be moved to trash. Continue?')?>',

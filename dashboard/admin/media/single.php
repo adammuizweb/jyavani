@@ -75,6 +75,8 @@ $mediaContext = media_picker_context_from_request($_GET, [
     'consumer' => 'core',
     'resource_id' => $id,
     'content_locale' => function_exists('content_default_locale') ? content_default_locale() : null,
+    'allow_edit' => true,
+    'allow_delete' => true,
 ]);
 $mediaData = media_filter_data($pdo, $r, $mediaContext, true);
 $displayClientUrl = (string)($mediaData['url'] ?? '');
