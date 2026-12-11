@@ -370,6 +370,7 @@ $allowDelete = !empty($mediaContext['allow_delete']);
     const showAccessScope = !(visibility === 'public' && scope === 'public');
 
     const useButton = reviewMode ? '<button class="mdlib-btn mdlib-btn-use" type="button">' + <?= json_encode(__('Use')) ?> + '</button>' : '';
+    const detailButton = reviewMode ? '<button class="mdlib-btn mdlib-btn-detail" type="button">' + <?= json_encode(__('Detail')) ?> + '</button>' : '';
     const editButton = allowEdit ? '<button class="mdlib-btn mdlib-btn-edit" type="button">' + <?= json_encode(__('Edit')) ?> + '</button>' : '';
     const deleteButton = allowDelete ? '<button class="mdlib-btn mdlib-btn-danger mdlib-btn-delete" type="button">' + <?= json_encode(__('Delete')) ?> + '</button>' : '';
     box.innerHTML = `
@@ -382,6 +383,7 @@ $allowDelete = !empty($mediaContext['allow_delete']);
         </div>
         <div class="mdlib-preview-actions">
           ${useButton}
+          ${detailButton}
           ${editButton}
           ${deleteButton}
         </div>
@@ -393,7 +395,7 @@ $allowDelete = !empty($mediaContext['allow_delete']);
 
     box.querySelector('.mdlib-btn-use')?.addEventListener('click', function(){ useMedia(media); });
 
-    box.querySelector('.mdlib-btn-edit')?.addEventListener('click', function(){
+    function openMediaDetail(){
       const id = box.dataset.mediaId || (media && media.id);
       if (!id) return;
 
@@ -414,7 +416,13 @@ $allowDelete = !empty($mediaContext['allow_delete']);
       }
 
       window.open(link, '_blank');
+    }
+
+    box.querySelector('.mdlib-btn-detail')?.addEventListener('click', function(event){
+      event.stopPropagation();
+      openMediaDetail();
     });
+    box.querySelector('.mdlib-btn-edit')?.addEventListener('click', openMediaDetail);
 
     box.querySelector('.mdlib-btn-delete')?.addEventListener('click', async function(){
       const ok = await uiAsk('danger', {

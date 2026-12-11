@@ -57,6 +57,20 @@ $page     = max(1, (int)($_GET['p'] ?? 1));
 $perPageOptions = [20, 50, 100, 200];
 $requestedPerPage = (int)($_GET['per_page'] ?? 20);
 $per_page = in_array($requestedPerPage, $perPageOptions, true) ? $requestedPerPage : 20;
+$mediaContext = media_extension_context([
+    'content_locale' => $_GET['media_content_locale'] ?? null,
+], [
+    'surface' => 'admin.media.list',
+    'consumer' => 'core',
+]);
+$filteredMediaContext = apply_filters('media_admin_list_context', $mediaContext, (int)$uid, $pdo);
+if (is_array($filteredMediaContext)) {
+    $filteredMediaContext = media_extension_context($filteredMediaContext, $mediaContext);
+    foreach (['schema', 'surface', 'consumer', 'resource_id', 'field', 'selection_mode', 'allow_edit', 'allow_delete'] as $key) {
+        $filteredMediaContext[$key] = $mediaContext[$key];
+    }
+    $mediaContext = $filteredMediaContext;
+}
 
 $where = ['is_deleted = 0'];
 $where[] = '(' . ($readCondition['sql'] ?? '0=1') . ')';
@@ -103,6 +117,8 @@ if ($total > 0) {
         $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
         $stmt->execute();
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $filteredRows = apply_filters('media_admin_list_rows', $rows, $mediaContext, $pdo);
+        $rows = media_filter_authorized_rows($rows, $filteredRows);
     } catch (Throwable $e) {
         error_log('media/list rows error: ' . $e->getMessage());
         $rows = [];
@@ -133,7 +149,7 @@ if (!function_exists('build_pagination_items')) {
 
 $paging_items = build_pagination_items($page, $total_pages, 9);
 ?>
-<div class="media-list">
+<div class="media-list" data-media-content-locale="<?= e((string)($mediaContext['content_locale'] ?? '')) ?>">
   <div class="controls">
     <label class="check-row"><input type="checkbox" id="select-all" class="select-all adam-choice adam-choice--danger"> <span class="small"><?= _e('Select all') ?></span></label>
 
@@ -156,6 +172,8 @@ $paging_items = build_pagination_items($page, $total_pages, 9);
         <?php endforeach; ?>
       </select>
     </label>
+
+    <?php do_action('media_admin_list_filters', $mediaContext, $pdo); ?>
 
     <input type="text" id="media-search" class="search" placeholder="<?= _e('Search title / filename / caption') ?>" value="<?= e($search) ?>" style="margin-left:12px;">
     <button id="media-search-btn" class="btn"><?= _e('Search') ?></button>
@@ -184,19 +202,21 @@ $paging_items = build_pagination_items($page, $total_pages, 9);
             $isDownloadable = (int)($r['is_downloadable'] ?? 1);
             $isPrivate = ($visibility === 'private');
             $showAccessScope = !($visibility === 'public' && $accessScope === 'public');
-            $mediaData = media_filter_data($pdo, $r, ['surface' => 'admin.media.list', 'consumer' => 'core'], true);
+            $mediaData = media_filter_data($pdo, $r, $mediaContext, true);
             $clientUrl = (string)($mediaData['url'] ?? '');
+            $extensionBadges = media_admin_list_badges($pdo, $mediaData, $r, $mediaContext);
           ?>
           <tr data-id="<?= (int)$r['id'] ?>" data-visibility="<?= e($visibility) ?>" data-access-scope="<?= e($accessScope) ?>">
             <td><input type="checkbox" class="row-checkbox adam-choice adam-choice--danger" value="<?= (int)$r['id'] ?>"></td>
             <td>
-              <img src="<?= e($clientUrl) ?>" alt="<?= e($r['alt']) ?>" class="media-thumb">
+              <img src="<?= e($clientUrl) ?>" alt="<?= e($mediaData['alt'] ?? '') ?>" class="media-thumb">
             </td>
             <td>
-              <div style="font-weight:600"><?= e($r['title']) ?></div>
-              <div class="small"><?= e($r['filename']) ?></div>
-              <?php if ($hasVisibility): ?>
+              <div style="font-weight:600"><?= e($mediaData['title'] ?? '') ?></div>
+              <div class="small"><?= e($mediaData['filename'] ?? '') ?></div>
+              <?php if ($hasVisibility || $extensionBadges !== []): ?>
               <div class="asset-list-badges">
+                <?php if ($hasVisibility): ?>
                 <span class="badge asset-list-badge <?= $isPrivate ? 'badge--warn' : 'badge--ok' ?>"><?= e(strtoupper($visibility)) ?></span>
                 <?php if ($showAccessScope): ?>
                   <span class="badge asset-list-badge badge--info"><?= e(content_access_scope_label($accessScope)) ?></span>
@@ -204,6 +224,10 @@ $paging_items = build_pagination_items($page, $total_pages, 9);
                 <?php if (!$isDownloadable): ?>
                   <span class="badge asset-list-badge badge--danger"><?=__('NO DOWNLOAD')?></span>
                 <?php endif; ?>
+                <?php endif; ?>
+                <?php foreach ($extensionBadges as $badge): ?>
+                  <span class="badge asset-list-badge badge--<?= e($badge['tone']) ?>"><?= e($badge['label']) ?></span>
+                <?php endforeach; ?>
               </div>
               <?php endif; ?>
             </td>
@@ -212,7 +236,8 @@ $paging_items = build_pagination_items($page, $total_pages, 9);
               <?php if (!empty($r['width']) && !empty($r['height'])): ?>
                 <div class="small"><?=_e('Dim:')?> <?= (int)$r['width'] ?>×<?= (int)$r['height'] ?></div>
               <?php endif; ?>
-              <div class="small"><?=_e('Caption:')?> <?= nl2br(e($r['caption'])) ?></div>
+              <div class="small"><?=_e('Caption:')?> <?= nl2br(e($mediaData['caption'] ?? '')) ?></div>
+              <div class="small"><code><?= e($clientUrl) ?></code></div>
             </td>
             <td>
               <button class="btn btn-open" data-id="<?= (int)$r['id'] ?>"><?=_e('Open')?></button>
@@ -309,9 +334,22 @@ $paging_items = build_pagination_items($page, $total_pages, 9);
   }
 
   function openSingleById(id) {
-    const url = '<?= ADMIN_BASE_PATH ?>/admin/media/single.php?id=' + encodeURIComponent(id);
-    if (window.adamModalOpen) window.adamModalOpen(url, { maxWidth: '800px' });
-    else window.open(url, '_blank');
+    const url = new URL('<?= ADMIN_BASE_PATH ?>/admin/media/single.php', window.location.origin);
+    url.searchParams.set('id', id);
+    const locale = currentMediaContentLocale();
+    if (locale) {
+      url.searchParams.set('media_content_locale', locale);
+      url.searchParams.set('media_consumer', 'media-list');
+    }
+    if (window.adamModalOpen) window.adamModalOpen(url.toString(), { maxWidth: '800px' });
+    else window.open(url.toString(), '_blank');
+  }
+
+  function currentMediaContentLocale() {
+    const select = document.querySelector('[name="media_content_locale"]');
+    if (select && typeof select.value === 'string') return select.value;
+    const list = document.querySelector('.media-list');
+    return list ? (list.dataset.mediaContentLocale || '') : '';
   }
 
   async function reloadListFragment(q = '', p = 1, silent = false, requestedPerPage = null) {
@@ -323,7 +361,8 @@ $paging_items = build_pagination_items($page, $total_pages, 9);
       if (window.mediaUi && typeof window.mediaUi.refreshListPanel === 'function') {
         return window.mediaUi.refreshListPanel({ silent: silent, q: q, page: p, perPage: perPage });
       }
-      const url = '<?= ADMIN_BASE_PATH ?>/admin/media/list.php?q=' + encodeURIComponent(q) + '&p=' + encodeURIComponent(p) + '&per_page=' + encodeURIComponent(perPage) + (v ? '&v=' + encodeURIComponent(v) : '') + '&_ts=' + Date.now();
+      const locale = currentMediaContentLocale();
+      const url = '<?= ADMIN_BASE_PATH ?>/admin/media/list.php?q=' + encodeURIComponent(q) + '&p=' + encodeURIComponent(p) + '&per_page=' + encodeURIComponent(perPage) + (v ? '&v=' + encodeURIComponent(v) : '') + (locale ? '&media_content_locale=' + encodeURIComponent(locale) : '') + '&_ts=' + Date.now();
       const requestId = ++listRequestSequence;
       if (listController) listController.abort();
       listController = typeof AbortController === 'function' ? new AbortController() : null;
@@ -437,7 +476,7 @@ $paging_items = build_pagination_items($page, $total_pages, 9);
       const checked = t.checked;
       document.querySelectorAll('.row-checkbox').forEach(cb => cb.checked = checked);
     }
-    if (t.matches('#visibility-filter, #media-per-page')) {
+    if (t.matches('#visibility-filter, #media-per-page, [name="media_content_locale"]')) {
       reloadListFragment(currentQ(), 1, false);
     }
   }, false);

@@ -1,8 +1,8 @@
 {
     "name": "Jyavani",
-    "version": "2.3.211",
+    "version": "2.3.212",
     "build": "2026-12-11",
-    "generated": "2026-12-11T06:50:22+00:00",
+    "generated": "2026-12-11T11:14:50+00:00",
     "edition": "Phoenix",
     "php_required": "8.1",
     "mysql_required": "5.7",
@@ -17,7 +17,7 @@
         "distribution_id": "org.jyavani.php",
         "implementation_id": "org.jyavani.php.mysql",
         "name": "Jyavani PHP",
-        "version": "2.3.211",
+        "version": "2.3.212",
         "platform_contract": "1.0.0",
         "runtime": {
             "language": "PHP",
@@ -90,7 +90,7 @@
     "total_files": 636,
     "files": {
         "LICENSE": "4ba0e25eb85d7e6256fbcc3a86fa4909f8c20864884180bc7c8fbff658006ee2",
-        "VERSION": "b26cf65daee732cc148df0834f7e53a0b2669d6e86dca13b248c19fb1e7000c2",
+        "VERSION": "5279f6977a16a9343e2ded9e1c2a5f328a3f6adf804c464bad3518c35565f9b2",
         "app/bootstrap_core.php": "7783f6d83706fc30d8fc5c2dc7fa105a012580cdda0f93d49bab7e0683fe257c",
         "app/bootstrap_theme.php": "b4794818ef020f45e6044490dda5683aab3a087c198627eae7ce517c942b1760",
         "app/controllers/ArchiveController.php": "de929fe2b4b9e0f4e169503e769e27fae2a95d06a4be734e2abc24b14d3b0924",
@@ -228,10 +228,10 @@
         "dashboard/admin/media/add.php": "890894547101cfcba53b8bd17b9428e02bfe6256e36cc747c481702879f37604",
         "dashboard/admin/media/delete.php": "1f32413818c50bd9a8fc4b8d15c518749d374de58c88249ac74900363e1c24b8",
         "dashboard/admin/media/delete_bulk.php": "ce7c2ee3a9a2c953686f7be1945b8759a2bb48935a26411b916ee3772e2350a3",
-        "dashboard/admin/media/index.php": "72bdfd9fa2dcdf24307f4ae7c550f729a2e9845c661e61aadf7c0311e50a34c7",
-        "dashboard/admin/media/list.php": "429464405ca343a0d6537b4e667559c916dd3804d61edf69c0cf7e5fefb4ec82",
+        "dashboard/admin/media/index.php": "97774bb6a31b80b199935ef9e159bc9939ebb91a3e97c74d915a7ee37188b954",
+        "dashboard/admin/media/list.php": "98ffff16b9796a158f737ff01191f2d7d34145395ba022d2cde01ac0b36e9055",
         "dashboard/admin/media/save.php": "c5b53e9aadf72d6936a4195233309772c7831f2511098b584e5e2b92254e8c62",
-        "dashboard/admin/media/single.php": "fcebdba883ce55a9d7a244e8deebcb184a037622fb6080d2e4ddc369551f6900",
+        "dashboard/admin/media/single.php": "70370c64720742633484ced812515ff68e0de27f25f7b03de11c620337ed17e0",
         "dashboard/admin/menus/delete.php": "33ea0c8571e49851f4804db24f3a0a4e76e844d25b26e45729fd52dfa6132573",
         "dashboard/admin/menus/index.php": "7ef4c38abb585570604485ecac613fcf1c6f4e81eb3e6b7dd97c54e3a0d532ab",
         "dashboard/admin/menus/item_url.php": "b15d59beaf4ac74f4992e21ae4da78b980785090fad8e6dbdcfc72e0903234ba",
@@ -243,7 +243,7 @@
         "dashboard/admin/modal_file/list_modal.php": "1643dfba47cdc5ba23bf5d0e7e6b49e8df5ee6bf64ba87b028cd68c247f8cdeb",
         "dashboard/admin/modal_file/save.php": "9c904718482f4a05663f160252cfb793156a4511f955a2891f082517e859c07e",
         "dashboard/admin/modal_file/single_modal.php": "361598432d12ee20e372d50da6c4371d99d3606ba8815ec6d9671021caae50e0",
-        "dashboard/admin/modal_img/add_modal.php": "65c16cda418693ef4d339d1d2b3c91d6758d9628b4b75c9ae50bb92c8c439ddd",
+        "dashboard/admin/modal_img/add_modal.php": "aab8becd549f419ce367cee52d0fdb6c12520c76f6dc2ed656d0d6a57fb67399",
         "dashboard/admin/modal_img/delete.php": "4ababb5dd04b62bd3651a93bb2b77b5a6b3268f526483ad167256693f5d5ff40",
         "dashboard/admin/modal_img/index.php": "20b7599d8813985d6d71af1b7373924beb34a24bb1c36a6f731be4ae428c255c",
         "dashboard/admin/modal_img/list_modal.php": "b4ff5c85c52d9ab4f5dd6be71488dcf1849e4cd28ccabff308c98116e62b170d",
@@ -724,6 +724,6 @@
         "tools/promote-site-owner.php": "a5703cd1ec9f92ebbaeeda0c9f83445a01b73d52245d32c9e564a52bb094aa66",
         "tools/prune-access-log.php": "d4504706837cad2c5001d887c49d3bc07e4b941c416a3beb0ba1caad789d2e1f",
         "tools/publish-scheduled.php": "bd0c59590cd79e96c87edeaa9e0def6e9864b5c13fde4049426a7bc357726349",
-        "version.json": "0eafc9ca4af52c40f64a3856a8d5a58215b393a7716cc8fd3db14e14f88df711"
+        "version.json": "df99083561f7158d61c306fe6714bf494e535b82084b2bad6f445ecf047dd51c"
     }
 }

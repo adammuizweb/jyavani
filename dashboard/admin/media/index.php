@@ -161,6 +161,11 @@ if (!empty($page_toasts) && function_exists('adiwira_bootstrap_toasts_script')) 
       : (perPageEl ? parseInt(perPageEl.value || '20', 10) : 20);
     const perPage = [20, 50, 100, 200].includes(requestedPerPage) ? requestedPerPage : 20;
 
+    const localeEl = panel.querySelector('[name="media_content_locale"]');
+    const mediaContentLocale = localeEl
+      ? (localeEl.value || '').trim()
+      : ((panel.querySelector('.media-list')?.dataset.mediaContentLocale || '').trim());
+
     const activePageEl = panel.querySelector('.media-pagination strong');
     const requestedPage = opts.page != null ? parseInt(String(opts.page), 10) : NaN;
     const p = forcePage1
@@ -174,6 +179,7 @@ if (!empty($page_toasts) && function_exists('adiwira_bootstrap_toasts_script')) 
       + '&p=' + encodeURIComponent((Number.isFinite(p) && p > 0) ? p : 1)
       + '&per_page=' + encodeURIComponent(perPage)
       + (v ? '&v=' + encodeURIComponent(v) : '')
+      + (mediaContentLocale ? '&media_content_locale=' + encodeURIComponent(mediaContentLocale) : '')
       + '&_ts=' + Date.now();
 
     try {
@@ -202,6 +208,12 @@ if (!empty($page_toasts) && function_exists('adiwira_bootstrap_toasts_script')) 
       } else {
         panel.innerHTML = html;
       }
+      try {
+        const pageUrl = new URL(window.location.href);
+        if (mediaContentLocale) pageUrl.searchParams.set('media_content_locale', mediaContentLocale);
+        else pageUrl.searchParams.delete('media_content_locale');
+        history.replaceState(null, '', pageUrl.toString());
+      } catch(e) {}
     } catch (err) {
       if (err && err.name === 'AbortError') return;
       console.error('refreshListPanel error:', err);

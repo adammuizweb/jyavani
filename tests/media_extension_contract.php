@@ -319,6 +319,7 @@ $modalUpload = (string)file_get_contents($root . '/dashboard/admin/modal_img/add
 $upload = (string)file_get_contents($root . '/dashboard/admin/upload_image.php');
 $save = (string)file_get_contents($root . '/dashboard/admin/media/save.php');
 $fullList = (string)file_get_contents($root . '/dashboard/admin/media/list.php');
+$fullMediaIndex = (string)file_get_contents($root . '/dashboard/admin/media/index.php');
 $schema = (string)file_get_contents($root . '/schema/default.sql');
 $migration = (string)file_get_contents($root . '/schema/migrations/023-post-featured-media.sql');
 $hashMigration = (string)file_get_contents($root . '/schema/migrations/024-media-content-hash.sql');
@@ -349,6 +350,25 @@ $check(str_contains($detail, 'media_picker_context_from_request($_GET')
     && str_contains($detail, 'name="media_<?= htmlspecialchars($key')
     && str_contains($detail, 'content_default_locale()'),
     'full detail validates request context and preserves it through metadata save');
+$check(str_contains($fullList, "apply_filters('media_admin_list_context'")
+    && str_contains($fullList, "do_action('media_admin_list_filters'")
+    && str_contains($fullList, "apply_filters('media_admin_list_rows'")
+    && str_contains($fullList, 'media_filter_authorized_rows($rows, $filteredRows)')
+    && str_contains($fullList, 'media_admin_list_badges($pdo, $mediaData, $r, $mediaContext)'),
+    'full Media List exposes validated context, controls, authorized row decoration, and badge hooks');
+$check(str_contains($fullList, "'surface' => 'admin.media.list'")
+    && str_contains($fullList, "'content_locale' => \$_GET['media_content_locale'] ?? null")
+    && str_contains($fullList, "[name=\"media_content_locale\"]")
+    && str_contains($fullList, "url.searchParams.set('media_consumer', 'media-list')")
+    && str_contains($fullMediaIndex, "'&media_content_locale='")
+    && str_contains($fullMediaIndex, "pageUrl.searchParams.set('media_content_locale'"),
+    'Media List preserves its validated content locale through fragments, history, pagination, and details');
+$check(str_contains($fullList, "e(\$mediaData['title'] ?? '')")
+    && str_contains($fullList, "e(\$mediaData['alt'] ?? '')")
+    && str_contains($fullList, "e(\$mediaData['caption'] ?? '')")
+    && str_contains($detail, "\$mediaData['title'] ?? ''")
+    && str_contains($detail, "\$mediaData['alt'] ?? ''"),
+    'Media List and detail presentation consume the locale-aware safe media projection');
 $check(substr_count($fullUpload . $modalUpload, '<div data-media-extension-fields>') === 2
     && substr_count($fullUpload . $modalUpload, 'appendMediaExtensionFields(fd)') === 4
     && substr_count($fullUpload . $modalUpload, "reserved = new Set(['image','auto_save','csrf_token'") === 2
@@ -469,10 +489,13 @@ $check(str_contains($modalList, 'data-extensions=') && substr_count($modalScript
     && str_contains($modalList, 'JSON.parse') && str_contains($modalIndex, 'JSON.parse'),
     'modal gallery and normalized insert payloads carry safe media extensions');
 $check(str_contains($modalUpload, 'if (!reviewMode) useMedia(media)')
-    && str_contains($modalUpload, 'mdlib-btn-use') && str_contains($modalDetail, 'if (reviewMode)')
+    && str_contains($modalUpload, 'mdlib-btn-use') && str_contains($modalUpload, 'mdlib-btn-detail')
+    && str_contains($modalUpload, "const detailButton = reviewMode ?")
+    && str_contains($modalUpload, "box.querySelector('.mdlib-btn-detail')?.addEventListener")
+    && str_contains($modalDetail, 'if (reviewMode)')
     && str_contains($modalDetail, 'j.media || Object.assign({}, currentMedia')
     && str_contains($modalDetail, "broadcast('media:insert'") && str_contains($modalList, "\$reviewMode ? _e('Use')"),
-    'review mode keeps uploads open for explicit use and detail save inserts refreshed media');
+    'review mode keeps uploads open for explicit use or detail editing and detail save inserts refreshed media');
 $check(str_contains($modalDetail, "\$reviewMode ? _e('Save and use')")
     && !str_contains($modalDetail, 'mdlib-media-use-btn')
     && str_contains($modalList, 'media_admin_list_badges('),
