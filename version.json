@@ -1,14 +1,14 @@
 {
     "name": "Jyavani",
-    "version": "2.3.210",
+    "version": "2.3.211",
     "build": "2026-12-11",
-    "changelog": "Separate media-picker selection actions from media-management actions and improve upload-preview button consistency.",
+    "changelog": "Add edge padding to uploaded media preview metadata for clearer card spacing.",
     "edition": "Phoenix",
     "php_required": "8.1",
     "mysql_required": "5.7",
     "author": "Adam Muiz",
     "homepage": "https://jyavani.com",
-    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.3.210",
+    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.3.211",
     "product": {
         "schema_version": 1,
         "id": "org.jyavani",
@@ -20,7 +20,7 @@
         "distribution_id": "org.jyavani.php",
         "implementation_id": "org.jyavani.php.mysql",
         "name": "Jyavani PHP",
-        "version": "2.3.210",
+        "version": "2.3.211",
         "platform_contract": "1.0.0",
         "runtime": {
             "language": "PHP",

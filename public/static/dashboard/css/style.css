@@ -2837,6 +2837,7 @@ html.theme-dark .mdlib-actions{ border-top: 1px solid rgba(255,255,255,0.08); }
 /* image modal: vertical card */
 #mdlib-preview-container .mdlib-preview-card{ width:140px; overflow:hidden; }
 #mdlib-preview-container .mdlib-preview-card img{ width:100%; height:90px; object-fit:cover; display:block; }
+#mdlib-preview-container .mdlib-preview-meta{ padding:10px; }
 
 /* file modal: horizontal card */
 #mdlib-preview-wrap .mdlib-preview-card{
