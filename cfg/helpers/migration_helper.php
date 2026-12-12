@@ -176,6 +176,36 @@ function plugin_migration_checksum_matches_file(string $checksum, array $file): 
         || hash_equals($checksum, hash('sha256', $crlf));
 }
 
+/** Resolve a Core-owned compatibility alias for one exact published migration. */
+function plugin_migration_checksum_alias_target(string $pluginName, string $migration, string $checksum): ?string
+{
+    if (preg_match('/\A[a-f0-9]{64}\z/', $checksum) !== 1) return null;
+
+    static $aliases = [
+        'form-builder' => [
+            '0005-remove-field-close-form-date.php' => [
+                '7adb9a762955c60ab314acbb221f51b24e4d9c9d1bb926080e742a273c59403d' => 'd44244dabc1c48552c28e3dd608f10127dd09f78b1f6c651a00375682a11df66',
+                'c825e16c4cbcdecf1b89d5ce7c652202d1a781a04f098da0724f5ee21a84b90d' => 'd44244dabc1c48552c28e3dd608f10127dd09f78b1f6c651a00375682a11df66',
+                '89298843a9423373a0a43e1eceee5b6848d7b3bb611756a0926f10e496a210eb' => 'd44244dabc1c48552c28e3dd608f10127dd09f78b1f6c651a00375682a11df66',
+                '35cebd797e1fc711989155fdcdb3b7486bdf1bd208b00fb14af39d22af0ee81b' => 'd44244dabc1c48552c28e3dd608f10127dd09f78b1f6c651a00375682a11df66',
+                '63b8e6e8de3c347b95817bc4a4e389c21b690363e9689ca1c05fb8d32e3fef66' => 'd44244dabc1c48552c28e3dd608f10127dd09f78b1f6c651a00375682a11df66',
+                '529e22f37f7517e14406b149cf15ad4f2a1cb2e99edfdac6b1303135408e32a6' => 'd44244dabc1c48552c28e3dd608f10127dd09f78b1f6c651a00375682a11df66',
+                '8abf68ee7a5716e6085f16f40625d10a9ddb5bd59e0c558fce980c8985c13c26' => 'd44244dabc1c48552c28e3dd608f10127dd09f78b1f6c651a00375682a11df66',
+                'a54e907405d1edcf2bc318814b33cb325e67d18757eb7edf2d7ba77903122704' => 'd44244dabc1c48552c28e3dd608f10127dd09f78b1f6c651a00375682a11df66',
+            ],
+        ],
+    ];
+
+    return $aliases[$pluginName][$migration][$checksum] ?? null;
+}
+
+function plugin_migration_checksum_matches_history(string $pluginName, string $migration, string $checksum, array $file): bool
+{
+    if (plugin_migration_checksum_matches_file($checksum, $file)) return true;
+    $target = plugin_migration_checksum_alias_target($pluginName, $migration, $checksum);
+    return $target !== null && plugin_migration_checksum_matches_file($target, $file);
+}
+
 function plugin_migrations_assert_locks(string $pluginName): void
 {
     $global = defined('THEME_LIFECYCLE_LOCK_KEY') ? (string)THEME_LIFECYCLE_LOCK_KEY : '0-theme-lifecycle';
@@ -275,7 +305,7 @@ function plugin_migrations_plan_already_locked(
         if (!isset($files[$name])) {
             throw new RuntimeException('Applied plugin migration is missing from the package: ' . $name);
         }
-        if (!plugin_migration_checksum_matches_file($checksum, $files[$name])) {
+        if (!plugin_migration_checksum_matches_history($pluginName, $name, $checksum, $files[$name])) {
             throw new RuntimeException('Applied plugin migration was modified: ' . $name);
         }
         $applied[$name] = true;
