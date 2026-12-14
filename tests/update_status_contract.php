@@ -55,8 +55,8 @@ try {
     $check(($canonical['download_url'] ?? '') === UpdateStatusController::officialCorePackageUrl('9.8.7'),
         'official Core metadata derives its exact-version package URL when transport metadata is absent');
     foreach ([
-        ['version' => '9.8.7', 'download_url' => 'http://jyavani.com/download/latest/?version=9.8.7'],
-        ['version' => '9.8.7', 'download_url' => 'https://user@jyavani.com/download/latest/?version=9.8.7'],
+        ['version' => '9.8.7', 'download_url' => 'http://jyavani.org/download/latest/?version=9.8.7'],
+        ['version' => '9.8.7', 'download_url' => 'https://user@jyavani.org/download/latest/?version=9.8.7'],
         ['version' => '9.8.7', 'download_url' => 'https://updates.example.test/core.zip'],
         ['version' => '9.8.7', 'package_sha256' => 'not-a-hash'],
     ] as $invalidOfficialMetadata) {

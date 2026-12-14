@@ -150,7 +150,7 @@ $thumbUrl = function_exists('media_post_display_url') ? (media_post_display_url(
     'name' => 'Jyavani',
     'logo' => [
       '@type' => 'ImageObject',
-      'url' => 'https://jyavani.com/asset/img/jyavani.svg'
+      'url' => 'https://jyavani.org/asset/img/jyavani.svg'
     ]
   ],
   'datePublished' => $datePublished,

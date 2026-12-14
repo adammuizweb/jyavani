@@ -87,7 +87,7 @@ $allPassed = !empty($checks) && count(array_filter($checks, fn($c) => $c['passed
       <?php
         $storeDisplayUrl = $manifest['plugin_uri'] ?? $manifest['homepage'] ?? '';
         if ($storeDisplayUrl === '' && !empty($storeInfo['slug'])) {
-            $storeDisplayUrl = 'https://jyavani.com/plugin/' . $storeInfo['slug'] . '/';
+            $storeDisplayUrl = 'https://jyavani.org/plugin/' . $storeInfo['slug'] . '/';
         }
         if ($storeDisplayUrl === '') {
             $storeDisplayUrl = rtrim($storeInfo['url'] ?? '', '/');

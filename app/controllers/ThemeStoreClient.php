@@ -6,7 +6,7 @@ require_once dirname(__DIR__, 2) . '/cfg/helpers/extension_compatibility.php';
 
 class ThemeStoreClient
 {
-    private const STORE_BASE = 'https://jyavani.com/theme-store';
+    private const STORE_BASE = 'https://jyavani.org/theme-store';
     private const UPDATE_TTL = 3600;
     private const MAX_PACKAGE_BYTES = 50 * 1024 * 1024;
     private const MAX_ARCHIVE_ENTRIES = 5000;
@@ -116,7 +116,7 @@ class ThemeStoreClient
     {
         $parts = parse_url($url);
         if (!is_array($parts) || strtolower((string)($parts['scheme'] ?? '')) !== 'https'
-            || strtolower((string)($parts['host'] ?? '')) !== 'jyavani.com' || isset($parts['port'])
+            || strtolower((string)($parts['host'] ?? '')) !== 'jyavani.org' || isset($parts['port'])
             || !str_starts_with((string)($parts['path'] ?? ''), $pathPrefix)) return '';
         return $url;
     }

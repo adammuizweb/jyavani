@@ -16,7 +16,7 @@ $home = default_theme_home_data($pdo);
         <?php endif; ?>
         <div class="hp-hero__actions">
             <a class="hp-cta hp-cta--primary" href="<?= $esc($home['admin_url']) ?>"><?= __('Buka Dashboard') ?></a>
-            <a class="hp-cta hp-cta--secondary" href="https://jyavani.com" target="_blank" rel="noopener"><?= __('Dokumentasi') ?></a>
+            <a class="hp-cta hp-cta--secondary" href="https://jyavani.org" target="_blank" rel="noopener"><?= __('Dokumentasi') ?></a>
         </div>
     </div>
 </section>

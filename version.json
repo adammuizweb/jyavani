@@ -7,7 +7,7 @@
     "php_required": "8.1",
     "mysql_required": "5.7",
     "author": "Adam Muiz",
-    "homepage": "https://jyavani.com",
+    "homepage": "https://jyavani.org",
     "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.3.213",
     "product": {
         "schema_version": 1,

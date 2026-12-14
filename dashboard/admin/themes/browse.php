@@ -41,7 +41,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     }
     $tmpZip = package_download((string)$themeData['download_url'], 'theme-install-', 'JyavaniCMS-ThemeInstall', null, false);
     if ($tmpZip === null) {
-        adiwira_redirect_with_flash($selfUrl, 'error', __('Failed to download theme from jyavani.com.'));
+        adiwira_redirect_with_flash($selfUrl, 'error', __('Failed to download theme from jyavani.org.'));
     }
     $actualChecksum = hash_file('sha256', $tmpZip);
     if (!is_string($actualChecksum) || !hash_equals((string)$themeData['checksum'], strtolower($actualChecksum))) {
@@ -64,7 +64,7 @@ $requestedCursor = is_string($_GET['cursor'] ?? null) && preg_match('/\A[A-Za-z0
 $installedThemes = theme_store_installed_map($pdo);
 $csrfToken = csrf_token();
 $catalog = ThemeStoreClient::fetchCatalogPage($query, $requestedCursor, 24);
-$error = $catalog === null ? __('Failed to connect to jyavani.com. Try again later.') : '';
+$error = $catalog === null ? __('Failed to connect to jyavani.org. Try again later.') : '';
 $themes = $catalog['themes'] ?? [];
 $storeName = (string)($catalog['store_name'] ?? 'Jyavani Theme Store');
 $hasMore = ($catalog['pagination']['has_more'] ?? false) === true;
@@ -76,7 +76,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
   <div class="theme-store-heading">
     <div>
       <h2 class="pg-title page-heading page-heading--compact"><?= _e('Browse Themes') ?></h2>
-      <p class="pg-subtitle"><?= _e('Explore themes from') ?> <a href="https://jyavani.com/themes/" target="_blank" rel="noopener"><?= h($storeName) ?></a> — <?= _e('Jyavani community.') ?></p>
+      <p class="pg-subtitle"><?= _e('Explore themes from') ?> <a href="https://jyavani.org/themes/" target="_blank" rel="noopener"><?= h($storeName) ?></a> — <?= _e('Jyavani community.') ?></p>
     </div>
     <a href="<?= h($listUrl) ?>" class="btn btn-outline btn-sm"><?= _e('&larr; Back to Theme Manager') ?></a>
   </div>

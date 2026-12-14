@@ -282,7 +282,7 @@ Jyavani CMS is released under the [MIT License](LICENSE). Copyright (c) 2026 Ada
 
 ## Links
 
-- [Website](https://jyavani.com)
+- [Website](https://jyavani.org)
 - [Source repository](https://github.com/adammuizweb/jyavani)
 - [Releases](https://github.com/adammuizweb/jyavani/releases)
 - [Issues](https://github.com/adammuizweb/jyavani/issues)

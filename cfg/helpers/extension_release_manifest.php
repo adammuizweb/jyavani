@@ -37,15 +37,15 @@ function extension_release_manifest_url(string $type, string $slug, string $vers
         || !extension_release_manifest_slug_valid($slug)
         || !extension_release_manifest_version_valid($version)) return null;
     $store = $type === 'plugin' ? 'plugin-store' : 'theme-store';
-    return 'https://jyavani.com/' . $store . '/' . rawurlencode($slug)
+    return 'https://jyavani.org/' . $store . '/' . rawurlencode($slug)
         . '/releases/' . rawurlencode($version) . '/manifest.json';
 }
 
 function extension_release_manifest_canonical_store(string $type, string $url): bool
 {
     $expected = $type === 'plugin'
-        ? 'https://jyavani.com/plugin-store'
-        : ($type === 'theme' ? 'https://jyavani.com/theme-store' : '');
+        ? 'https://jyavani.org/plugin-store'
+        : ($type === 'theme' ? 'https://jyavani.org/theme-store' : '');
     $url = trim($url);
     return $expected !== '' && ($url === $expected || $url === $expected . '/');
 }
@@ -54,7 +54,7 @@ function extension_release_manifest_official_plugin_uri(string $url): bool
 {
     $parts = parse_url(trim($url));
     if (!is_array($parts) || strtolower((string)($parts['scheme'] ?? '')) !== 'https'
-        || strtolower((string)($parts['host'] ?? '')) !== 'jyavani.com'
+        || strtolower((string)($parts['host'] ?? '')) !== 'jyavani.org'
         || isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])
         || isset($parts['query']) || isset($parts['fragment'])) return false;
     $path = '/' . trim((string)($parts['path'] ?? ''), '/');

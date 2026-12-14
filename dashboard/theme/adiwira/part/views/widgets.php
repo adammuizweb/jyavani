@@ -17,7 +17,7 @@ function dash_widget_cms_info(PDO $pdo): string
     $edition = $ver['edition'] ?? '—';
     $build   = $ver['build'] ?? '—';
     $phpReq  = $ver['php_required'] ?? '8.1';
-    $homepage = filter_var($ver['homepage'] ?? null, FILTER_VALIDATE_URL) ?: 'https://jyavani.com';
+    $homepage = filter_var($ver['homepage'] ?? null, FILTER_VALIDATE_URL) ?: 'https://jyavani.org';
     $changelogUrl = filter_var($ver['changelog_url'] ?? null, FILTER_VALIDATE_URL)
         ?: 'https://github.com/adammuizweb/jyavani/releases';
     $updateSnapshot = UpdateStatusController::getSnapshot();

@@ -59,7 +59,7 @@ try {
     file_put_contents($fixture . '/tools/cms-manifest.json', json_encode($manifest, JSON_THROW_ON_ERROR));
     file_put_contents($fixture . '/plugins/local-plugin/plugin.json', json_encode([
         'name' => 'local-plugin', 'version' => '1.0.0',
-        'plugin_uri' => 'https://jyavani.com/plugin/local-plugin/',
+        'plugin_uri' => 'https://jyavani.org/plugin/local-plugin/',
         'release_manifest_url' => 'https://localhost/plugin-manifest.json',
     ], JSON_THROW_ON_ERROR));
     file_put_contents($fixture . '/plugins/local-plugin/plugin.php', '<?php');
@@ -70,7 +70,7 @@ try {
     $storePluginData = [
         'name' => 'Store Plugin',
         'version' => '1.2.3',
-        'store' => ['url' => 'https://jyavani.com/plugin-store/', 'slug' => 'store-plugin'],
+        'store' => ['url' => 'https://jyavani.org/plugin-store/', 'slug' => 'store-plugin'],
         'static' => ['copy' => [['from' => 'assets/app.js', 'to' => 'static/plugins/store-plugin/app.js']]],
         'site_health' => ['generated_public_image_directories' => ['static/plugins/store-plugin/generated']],
     ];
@@ -81,7 +81,7 @@ try {
     file_put_contents($fixture . '/public/static/plugins/store-plugin/generated/icon.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='));
     file_put_contents($fixture . '/plugins/invalid-store-plugin/plugin.json', json_encode([
         'name' => 'Invalid Store Plugin', 'version' => '2.1.0',
-        'store' => ['url' => 'https://jyavani.com/plugin-store', 'slug' => 'Invalid Slug'],
+        'store' => ['url' => 'https://jyavani.org/plugin-store', 'slug' => 'Invalid Slug'],
     ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
     file_put_contents($fixture . '/plugins/invalid-store-plugin/plugin.php', '<?php return true;');
     file_put_contents($fixture . '/plugins/malformed-plugin/plugin.json', '{not-json');
@@ -99,7 +99,7 @@ try {
     foreach (['wrong-theme', 'missing-theme'] as $canonicalTheme) {
         file_put_contents($fixture . '/public/views/themes/' . $canonicalTheme . '/theme.json', json_encode([
             'name' => ucfirst(str_replace('-', ' ', $canonicalTheme)), 'version' => '3.0.0',
-            'store' => ['url' => 'https://jyavani.com/theme-store', 'slug' => $canonicalTheme],
+            'store' => ['url' => 'https://jyavani.org/theme-store', 'slug' => $canonicalTheme],
         ], JSON_THROW_ON_ERROR));
         file_put_contents($fixture . '/public/views/themes/' . $canonicalTheme . '/index.php', '<?php');
     }
@@ -255,12 +255,12 @@ try {
     unlink($fixture . '/plugins/local-deployment-plugin/unexpected.php');
     $check(($extensionItemsByFolder['wrong-theme']['reason'] ?? null) === 'store_release_manifest_invalid'
         && ($extensionItemsByFolder['missing-theme']['reason'] ?? null) === 'store_release_manifest_unavailable', 'wrong and missing exact-version release manifests remain unverified with distinct reasons');
-    $check(in_array('https://jyavani.com/plugin-store/store-plugin/releases/1.2.3/manifest.json', $requestedManifestUrls, true)
-        && in_array('https://jyavani.com/plugin-store/local-plugin/releases/1.0.0/manifest.json', $requestedManifestUrls, true)
-        && in_array('https://jyavani.com/theme-store/wrong-theme/releases/3.0.0/manifest.json', $requestedManifestUrls, true), 'Site Health requests canonical exact-version plugin and theme manifest paths');
-    $check(extension_release_manifest_official_plugin_uri('https://jyavani.com/plugin/example/')
-        && !extension_release_manifest_official_plugin_uri('http://jyavani.com/plugin/example/')
-        && !extension_release_manifest_official_plugin_uri('https://user@jyavani.com/plugin/example/')
+    $check(in_array('https://jyavani.org/plugin-store/store-plugin/releases/1.2.3/manifest.json', $requestedManifestUrls, true)
+        && in_array('https://jyavani.org/plugin-store/local-plugin/releases/1.0.0/manifest.json', $requestedManifestUrls, true)
+        && in_array('https://jyavani.org/theme-store/wrong-theme/releases/3.0.0/manifest.json', $requestedManifestUrls, true), 'Site Health requests canonical exact-version plugin and theme manifest paths');
+    $check(extension_release_manifest_official_plugin_uri('https://jyavani.org/plugin/example/')
+        && !extension_release_manifest_official_plugin_uri('http://jyavani.org/plugin/example/')
+        && !extension_release_manifest_official_plugin_uri('https://user@jyavani.org/plugin/example/')
         && !extension_release_manifest_official_plugin_uri('https://example.com/plugin/example/'), 'legacy plugin provenance accepts only a strict official HTTPS listing URL');
     $unsortedManifest = $pluginRelease;
     $unsortedManifest['files'] = array_reverse($unsortedManifest['files'], true);

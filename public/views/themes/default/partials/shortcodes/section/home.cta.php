@@ -10,7 +10,7 @@ declare(strict_types=1);
         </div>
         <div class="hp-cta-block__actions">
             <a class="hp-cta hp-cta--primary" href="/dashboard/"><?= __('Dashboard Admin') ?></a>
-            <a class="hp-cta hp-cta--secondary" href="https://jyavani.com" target="_blank" rel="noopener"><?= __('Pelajari Lebih Lanjut') ?></a>
+            <a class="hp-cta hp-cta--secondary" href="https://jyavani.org" target="_blank" rel="noopener"><?= __('Pelajari Lebih Lanjut') ?></a>
         </div>
     </div>
 </section>

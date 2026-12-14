@@ -8,7 +8,7 @@ require_once dirname(__DIR__, 2) . '/cfg/helpers/extension_compatibility.php';
 class PluginStoreController
 {
     private const UPDATE_TTL = 3600;
-    private const STORE_URL = 'https://jyavani.com/plugin-store';
+    private const STORE_URL = 'https://jyavani.org/plugin-store';
     private const MAX_TECHNOLOGY_BYTES = 1024;
 
     private static function technologyMetadata(array $metadata): array|false
@@ -112,7 +112,7 @@ class PluginStoreController
     {
         $parts = parse_url($url);
         if (!is_array($parts) || strtolower((string)($parts['scheme'] ?? '')) !== 'https'
-            || strtolower((string)($parts['host'] ?? '')) !== 'jyavani.com' || isset($parts['port'])
+            || strtolower((string)($parts['host'] ?? '')) !== 'jyavani.org' || isset($parts['port'])
             || !str_starts_with((string)($parts['path'] ?? ''), $pathPrefix)) return '';
         return $url;
     }
@@ -172,7 +172,7 @@ class PluginStoreController
         $remainingEligible = 0;
         foreach ($plugins as $manifest) {
             if (($manifest['store'] ?? null)
-                || str_starts_with((string)($manifest['plugin_uri'] ?? ''), 'https://jyavani.com/plugin/')) {
+                || str_starts_with((string)($manifest['plugin_uri'] ?? ''), 'https://jyavani.org/plugin/')) {
                 $remainingEligible++;
             }
         }
@@ -181,12 +181,12 @@ class PluginStoreController
             $store = $manifest['store'] ?? null;
             // Store packages published before manifest metadata existed can still
             // discover their first update from the official Jyavani store.
-            if (!$store && str_starts_with((string)($manifest['plugin_uri'] ?? ''), 'https://jyavani.com/plugin/')) {
-                $store = ['url' => 'https://jyavani.com/plugin-store'];
+            if (!$store && str_starts_with((string)($manifest['plugin_uri'] ?? ''), 'https://jyavani.org/plugin/')) {
+                $store = ['url' => 'https://jyavani.org/plugin-store'];
             }
             if (!$store) continue;
             $eligible[$name] = true;
-            $storeUrl = rtrim($store['url'] ?? 'https://jyavani.com/plugin-store/', '/');
+            $storeUrl = rtrim($store['url'] ?? 'https://jyavani.org/plugin-store/', '/');
             $currentVersion = $manifest['version'] ?? '0.0.0';
 
             $itemDeadline = self::itemDeadline($deadline, $remainingEligible);
@@ -1024,7 +1024,7 @@ class PluginStoreController
         return min($deadline, $now + max(0.0, $deadline - $now) / $remainingItems);
     }
 
-    // ─── Store API endpoints (served by jyavani.com) ───
+    // ─── Store API endpoints (served by jyavani.org) ───
 
     public static function list(PDO $pdo): void
     {

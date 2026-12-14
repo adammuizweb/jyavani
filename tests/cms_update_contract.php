@@ -323,8 +323,8 @@ try {
         'aware package binds its manifest, version descriptor, distribution, and flat VERSION');
     $remoteReleaseMetadata = array_merge($awareManifest, [
         'author' => 'Jyavani',
-        'homepage' => 'https://jyavani.com',
-        'changelog_url' => 'https://jyavani.com/changelog',
+        'homepage' => 'https://jyavani.org',
+        'changelog_url' => 'https://jyavani.org/changelog',
     ]);
     $embeddedAwareManifest = null;
     _cms_validate_core_package_metadata($zip, $remoteReleaseMetadata, $embeddedAwareManifest);

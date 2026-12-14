@@ -17,9 +17,9 @@ file_put_contents($views . '/local/theme.json', json_encode(['folder' => 'local'
 file_put_contents($views . '/local/index.php', "<?php\necho 'one';\n");
 file_put_contents($views . '/default/theme.json', json_encode(['folder' => 'default', 'name' => 'Default', 'version' => '1.0.0']));
 file_put_contents($views . '/default/index.php', "<?php\necho 'default';\n");
-file_put_contents($views . '/storetheme/theme.json', json_encode(['folder' => 'storetheme', 'name' => 'Store', 'version' => '1.0.0', 'store' => ['url' => 'https://jyavani.com/theme-store', 'slug' => 'storetheme']]));
+file_put_contents($views . '/storetheme/theme.json', json_encode(['folder' => 'storetheme', 'name' => 'Store', 'version' => '1.0.0', 'store' => ['url' => 'https://jyavani.org/theme-store', 'slug' => 'storetheme']]));
 file_put_contents($views . '/storetheme/index.php', "<?php\necho 'store';\n");
-file_put_contents($views . '/badstore/theme.json', json_encode(['folder' => 'badstore', 'name' => 'Bad Store', 'version' => 'bad version', 'store' => ['url' => 'https://jyavani.com/theme-store', 'slug' => 'badstore']]));
+file_put_contents($views . '/badstore/theme.json', json_encode(['folder' => 'badstore', 'name' => 'Bad Store', 'version' => 'bad version', 'store' => ['url' => 'https://jyavani.org/theme-store', 'slug' => 'badstore']]));
 file_put_contents($views . '/badstore/index.php', "<?php\necho 'unverified';\n");
 file_put_contents($views . '/observed/theme.json', json_encode(['folder' => 'observed', 'name' => 'Observed', 'version' => '1.0.0', 'store' => ['url' => 'https://example.com/themes', 'slug' => 'observed']]));
 file_put_contents($views . '/observed/index.php', "<?php\necho 'observed';\n");
@@ -80,8 +80,8 @@ $pdo->exec('CREATE TABLE assignments (id INTEGER PRIMARY KEY AUTOINCREMENT, slot
 $insert = $pdo->prepare('INSERT INTO themes (id,folder_name,name,version,is_active,is_system,store_url,store_slug) VALUES (?,?,?,?,?,?,?,?)');
 $insert->execute([900001, 'local', 'Local', '1.0.0', 0, 0, '', '']);
 $insert->execute([900002, 'default', 'Default', '1.0.0', 1, 1, '', '']);
-$insert->execute([900003, 'storetheme', 'Store', '1.0.0', 0, 0, 'https://jyavani.com/theme-store', 'storetheme']);
-$insert->execute([900004, 'badstore', 'Bad Store', 'bad version', 0, 0, 'https://jyavani.com/theme-store', 'badstore']);
+$insert->execute([900003, 'storetheme', 'Store', '1.0.0', 0, 0, 'https://jyavani.org/theme-store', 'storetheme']);
+$insert->execute([900004, 'badstore', 'Bad Store', 'bad version', 0, 0, 'https://jyavani.org/theme-store', 'badstore']);
 $insert->execute([900005, 'observed', 'Observed', '1.0.0', 0, 0, 'https://example.com/themes', 'observed']);
 $insert->execute([900006, 'generation', 'Generation', '1.0.0', 0, 0, '', '']);
 $GLOBALS['pdo'] = $pdo;

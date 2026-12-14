@@ -343,7 +343,7 @@ $buildUrl = function(array $overrides = []) use ($base): string {
       $updateInfo = $hasUpdate ? $availableUpdates[$name] : null;
       $updateActionable = !$hasUpdate || (($updateInfo['actionable'] ?? false) === true);
       $updateCompatible = !$hasUpdate || (($updateInfo['compatible'] ?? true) === true);
-      $hasStore = !empty($p['store']) || str_starts_with((string)($p['plugin_uri'] ?? ''), 'https://jyavani.com/plugin/');
+      $hasStore = !empty($p['store']) || str_starts_with((string)($p['plugin_uri'] ?? ''), 'https://jyavani.org/plugin/');
     ?>
     <?php
       $iconRaw = $p['icon'] ?? '';

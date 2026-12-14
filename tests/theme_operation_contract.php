@@ -307,7 +307,7 @@ try {
     $preflightPdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $preflightPdo->exec('CREATE TABLE themes (id INTEGER PRIMARY KEY, folder_name TEXT UNIQUE, name TEXT, version TEXT, is_active INTEGER, is_system INTEGER, store_url TEXT, store_slug TEXT)');
     $preflightPdo->exec('CREATE TABLE assignments (id INTEGER PRIMARY KEY AUTOINCREMENT, slot_key TEXT, theme_id INTEGER)');
-    $preflightPdo->exec("INSERT INTO themes (id,folder_name,name,version,is_active,is_system,store_url,store_slug) VALUES (1,'sample','Sample','1.0.0',0,0,'https://jyavani.com/theme-store','sample')");
+    $preflightPdo->exec("INSERT INTO themes (id,folder_name,name,version,is_active,is_system,store_url,store_slug) VALUES (1,'sample','Sample','1.0.0',0,0,'https://jyavani.org/theme-store','sample')");
     require_once $root . '/cfg/helpers/theme_source.php';
     theme_source_service($preflightPdo)->captureBaseline('sample', 'core_install', 0);
     file_put_contents(VIEWS_BASE . '/sample/index.php', "<?php\necho 'locally changed';\n");

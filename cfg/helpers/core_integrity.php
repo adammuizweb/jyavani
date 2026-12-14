@@ -6,7 +6,7 @@ require_once __DIR__ . '/update_metadata_http.php';
 
 const CORE_INTEGRITY_SCHEMA = 1;
 const CORE_INTEGRITY_MAX_FINDINGS = 500;
-const CORE_INTEGRITY_BASELINE_URL = 'https://jyavani.com/download/latest/?format=json&version=';
+const CORE_INTEGRITY_BASELINE_URL = 'https://jyavani.org/download/latest/?format=json&version=';
 const CORE_INTEGRITY_MAX_FILE_BYTES = 64 * 1024 * 1024;
 const CORE_INTEGRITY_MAX_TOTAL_BYTES = 512 * 1024 * 1024;
 const CORE_INTEGRITY_MAX_INVENTORY_ENTRIES = 200000;
