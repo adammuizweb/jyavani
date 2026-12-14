@@ -220,7 +220,7 @@
                         "type": "tz_html",
                         "title": "Copyright",
                         "config": {
-                            "html": "<p style=\"margin:0;font-size:.85rem;opacity:.75\">&copy; 2026 Jyavani. Released under MIT License.</p>"
+                            "html": "<p style=\"margin:0;font-size:.85rem;opacity:.75\">&copy; 2026 <a href=\"https://jyavani.org\" target=\"_blank\" rel=\"noopener\">Jyavani</a>. Released under MIT License.</p>"
                         }
                     }
                 ]

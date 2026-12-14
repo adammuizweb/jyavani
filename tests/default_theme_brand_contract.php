@@ -8,6 +8,7 @@ $theme = json_decode($themeJson, true, 512, JSON_THROW_ON_ERROR);
 $styles = (string)file_get_contents($root . '/public/views/themes/default/assets/css/style.css');
 $defaultSchema = (string)file_get_contents($root . '/schema/default.sql');
 $migration = (string)file_get_contents($root . '/schema/migrations/025-correct-default-theme-wordmark.sql');
+$copyrightMigration = (string)file_get_contents($root . '/schema/migrations/039-link-default-theme-copyright.sql');
 $failures = [];
 $check = static function (bool $condition, string $message) use (&$failures): void {
     echo ($condition ? 'PASS' : 'FAIL') . ' ' . $message . PHP_EOL;
@@ -70,6 +71,20 @@ $check(
 );
 $check(str_contains($styles, '.jyavani-logo .letter:nth-child(7) { transition-delay: 480ms; }'),
     'wordmark wave animation includes the seventh letter');
+$copyrightLink = '<a href="https://jyavani.org" target="_blank" rel="noopener">Jyavani</a>';
+$copyrightHtml = (string)($theme['layout']['footer']['defaults']['copyright'][0]['config']['html'] ?? '');
+$check(str_contains($copyrightHtml, $copyrightLink),
+    'default Theme Zone copyright links Jyavani branding to the canonical website');
+$check(str_contains($defaultSchema, str_replace('"', '\\\\"', $copyrightLink)),
+    'fresh-install copyright seed retains the canonical Jyavani link');
+$check(
+    str_contains($copyrightMigration, "`theme_folder` = 'default'")
+        && str_contains($copyrightMigration, "`zone_slug` = 'footer'")
+        && str_contains($copyrightMigration, "`position` = 'copyright'")
+        && str_contains($copyrightMigration, 'BINARY JSON_UNQUOTE(JSON_EXTRACT')
+        && str_contains($copyrightMigration, $copyrightLink),
+    'existing untouched copyright defaults migrate narrowly to the canonical Jyavani link'
+);
 
 if ($failures !== []) {
     fwrite(STDERR, count($failures) . " default theme brand contract check(s) failed.\n");
