@@ -296,7 +296,7 @@ $sess_dbg_msg = sprintf(
 sess_dbg($sess_dbg_msg);
 
 $session_started_here = false;
-if (!$is_static_asset && $path_allowed && $cookieSent) {
+if ((!$is_static_asset || defined('JY_ARCHIVE_ASSET_CHECK')) && $path_allowed && $cookieSent) {
     $res = ensure_session_started(false);
     $session_started_here = $res;
     sess_dbg("auto-resume: cookie_present=1 started=" . ($res ? '1' : '0'));

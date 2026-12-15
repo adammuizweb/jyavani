@@ -378,3 +378,75 @@ Browser HTTPS
             → baca file dari private_files/media/.../
             → stream via PHP (fread)
 ```
+
+## Archive Mode
+
+Use this mode for retired installations. It is disabled by default. Back up the
+site, keep a shell available for rollback and verify your Site Owner login first.
+The existing development gate runs first. Leave it disabled for an archive.
+Use HTTPS and remove the installer. Configure the following in the private
+environment file. Keep the two JSON values on single lines.
+
+```dotenv
+ARCHIVE_MODE_ENABLED=1
+ARCHIVE_PUBLIC_REDIRECT=https://example.org/
+ARCHIVE_REDIRECTS={"/old-page/":"https://example.org/new-page/","/retired/":410}
+ARCHIVE_PUBLIC_FILES=["/static/files/2026/01/report.pdf"]
+```
+
+The configured login path remains available. Only an authenticated, active
+Site Owner can browse the original application, including the dashboard.
+The archive is private, not read-only. A non-owner can still authenticate but
+cannot browse the archive. Guests get 404 for unmatched URLs including
+sitemaps, and robots.txt disallows crawling. Responses use noindex and
+private no-store headers. These controls cannot erase existing third-party copies.
+
+Guest GET/HEAD requests use exact, case-sensitive paths, including trailing
+slashes. The query is ignored and never forwarded. A numeric 410 retires a URL.
+Only absolute HTTPS destinations are accepted. Leave the root destination empty
+to hide the homepage. Use {} and [] for empty maps and lists. Invalid settings
+return 503. Test permanent redirects on a temporary origin before deployment.
+Set ARCHIVE_MODE_ENABLED=0 to restore normal application routing.
+
+### Required upload protection for nginx
+
+PHP cannot intercept files served directly. Before enabling archive mode replace
+both existing /static/img/ and /static/files/ locations with the following
+locations in the TLS server. Use the PHP socket for your deployment. This
+requires ngx_http_auth_request_module. Do not expose an alternate alias,
+storage origin, installer or executable upload handler.
+
+```nginx
+location = /_archive_check {
+    internal;
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME $document_root/router.php;
+    fastcgi_param JY_ARCHIVE_ASSET_CHECK 1;
+    fastcgi_pass_request_body off;
+    fastcgi_param CONTENT_LENGTH "";
+    fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+}
+location ^~ /static/img/ {
+    auth_request /_archive_check;
+    add_header Cache-Control "private, no-store" always;
+    add_header X-Robots-Tag "noindex, noarchive" always;
+    try_files $uri =404;
+}
+location ^~ /static/files/ {
+    auth_request /_archive_check;
+    add_header Cache-Control "private, no-store" always;
+    add_header X-Robots-Tag "noindex, noarchive" always;
+    try_files $uri =404;
+}
+```
+
+Keep ARCHIVE_MODE_ENABLED explicitly set when using these locations. Check
+that fastcgi_params passes the original REQUEST_URI, cookies and user agent.
+Repeat any server-level security headers in locations with add_header if
+your nginx version does not inherit them. Validate with nginx -t and reload.
+Remove the archive locations on rollback to restore normal static caching.
+On Apache or a CDN, block direct access to uploads at the server or edge
+before enabling this feature. The stock .htaccess does not protect static files.
+Theme assets, custom public paths and external storage require separate review.
+Purge old CDN and service-worker caches. Verify a guest cannot retrieve a
+private upload, an allowed document returns 200, and an owner can view both.

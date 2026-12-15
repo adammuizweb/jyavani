@@ -19,6 +19,12 @@ APP_SITE_URL=
 DEV_LOCK_ENABLED=0
 DEV_LOCK_PASSWORD_HASH=
 
+# Private archive (Site Owner only). Configure upload protection in SERVER_SETUP.md first.
+ARCHIVE_MODE_ENABLED=0
+ARCHIVE_PUBLIC_REDIRECT=
+ARCHIVE_REDIRECTS={}
+ARCHIVE_PUBLIC_FILES=[]
+
 # Outgoing email defaults. Values saved in Settings > Email override these.
 # "native" delegates to the local PHP/hosting mail transport.
 MAIL_TRANSPORT=native
