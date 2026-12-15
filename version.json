@@ -1,14 +1,14 @@
 {
     "name": "Jyavani",
-    "version": "2.3.215",
+    "version": "2.3.216",
     "build": "2026-12-15",
-    "changelog": "Restore compatibility for legacy assigned-slot probes before modern theme rendering.",
+    "changelog": "Manage site access in Site Settings. Choose Public, password-protected Dev Lock, or Archived with a themed or empty 404, redirects and file exceptions.",
     "edition": "Phoenix",
     "php_required": "8.1",
     "mysql_required": "5.7",
     "author": "Adam Muiz",
     "homepage": "https://jyavani.org",
-    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.3.215",
+    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.3.216",
     "product": {
         "schema_version": 1,
         "id": "org.jyavani",
@@ -20,7 +20,7 @@
         "distribution_id": "org.jyavani.php",
         "implementation_id": "org.jyavani.php.mysql",
         "name": "Jyavani PHP",
-        "version": "2.3.215",
+        "version": "2.3.216",
         "platform_contract": "1.0.0",
         "runtime": {
             "language": "PHP",
