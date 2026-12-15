@@ -53,6 +53,20 @@ if ($canManageSettings && $isSiteOwner) {
         'badge' => null,
     ];
     $items[] = [
+        'label' => __('Archive Mode'),
+        'href'  => $base . '/?page=admin/settings/archive',
+        'icon'  => 'lock',
+        'desc'  => __('Restrict access to the Site Owner and manage redirects.'),
+        'badge' => __('Site Owner'),
+    ];
+    $items[] = [
+        'label' => __('Dev Lock'),
+        'href'  => $base . '/?page=admin/settings/dev_lock',
+        'icon'  => 'lock',
+        'desc'  => __('Protect development previews with a password.'),
+        'badge' => __('Site Owner'),
+    ];
+    $items[] = [
         'label' => __('Site Health'),
         'href'  => $base . '/?page=admin/settings/health',
         'icon'  => 'server',

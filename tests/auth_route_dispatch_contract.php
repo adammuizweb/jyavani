@@ -59,6 +59,7 @@ file_put_contents($fixture . '/cfg/var/plugins-disabled.json', "[]\n");
 copy($root . '/public/router.php', $fixture . '/public/router.php');
 copy($root . '/public/dev_lock.php', $fixture . '/public/dev_lock.php');
 copy($root . '/app/dev_lock.php', $fixture . '/app/dev_lock.php');
+copy($root . '/app/access_settings.php', $fixture . '/app/access_settings.php');
 
 file_put_contents($fixture . '/runner.php', <<<'PHP'
 <?php

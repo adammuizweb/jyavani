@@ -56,6 +56,8 @@ function jy_dev_lock_unavailable(): never
 function jy_dev_lock_enforce(string $projectRoot): void
 {
     jy_dev_lock_load_environment($projectRoot);
+    require_once __DIR__ . '/access_settings.php';
+    jy_access_apply($projectRoot);
     $enabled = jy_dev_lock_enabled_value(jy_dev_lock_environment_value('DEV_LOCK_ENABLED'));
     if ($enabled === false) return;
     if ($enabled === null) jy_dev_lock_unavailable();
@@ -78,11 +80,19 @@ function jy_dev_lock_enforce(string $projectRoot): void
     ]);
     if (!@session_start()) jy_dev_lock_unavailable();
 
-    if (($_SESSION['jy_dev_lock_unlocked'] ?? false) === true) {
+    $stamp = hash('sha256', $passwordHash);
+    if (($_SESSION['jy_dev_lock_unlocked'] ?? '') === $stamp && ($_SESSION['jy_dev_lock_until'] ?? 0) > time()) {
         session_write_close();
+        session_id('');
+        $_SESSION = [];
         return;
     }
 
+    if (($_SERVER['JY_ARCHIVE_ASSET_CHECK'] ?? '') === '1') {
+        session_write_close();
+        http_response_code(403);
+        exit;
+    }
     jy_dev_lock_headers();
 
     $now = time();
@@ -98,7 +108,7 @@ function jy_dev_lock_enforce(string $projectRoot): void
         $allowed = count($attempts) < 10;
         if ($allowed && hash_equals($csrf, $submittedToken) && password_verify($submittedPassword, $passwordHash)) {
             session_regenerate_id(true);
-            $_SESSION = ['jy_dev_lock_unlocked' => true];
+            $_SESSION = ['jy_dev_lock_unlocked' => $stamp, 'jy_dev_lock_until' => time()+43200];
             session_write_close();
             header('Location: /', true, 303);
             exit;

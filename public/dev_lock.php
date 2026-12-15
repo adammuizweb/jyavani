@@ -9,7 +9,7 @@ $jyArchiveCheck = ($_SERVER['JY_ARCHIVE_ASSET_CHECK'] ?? '') === '1';
 $jyArchiveEnabled = jy_dev_lock_enabled_value(jy_dev_lock_environment_value('ARCHIVE_MODE_ENABLED'));
 if ($jyArchiveEnabled === false) {
     if ($jyArchiveCheck) {
-        http_response_code(jy_dev_lock_environment_value('ARCHIVE_MODE_ENABLED') === null ? 403 : 204);
+        http_response_code(204);
         exit;
     }
     return;

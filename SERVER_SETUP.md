@@ -440,7 +440,7 @@ location ^~ /static/files/ {
 }
 ```
 
-Keep ARCHIVE_MODE_ENABLED explicitly set when using these locations. Check
+Check
 that fastcgi_params passes the original REQUEST_URI, cookies and user agent.
 Repeat any server-level security headers in locations with add_header if
 your nginx version does not inherit them. Validate with nginx -t and reload.
@@ -450,3 +450,25 @@ before enabling this feature. The stock .htaccess does not protect static files.
 Theme assets, custom public paths and external storage require separate review.
 Purge old CDN and service-worker caches. Verify a guest cannot retrieve a
 private upload, an allowed document returns 200, and an owner can view both.
+
+### Dashboard access modes
+
+Under Settings, the Site Owner with settings management permission can use
+Archive Mode or Dev Lock. Only one dashboard mode can be on at a time.
+An enabled environment flag takes priority and makes the dashboard controls
+read-only. With both environment flags absent or off, dashboard changes take
+effect on the next request without editing the environment file. No restart
+is needed. Set up the nginx upload locations above for both modes.
+
+Archive redirects take one source path and one HTTPS destination or numeric
+410 per line. The root destination has its own field. Public upload exceptions
+use one exact path per line. Disable Archive Mode before switching to Dev Lock.
+Dev Lock requires a separate 12–72 byte password. Only its hash is stored.
+Unlock at the homepage, then log in as usual. Changing the password revokes
+the previous unlock. Disabling Dev Lock clears its hash.
+
+The private backend var directory must be writable by PHP and shared by all
+application instances. Protect and back up var/site-access.json separately.
+For emergency recovery restrict incoming traffic first, then move the private
+file to a secure backup outside the web root. With no environment override,
+a missing file restores public access. Restore the file to undo recovery.
