@@ -52,8 +52,14 @@ if (is_file($theme_sections_path)) {
 }
 
 if (!function_exists('render_assigned_slot')) {
-    function render_assigned_slot(string $slotName, $default = null) {
-        return $default;
+    /**
+     * Compatibility fallback for deployments without the legacy assignment
+     * renderer. Core controllers still probe its historical four-argument
+     * shape before continuing through render_slot().
+     */
+    function render_assigned_slot(PDO|string $slotOrPdo, mixed $defaultOrArea = null, ?string $legacySlot = null, array $legacyContext = []): mixed {
+        if ($slotOrPdo instanceof PDO) return null;
+        return $defaultOrArea;
     }
     theme_dbg("render_assigned_slot shim installed");
 }
