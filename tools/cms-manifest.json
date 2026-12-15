@@ -1,8 +1,8 @@
 {
     "name": "Jyavani",
-    "version": "2.3.216",
+    "version": "2.3.217",
     "build": "2026-12-15",
-    "generated": "2026-12-15T04:54:44+00:00",
+    "generated": "2026-12-15T08:26:04+00:00",
     "edition": "Phoenix",
     "php_required": "8.1",
     "mysql_required": "5.7",
@@ -17,7 +17,7 @@
         "distribution_id": "org.jyavani.php",
         "implementation_id": "org.jyavani.php.mysql",
         "name": "Jyavani PHP",
-        "version": "2.3.216",
+        "version": "2.3.217",
         "platform_contract": "1.0.0",
         "runtime": {
             "language": "PHP",
@@ -90,7 +90,7 @@
     "total_files": 642,
     "files": {
         "LICENSE": "4ba0e25eb85d7e6256fbcc3a86fa4909f8c20864884180bc7c8fbff658006ee2",
-        "VERSION": "bf980a498da5fb52497d0b47d9469d3f06bc28008332bb9f046e71f18980e0ff",
+        "VERSION": "018fd2837a286dadf3cc4dbba6af4c2e449cbd90fbe24f9ce5d3dd324809d3b8",
         "app/access_form.php": "783422f0b9e526ad52a4d3d49e1f8ae78eefcdd147be7b218200b30314a27024",
         "app/access_settings.php": "7ccddb7099760e6dd004440f59991962753fd1d787a78b32b7b7a0dace80cee9",
         "app/archive_mode.php": "47441777e79db662e07a8ce669535900b1249fa8e5c1ab46c8939966f740c250",
@@ -580,7 +580,7 @@
         "public/views/themes/default/partials/shortcodes/section/home.random-posts.php": "3f616eede11f9ab79c48cf767a7cc3fc663427aafb6df0f54bd9d7adbdcf69d1",
         "public/views/themes/default/partials/shortcodes/section/home.topic-columns.php": "86f4d2867061115bf79ef0fa4454c091c245f473035eef566c0ead1d8a256612",
         "public/views/themes/default/sidebar.php": "5c0c6afd9c3af33bdcfd24bf83c7bbf9ef6aa34cbeee2cb16ee12662138298dc",
-        "public/views/themes/default/theme.json": "bf06de602805caa101844e2c053799b918ac193130f0939af70938b632391abc",
+        "public/views/themes/default/theme.json": "1040a35b3bccc07ca18587301c73d1f1cbce135b20ac9e4bc3c9af8172d9a9b6",
         "public/views/themes/default/theme.php": "a2babb68140054c2dd24e4948aec09c461bcba47b47fbef2ccd95919296c55e3",
         "public/views/widget/author_posts.php": "dab5c9ba8325b9cb4b1540d708af5140b898271a0bd898d89ab081a7cbd0c09d",
         "public/views/widget/categories_list.php": "9cb2ec6bd6034bc157842cf6f35b69c50affb19ee0817eca900e67ae8aa406e5",
@@ -730,6 +730,6 @@
         "tools/promote-site-owner.php": "a5703cd1ec9f92ebbaeeda0c9f83445a01b73d52245d32c9e564a52bb094aa66",
         "tools/prune-access-log.php": "d4504706837cad2c5001d887c49d3bc07e4b941c416a3beb0ba1caad789d2e1f",
         "tools/publish-scheduled.php": "bd0c59590cd79e96c87edeaa9e0def6e9864b5c13fde4049426a7bc357726349",
-        "version.json": "fa8ef50eed9185061af6b0214c7eb58d8451a361725d91180413bc50d19dc9cf"
+        "version.json": "5e051777be9bb26b73356cdf3558a81c04976987290ca9dc0f246daefbfb7fbf"
     }
 }
