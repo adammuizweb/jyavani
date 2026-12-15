@@ -1,94 +1,112 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__.'/archive_mode.php';
-require_once __DIR__.'/access_settings.php';
-$isArchive = $accessPage==='archive';
-$mode = $isArchive ? 'archive' : 'dev';
-$heading = $isArchive ? __('Archive Mode') : __('Dev Lock');
-$path = jy_access_path(dirname(__DIR__));
-$data = jy_access_read($path);
-$active = $data['mode']===$mode;
-$other = !$active && $data['mode']!=='public';
-$blocked = $other || !empty($GLOBALS['jy_access_managed']);
-$self = ADMIN_BASE_PATH.'/?page=admin/settings/'.$accessPage;
-$error = '';
-$revision = hash('sha256',json_encode($data));
-$field = static fn(string $key): string => is_string($_POST[$key]??null) ? $_POST[$key] : '';
-if (($_SERVER['REQUEST_METHOD']??'')==='POST') {
-    if ($blocked || !adiwira_csrf_validate($field('csrf_token')) || !hash_equals($revision,$field('revision'))) {
-        $error = __('Reload the page and try again.');
-    } else {
-        $next = $data;
-        $enabled = $field('enabled')==='1';
-        $next['mode'] = $enabled ? $mode : 'public';
-        try {
-            if ($isArchive) {
-                $routes = [];
-                foreach (preg_split('/\R/',trim($field('routes'))) as $line) {
-                    if (trim($line)==='') continue;
-                    $pair = preg_split('/\s+/',trim($line),2);
-                    if (count($pair)!==2 || isset($routes[$pair[0]]) || $pair[0]==='/') throw new InvalidArgumentException();
-                    $routes[$pair[0]] = $pair[1]==='410' ? 410 : $pair[1];
-                }
-                $files = array_values(array_filter(array_map('trim',preg_split('/\R/',$field('files'))),'strlen'));
-                $next['redirect'] = trim($field('redirect'));
-                $next['routes'] = json_encode((object)$routes,JSON_THROW_ON_ERROR);
-                $next['files'] = json_encode($files,JSON_THROW_ON_ERROR);
-                jy_archive_policy($next['redirect'],$next['routes'],$next['files']);
-            } elseif (!$enabled) {
-                $next['hash']='';
-            } elseif (!$active || $field('password')!=='' || $field('confirm')!=='') {
-                $pass=$field('password');
-                if (strlen($pass)<12 || strlen($pass)>72 || str_contains($pass,"\0") || !hash_equals($pass,$field('confirm'))) {
-                    throw new InvalidArgumentException();
-                }
-                $next['hash']=password_hash($pass,PASSWORD_DEFAULT);
-            }
-            jy_access_save($path,$data,$next);
-            adiwira_redirect_with_flash($self,'success',__('Access settings saved.'));
-            return;
-        } catch (InvalidArgumentException $e) {
-            $error=$isArchive ? __('Check the paths and HTTPS destinations.') : __('Passwords must match and contain 12 to 72 bytes.');
-        } catch (Throwable $e) {
-            $error=__('Could not save access settings. Check private storage permissions.');
+if (empty($accessOwner)) return;
+$activeMode = $managedMode ?? $accessData['mode'];
+$selectedMode = $activeMode;
+$accessValues = [];
+if (!$managedMode) {
+    $lines = [];
+    foreach (json_decode($accessData['routes'], true) as $src => $dest) $lines[] = $src.' '.$dest;
+    $accessValues = [
+        'redirect' => $accessData['redirect'],
+        'routes' => implode("\n", $lines),
+        'files' => implode("\n", json_decode($accessData['files'], true)),
+    ];
+    if ($errors && is_array($accessInput) && in_array($accessInput['mode'] ?? null, ['public','dev','archive'], true)) {
+        $selectedMode = $accessInput['mode'];
+        foreach ($accessValues as $key => $value) {
+            if (is_string($accessInput[$key] ?? null)) $accessValues[$key] = $accessInput[$key];
         }
     }
 }
-$lines=[];
-foreach(json_decode($data['routes'],true) as $src=>$dest)$lines[]=$src.' '.$dest;
+$accessOptions = [
+    'public' => [__('Public (Normal)'), __('Anyone can visit published pages. Search engine settings still apply.')],
+    'dev' => [__('Dev Lock'), __('Share a private preview. Visitors need a separate password before they can view the site or sign in.')],
+    'archive' => [__('Archived'), __('Only the Site Owner can browse the archive. Other visitors see a 404 unless a rule applies. Indexing is disabled.')],
+];
 ?>
 <style>
-.jy-access{max-width:800px;margin:24px auto;line-height:1.55}.jy-access fieldset{background:var(--adam-card,transparent);border:1px solid var(--adam-border-2,#8885);padding:clamp(16px,4vw,32px);border-radius:16px;min-width:0}
-.jy-access label{display:block;font-weight:600;margin:18px 0 6px}.jy-access input:not([type=checkbox]),.jy-access textarea{width:100%;padding:12px;border:1px solid var(--adam-border-2,#8886);background:transparent;color:inherit;border-radius:8px;font:inherit;box-sizing:border-box}
-.jy-access textarea{font:14px/1.6 monospace;resize:vertical}.jy-access button{padding:11px 20px;margin-top:22px;border-radius:9px;background:#4141bd;color:white;border:0;font-weight:bold;cursor:pointer}
-.jy-access .switch{display:flex;align-items:center;gap:12px;margin:0;font-size:17px}.jy-access input[type=checkbox]{width:20px;height:20px;accent-color:#5252cc}.jy-access [role=alert]{border-left:4px solid #e69c27;padding:12px}.jy-access small{opacity:.85}
+#access{scroll-margin-top:88px;--access-accent:var(--adam-primary,#5366d9)}
+#access fieldset{border:0;margin:0;padding:0;min-width:0}
+#access .access-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:12px;margin:12px 0}
+#access .access-choice{display:flex;align-items:flex-start;gap:10px;padding:16px;margin:0;border:1px solid var(--adam-border-2,#8886);border-radius:12px;cursor:pointer;line-height:1.45}
+#access .access-choice:has(:checked){border-color:var(--access-accent);box-shadow:inset 0 0 0 1px var(--access-accent);background:color-mix(in srgb,var(--access-accent) 7%,transparent)}
+#access .access-choice:has(:focus-visible){outline:2px solid currentColor;outline-offset:3px}
+#access .access-choice input{flex:none;width:16px;height:16px;margin:3px 0;accent-color:var(--access-accent)}
+#access .access-choice small{display:block;font-size:.83rem;font-weight:400;margin-top:6px;opacity:.82}
+#access .access-live{display:inline-block;font-weight:600;font-size:.71rem;border-radius:20px;padding:2px 8px;background:#129c7a22;color:inherit;margin-left:6px}
+#access [hidden]{display:none!important}
+#access [data-mode]{border-top:1px solid var(--adam-border-2,#8884);padding-top:14px}
+#access textarea{font:14px/1.5 monospace;resize:vertical;height:auto}
 </style>
-<form class="jy-access" method="post" action="<?=h($self)?>" autocomplete="off">
-<h1><?=h($heading)?></h1>
-<p><?=h($isArchive?__('Only the Site Owner can browse the archive. Sign in at the usual login URL.'):__('Visitors must unlock the site before login. Use a separate password.'))?></p>
-<?php if($blocked): ?><p role="alert"><?=h($other?__('Turn off the other access mode first.'):__('Access is controlled by the server environment.'))?></p><?php endif ?>
-<?php if($error): ?><p role="alert"><?=h($error)?></p><?php endif ?>
-<fieldset <?=$blocked?'disabled':''?>>
-<input type="hidden" name="csrf_token" value="<?=h(csrf_token())?>">
-<input type="hidden" name="revision" value="<?=h($revision)?>">
-<label class="switch"><input type="checkbox" name="enabled" value="1" <?=$active?'checked':''?>><?=h($heading)?></label>
-<?php if($isArchive): ?>
-<label for="destination"><?=h(__('Homepage redirect (optional)'))?></label>
-<input type="url" id="destination" name="redirect" placeholder="https://example.org/" value="<?=h($error?$field('redirect'):$data['redirect'])?>">
-<label for="routes"><?=h(__('Permanent redirects and retired URLs'))?></label>
-<small><?=h(__('One path and HTTPS destination per line. Use 410 to retire a URL.'))?></small>
-<textarea id="routes" name="routes" rows="4" placeholder="/old/ https://example.org/new/&#10;/retired/ 410"><?=h($error?$field('routes'):implode("\n",$lines))?></textarea>
-<label for="files"><?=h(__('Public files (one exact path per line)'))?></label>
-<textarea id="files" name="files" rows="3" placeholder="/static/files/2026/01/report.pdf"><?=h($error?$field('files'):implode("\n",json_decode($data['files'],true)))?></textarea>
-<?php else: ?>
-<label for="gatepass"><?=h(__('Access password'))?></label>
-<small><?=h(__('Use 12 to 72 bytes. Leave both fields empty to keep the current password.'))?></small>
-<input type="password" id="gatepass" name="password" autocomplete="new-password">
-<label for="gateconfirm"><?=h(__('Confirm password'))?></label>
-<input type="password" id="gateconfirm" name="confirm" autocomplete="new-password">
-<?php endif ?>
-<p><small><?=h(__('Direct uploads require server protection. Verify access in a private window.'))?></small></p>
-<button type="submit"><?=h(__('Save Changes'))?></button>
-</fieldset>
-</form>
+<div class="settings-section" id="access" data-open="1">
+  <button type="button" class="settings-section-toggle" aria-expanded="true">
+    <?=svg_ico('lock')?> <?=h(__('Access'))?> <span class="chevron">▸</span>
+  </button>
+  <div class="settings-section-body">
+    <?php if ($accessError): ?><p role="alert" class="adam-error"><?=h($accessError)?></p><?php endif ?>
+    <fieldset <?=$managedMode ? 'disabled' : ''?>>
+      <legend><?=h($managedMode ? __('Access is controlled by the server environment.') : __('Choose one mode. Save to apply it to the entire site.'))?></legend>
+      <div class="access-grid">
+        <?php foreach ($accessOptions as $key => [$title, $description]): ?>
+          <label class="access-choice">
+            <input type="radio" name="access[mode]" value="<?=$key?>" <?=$selectedMode === $key ? 'checked' : ''?>>
+            <span><strong><?=h($title)?></strong><?php if ($key === $activeMode): ?><span class="access-live"><?=h(__('Active'))?></span><?php endif ?>
+              <small><?=h($description)?></small>
+            </span>
+          </label>
+        <?php endforeach ?>
+      </div>
+    </fieldset>
+    <?php if (!$managedMode): ?>
+    <input type="hidden" name="access[revision]" value="<?=hash('sha256', json_encode($accessData))?>">
+    <fieldset data-mode="dev" <?=$selectedMode === 'dev' ? '' : 'hidden disabled'?>>
+      <span class="field-note"><?=h($activeMode === 'dev' ? __('Use 12 to 72 bytes. Leave both fields empty to keep the current password.') : __('Create a separate password of 12 to 72 bytes. Leaving Dev Lock clears it.'))?></span>
+      <div class="access-grid">
+        <div class="form-group">
+          <label for="gatepass"><?=h(__('Access password'))?></label>
+          <input class="inp inp-w100" type="password" id="gatepass" name="access[password]" autocomplete="new-password">
+        </div>
+        <div class="form-group">
+          <label for="gateconfirm"><?=h(__('Confirm password'))?></label>
+          <input class="inp inp-w100" type="password" id="gateconfirm" name="access[confirm]" autocomplete="new-password">
+        </div>
+      </div>
+    </fieldset>
+    <fieldset data-mode="archive" <?=$selectedMode === 'archive' ? '' : 'hidden disabled'?>>
+      <div class="form-group">
+        <label for="destination"><?=h(__('Homepage redirect (optional)'))?></label>
+        <input class="inp inp-w100" type="url" id="destination" name="access[redirect]" placeholder="https://example.org/" value="<?=h($accessValues['redirect'])?>">
+      </div>
+      <div class="access-grid">
+        <div class="form-group">
+          <label for="routes"><?=h(__('Permanent redirects and retired URLs'))?></label>
+          <textarea class="inp inp-w100" id="routes" name="access[routes]" rows="3" placeholder="/old/ https://example.org/new/&#10;/retired/ 410"><?=h($accessValues['routes'])?></textarea>
+          <span class="field-note"><?=h(__('One path and HTTPS destination per line. Use 410 to retire a URL.'))?></span>
+        </div>
+        <div class="form-group">
+          <label for="files"><?=h(__('Public files (one exact path per line)'))?></label>
+          <textarea class="inp inp-w100" id="files" name="access[files]" rows="3" placeholder="/static/files/2026/01/report.pdf"><?=h($accessValues['files'])?></textarea>
+        </div>
+      </div>
+    </fieldset>
+    <span class="field-note" data-private <?=$selectedMode === 'public' ? 'hidden' : ''?>><?=h(__('Direct uploads require server protection. Verify access in a private window.'))?></span>
+    <script>
+    (function () {
+      const section = document.getElementById('access');
+      function updateAccess() {
+        const mode = section.querySelector('input:checked').value;
+        section.querySelectorAll('[data-mode]').forEach(panel => {
+          panel.disabled = panel.hidden = panel.dataset.mode !== mode;
+        });
+        section.querySelector('[data-private]').hidden = mode === 'public';
+      }
+      section.addEventListener('change', updateAccess);
+      window.addEventListener('pageshow', updateAccess);
+      updateAccess();
+    })();
+    </script>
+    <?php endif ?>
+  </div>
+</div>

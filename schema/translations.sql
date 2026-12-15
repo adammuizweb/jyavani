@@ -6737,4 +6737,16 @@ INSERT IGNORE INTO `ui_translations` (`scope`, `source`, `value`, `locale`) VALU
 ('default', 'Restrict access to the Site Owner and manage redirects.', 'Batasi akses untuk Pemilik Situs dan kelola pengalihan.', 'id'),
 ('default', 'Restrict access to the Site Owner and manage redirects.', 'Zugriff auf den Websiteinhaber beschränken und Weiterleitungen verwalten.', 'de'),
 ('default', 'Protect development previews with a password.', 'Lindungi pratinjau pengembangan dengan kata sandi.', 'id'),
-('default', 'Protect development previews with a password.', 'Entwicklungsvorschau mit Passwort schützen.', 'de');
+('default', 'Protect development previews with a password.', 'Entwicklungsvorschau mit Passwort schützen.', 'de'),
+('default', 'Public (Normal)', 'Publik (Normal)', 'id'),
+('default', 'Public (Normal)', 'Öffentlich (Normal)', 'de'),
+('default', 'Anyone can visit published pages. Search engine settings still apply.', 'Siapa pun dapat membuka halaman terbit. Pengaturan mesin pencari tetap berlaku.', 'id'),
+('default', 'Anyone can visit published pages. Search engine settings still apply.', 'Veröffentlichte Seiten sind frei zugänglich. Die Suchmaschineneinstellungen gelten weiterhin.', 'de'),
+('default', 'Share a private preview. Visitors need a separate password before they can view the site or sign in.', 'Untuk pratinjau terbatas. Pengunjung perlu kata sandi khusus sebelum melihat situs atau masuk.', 'id'),
+('default', 'Share a private preview. Visitors need a separate password before they can view the site or sign in.', 'Für private Vorschauen. Ein separates Passwort ist vor dem Besuch oder der Anmeldung erforderlich.', 'de'),
+('default', 'Only the Site Owner can browse the archive. Other visitors see a 404 unless a rule applies. Indexing is disabled.', 'Hanya Pemilik Situs yang bisa melihat arsip. Pengunjung lain mendapat 404 kecuali ada aturan khusus. Pengindeksan dinonaktifkan.', 'id'),
+('default', 'Only the Site Owner can browse the archive. Other visitors see a 404 unless a rule applies. Indexing is disabled.', 'Nur der Websiteinhaber kann das Archiv ansehen. Andere sehen ohne Sonderregel einen 404-Fehler. Die Indexierung ist deaktiviert.', 'de'),
+('default', 'Choose one mode. Save to apply it to the entire site.', 'Pilih satu mode. Klik Simpan untuk menerapkannya ke seluruh situs.', 'id'),
+('default', 'Choose one mode. Save to apply it to the entire site.', 'Einen Modus wählen und für die gesamte Website speichern.', 'de'),
+('default', 'Create a separate password of 12 to 72 bytes. Leaving Dev Lock clears it.', 'Buat kata sandi khusus sepanjang 12 hingga 72 byte. Kata sandi dihapus saat keluar dari Dev Lock.', 'id'),
+('default', 'Create a separate password of 12 to 72 bytes. Leaving Dev Lock clears it.', 'Ein separates Passwort mit 12 bis 72 Byte wählen. Beim Verlassen von Dev Lock wird es gelöscht.', 'de');

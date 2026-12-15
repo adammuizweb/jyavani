@@ -99,10 +99,35 @@ $current_robots_txt_custom = settings_get($pdo, 'robots_txt_custom', '') ?? '';
 $base = ADMIN_BASE_PATH;
 $self_url = $base . '/?page=admin/settings/site';
 
+$accessOwner = (authorization_actor($pdo, $uid)['is_site_owner'] ?? false) === true;
+$managedMode = $GLOBALS['jy_access_managed'] ?? null;
+$accessInput = $_POST['access'] ?? null;
+unset($_POST['access']);
+$accessError = '';
+$accessNext = null;
+if ($accessOwner && !$managedMode) {
+    require_once dirname(DASH_PATH).'/app/archive_mode.php';
+    $accessPath = jy_access_path(dirname(DASH_PATH));
+    $accessData = jy_access_read($accessPath);
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $token = (string)($_POST['csrf_token'] ?? '');
     if (!adiwira_csrf_validate($token)) {
         $errors[] = __('Invalid CSRF token.');
+    }
+
+    if ($accessInput !== null && !$errors) {
+        adiwira_require_site_owner($pdo, false);
+        try {
+            if ($managedMode || !is_array($accessInput)) throw new RuntimeException();
+            $accessNext = jy_access_selection($accessData, $accessInput);
+        } catch (InvalidArgumentException $e) {
+            $accessError = ($accessInput['mode'] ?? '') === 'archive'
+                ? __('Check the paths and HTTPS destinations.')
+                : __('Passwords must match and contain 12 to 72 bytes.');
+        } catch (Throwable $e) {
+            $accessError = __('Reload the page and try again.');
+        }
     }
 
     $site_title = trim((string)($_POST['site_title'] ?? ''));
@@ -230,6 +255,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = __('Site settings validation failed.');
     }
 
+    if ($accessError !== '') $errors[] = $accessError;
+    if (!$errors && $accessNext !== null && $accessNext !== $accessData) {
+        try {
+            jy_access_save($accessPath, $accessData, $accessNext);
+            $accessData = $accessNext;
+            $self_url .= '&section=access#access';
+        } catch (Throwable $e) {
+            $errors[] = $accessError = __('Could not save access settings. Check private storage permissions.');
+        }
+    }
     if (!$errors) {
         $ok1 = settings_set($pdo, 'site_title', $site_title, 1);
         $ok2 = settings_set($pdo, 'site_url', $site_url, 1);
@@ -292,7 +327,7 @@ $show_inline_errors  = (!empty($errors) && !function_exists('adiwira_bootstrap_t
     </div>
   <?php endif; ?>
 
-  <form method="post" novalidate id="site-settings-form" data-unsaved-guard data-unsaved-floating-save<?= ($_SERVER['REQUEST_METHOD'] === 'POST' && $errors) ? ' data-unsaved-guard-initial-dirty' : '' ?>>
+  <form method="post" action="<?=h($base.'/?page=admin/settings/site')?>" novalidate id="site-settings-form" data-unsaved-guard data-unsaved-floating-save<?= ($_SERVER['REQUEST_METHOD'] === 'POST' && $errors) ? ' data-unsaved-guard-initial-dirty' : '' ?>>
     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
 
     <!-- General -->
@@ -603,6 +638,8 @@ $show_inline_errors  = (!empty($errors) && !function_exists('adiwira_bootstrap_t
 
       </div>
     </div>
+
+    <?php if ($accessOwner) require dirname(DASH_PATH).'/app/access_form.php'; ?>
 
     <!-- Search Engines -->
     <div class="settings-section settings-section--search-engines" data-open="1">

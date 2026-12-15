@@ -453,8 +453,8 @@ private upload, an allowed document returns 200, and an owner can view both.
 
 ### Dashboard access modes
 
-Under Settings, the Site Owner with settings management permission can use
-Archive Mode or Dev Lock. Only one dashboard mode can be on at a time.
+Under Settings → Site Settings → Access, the Site Owner with settings management permission can use
+one of Public (Normal), Dev Lock or Archived. Conflicting environment flags return HTTP 503 until corrected.
 An enabled environment flag takes priority and makes the dashboard controls
 read-only. With both environment flags absent or off, dashboard changes take
 effect on the next request without editing the environment file. No restart
@@ -462,7 +462,7 @@ is needed. Set up the nginx upload locations above for both modes.
 
 Archive redirects take one source path and one HTTPS destination or numeric
 410 per line. The root destination has its own field. Public upload exceptions
-use one exact path per line. Disable Archive Mode before switching to Dev Lock.
+use one exact path per line. Switch directly between modes and save. Archive rules are retained while inactive.
 Dev Lock requires a separate 12–72 byte password. Only its hash is stored.
 Unlock at the homepage, then log in as usual. Changing the password revokes
 the previous unlock. Disabling Dev Lock clears its hash.

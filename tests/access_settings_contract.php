@@ -20,6 +20,19 @@ try {
     access_check($rejected && jy_access_read($file)===$archive);
     jy_access_save($file,$archive,$public);
     access_check(jy_access_read($file)===$public);
+    $revision = hash('sha256', json_encode($public));
+    $dev = jy_access_selection($public, ['mode'=>'dev','revision'=>$revision,'password'=>'temporary-test','confirm'=>'temporary-test']);
+    access_check($dev['mode']==='dev' && password_verify('temporary-test', $dev['hash']));
+    require_once dirname(__DIR__).'/app/archive_mode.php';
+    $closed = jy_access_selection($dev, ['mode'=>'archive','revision'=>hash('sha256',json_encode($dev)), 'routes'=>'','files'=>'','redirect'=>'']);
+    access_check($closed['mode']==='archive' && $closed['hash']==='');
+    foreach ([['mode'=>['dev','archive']], ['mode'=>'both'], ['mode'=>'public','enabled'=>'1'],
+              ['mode'=>'public','password'=>'test'], ['mode'=>'public','revision'=>'stale']] as $invalid) {
+        $rejected = false;
+        try { jy_access_selection($public, $invalid + ['revision'=>$revision]); }
+        catch (RuntimeException $e) { $rejected = true; }
+        access_check($rejected);
+    }
     foreach(['archive','dev_lock'] as $page){
         $code=file_get_contents(dirname(__DIR__).'/dashboard/admin/settings/'.$page.'.php');
         access_check(str_contains($code,'adiwira_require_site_owner(') && str_contains($code,'core.settings.manage'));
