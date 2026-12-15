@@ -6749,4 +6749,16 @@ INSERT IGNORE INTO `ui_translations` (`scope`, `source`, `value`, `locale`) VALU
 ('default', 'Choose one mode. Save to apply it to the entire site.', 'Pilih satu mode. Klik Simpan untuk menerapkannya ke seluruh situs.', 'id'),
 ('default', 'Choose one mode. Save to apply it to the entire site.', 'Einen Modus wählen und für die gesamte Website speichern.', 'de'),
 ('default', 'Create a separate password of 12 to 72 bytes. Leaving Dev Lock clears it.', 'Buat kata sandi khusus sepanjang 12 hingga 72 byte. Kata sandi dihapus saat keluar dari Dev Lock.', 'id'),
-('default', 'Create a separate password of 12 to 72 bytes. Leaving Dev Lock clears it.', 'Ein separates Passwort mit 12 bis 72 Byte wählen. Beim Verlassen von Dev Lock wird es gelöscht.', 'de');
+('default', 'Create a separate password of 12 to 72 bytes. Leaving Dev Lock clears it.', 'Ein separates Passwort mit 12 bis 72 Byte wählen. Beim Verlassen von Dev Lock wird es gelöscht.', 'de'),
+('default', 'Archive Behavior', 'Tampilan Arsip', 'id'),
+('default', 'Archive Behavior', 'Archivansicht', 'de'),
+('default', 'Soft Archive', 'Arsip dengan Tema (Soft)', 'id'),
+('default', 'Soft Archive', 'Archiv mit Design (Soft)', 'de'),
+('default', 'Hard Archive', 'Arsip Tanpa Tema (Hard)', 'id'),
+('default', 'Hard Archive', 'Archiv ohne Design (Hard)', 'de'),
+('default', 'Show the theme header, navigation, 404 template and footer. The logo and favicon stay public.', 'Tampilkan header, navigasi, template 404, dan footer tema. Logo dan favicon tetap terlihat oleh publik.', 'id'),
+('default', 'Show the theme header, navigation, 404 template and footer. The logo and favicon stay public.', 'Kopfzeile, Navigation, 404-Vorlage und Fußzeile anzeigen. Logo und Favicon bleiben öffentlich.', 'de'),
+('default', 'Return an empty 404 response. Hide the theme and site identity.', 'Kirim respons 404 kosong tanpa menampilkan tema dan identitas situs.', 'id'),
+('default', 'Return an empty 404 response. Hide the theme and site identity.', 'Eine leere 404-Antwort senden. Design und Website-Identität ausblenden.', 'de'),
+('default', 'Edit the 404 - Not Found slot in Theme Customizer to use a Theme post. Its content will be public.', 'Pilih postingan Tema untuk slot 404 - Not Found di pengaturan tata letak tema. Isinya akan terlihat oleh publik.', 'id'),
+('default', 'Edit the 404 - Not Found slot in Theme Customizer to use a Theme post. Its content will be public.', 'Im Design-Editor einen Theme-Beitrag für den Bereich 404 - Not Found wählen. Sein Inhalt wird öffentlich angezeigt.', 'de');

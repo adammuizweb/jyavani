@@ -10,7 +10,7 @@ function jy_access_path(string $root): string
 function jy_access_read(string $path): array
 {
     if (is_link($path)) throw new RuntimeException('Invalid access settings path');
-    if (!file_exists($path)) return ['mode'=>'public','redirect'=>'','routes'=>'{}','files'=>'[]','hash'=>''];
+    if (!file_exists($path)) return ['mode'=>'public','behavior'=>'hard','redirect'=>'','routes'=>'{}','files'=>'[]','hash'=>''];
     $raw = file_get_contents($path, false, null, 0, 65537);
     if (!is_string($raw) || strlen($raw)>65536) throw new RuntimeException('Invalid access settings size');
     $data = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
@@ -18,12 +18,16 @@ function jy_access_read(string $path): array
         if (!is_string($data[$key] ?? null)) throw new RuntimeException('Invalid access settings');
     }
     if (!in_array($data['mode'], ['public','archive','dev'], true)) throw new RuntimeException('Invalid access mode');
+    // Archives saved before the selector must keep their original behavior.
+    if (!array_key_exists('behavior', $data)) $data['behavior'] = 'hard';
+    if (!in_array($data['behavior'], ['soft','hard'], true)) throw new RuntimeException('Invalid archive behavior');
     return $data;
 }
 
 function jy_access_save(string $path, array $old, array $next): void
 {
-    if (!in_array($next['mode'] ?? null, ['public','dev','archive'], true)) {
+    if (!in_array($next['behavior'] ?? null, ['hard','soft'], true)
+        || !in_array($next['mode'] ?? null, ['public','dev','archive'], true)) {
         throw new InvalidArgumentException('Invalid access mode');
     }
     $dir = dirname($path);
@@ -67,6 +71,7 @@ function jy_access_apply(string $root): void
         putenv('DEV_LOCK_PASSWORD_HASH='.$data['hash']);
     } elseif ($data['mode']==='archive') {
         putenv('ARCHIVE_MODE_ENABLED=1');
+        putenv('ARCHIVE_BEHAVIOR='.$data['behavior']);
         putenv('ARCHIVE_PUBLIC_REDIRECT='.$data['redirect']);
         putenv('ARCHIVE_REDIRECTS='.$data['routes']);
         putenv('ARCHIVE_PUBLIC_FILES='.$data['files']);
@@ -78,7 +83,7 @@ function jy_access_selection(array $data, array $input): array
     $mode = $input['mode'] ?? null;
     $allowed = ['revision','mode'];
     if ($mode === 'dev') $allowed = array_merge($allowed, ['password','confirm']);
-    if ($mode === 'archive') $allowed = array_merge($allowed, ['routes','files','redirect']);
+    if ($mode === 'archive') $allowed = array_merge($allowed, ['routes','files','redirect','behavior']);
     if (!in_array($mode, ['public','dev','archive'], true)
         || array_diff(array_keys($input), $allowed) || array_diff($allowed, array_keys($input))
         || array_filter($input, static fn($v) => !is_string($v))
@@ -90,6 +95,10 @@ function jy_access_selection(array $data, array $input): array
     if ($mode !== 'dev') $next['hash'] = '';
     $field = static fn(string $key): string => $input[$key];
     if ($mode === 'archive') {
+        if (!in_array($input['behavior'], ['soft','hard'], true)) {
+            throw new RuntimeException('Invalid archive behavior');
+        }
+        $next['behavior'] = $input['behavior'];
         $routes = [];
         foreach (preg_split('/\R/',trim($field('routes'))) as $line) {
             if (trim($line)==='') continue;

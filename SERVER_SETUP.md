@@ -389,6 +389,7 @@ environment file. Keep the two JSON values on single lines.
 
 ```dotenv
 ARCHIVE_MODE_ENABLED=1
+ARCHIVE_BEHAVIOR=hard
 ARCHIVE_PUBLIC_REDIRECT=https://example.org/
 ARCHIVE_REDIRECTS={"/old-page/":"https://example.org/new-page/","/retired/":410}
 ARCHIVE_PUBLIC_FILES=["/static/files/2026/01/report.pdf"]
@@ -400,6 +401,15 @@ The archive is private, not read-only. A non-owner can still authenticate but
 cannot browse the archive. Guests get 404 for unmatched URLs including
 sitemaps, and robots.txt disallows crawling. Responses use noindex and
 private no-store headers. These controls cannot erase existing third-party copies.
+
+Choose Hard Archive (default for existing installations) for an empty 404.
+Set ARCHIVE_BEHAVIOR=soft or select Soft Archive under Site Settings → Access
+to render the active header, main.404 and footer for guest GET requests.
+The normal theme slot assignment supports a Theme post override. Review all
+visible menus, notices, templates, widgets and plugin output before enabling it.
+The theme logo and favicon under /static/img/ are public in Soft Archive.
+Allow additional uploads explicitly in Public files. The sidebar is suppressed.
+Redirects and 410 rules take precedence in both modes.
 
 Guest GET/HEAD requests use exact, case-sensitive paths, including trailing
 slashes. The query is ignored and never forwarded. A numeric 410 retires a URL.

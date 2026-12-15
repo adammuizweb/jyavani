@@ -4,6 +4,7 @@ declare(strict_types=1);
 if (empty($accessOwner)) return;
 $activeMode = $managedMode ?? $accessData['mode'];
 $selectedMode = $activeMode;
+$archiveBehavior = $managedMode ? (jy_dev_lock_environment_value('ARCHIVE_BEHAVIOR') ?? 'hard') : $accessData['behavior'];
 $accessValues = [];
 if (!$managedMode) {
     $lines = [];
@@ -15,6 +16,7 @@ if (!$managedMode) {
     ];
     if ($errors && is_array($accessInput) && in_array($accessInput['mode'] ?? null, ['public','dev','archive'], true)) {
         $selectedMode = $accessInput['mode'];
+        if (in_array($accessInput['behavior'] ?? null, ['soft','hard'], true)) $archiveBehavior = $accessInput['behavior'];
         foreach ($accessValues as $key => $value) {
             if (is_string($accessInput[$key] ?? null)) $accessValues[$key] = $accessInput[$key];
         }
@@ -59,6 +61,9 @@ $accessOptions = [
         <?php endforeach ?>
       </div>
     </fieldset>
+    <?php if ($managedMode === 'archive'): ?>
+      <strong><?=h($archiveBehavior === 'soft' ? __('Soft Archive') : __('Hard Archive'))?></strong>
+    <?php endif ?>
     <?php if (!$managedMode): ?>
     <input type="hidden" name="access[revision]" value="<?=hash('sha256', json_encode($accessData))?>">
     <fieldset data-mode="dev" <?=$selectedMode === 'dev' ? '' : 'hidden disabled'?>>
@@ -75,6 +80,22 @@ $accessOptions = [
       </div>
     </fieldset>
     <fieldset data-mode="archive" <?=$selectedMode === 'archive' ? '' : 'hidden disabled'?>>
+      <legend><?=h(__('Archive Behavior'))?></legend>
+      <div class="access-grid">
+        <label class="access-choice">
+          <input type="radio" name="access[behavior]" value="soft" <?=$archiveBehavior === 'soft' ? 'checked' : ''?>>
+          <span><strong><?=h(__('Soft Archive'))?></strong><?php if ($activeMode === 'archive' && $accessData['behavior'] === 'soft'): ?><span class="access-live"><?=h(__('Active'))?></span><?php endif ?>
+            <small><?=h(__('Show the theme header, navigation, 404 template and footer. The logo and favicon stay public.'))?></small>
+          </span>
+        </label>
+        <label class="access-choice">
+          <input type="radio" name="access[behavior]" value="hard" <?=$archiveBehavior === 'hard' ? 'checked' : ''?>>
+          <span><strong><?=h(__('Hard Archive'))?></strong><?php if ($activeMode === 'archive' && $accessData['behavior'] === 'hard'): ?><span class="access-live"><?=h(__('Active'))?></span><?php endif ?>
+            <small><?=h(__('Return an empty 404 response. Hide the theme and site identity.'))?></small>
+          </span>
+        </label>
+      </div>
+      <p class="field-note" data-soft <?=$archiveBehavior === 'soft' ? '' : 'hidden'?>><?=h(__('Edit the 404 - Not Found slot in Theme Customizer to use a Theme post. Its content will be public.'))?></p>
       <div class="form-group">
         <label for="destination"><?=h(__('Homepage redirect (optional)'))?></label>
         <input class="inp inp-w100" type="url" id="destination" name="access[redirect]" placeholder="https://example.org/" value="<?=h($accessValues['redirect'])?>">
@@ -96,10 +117,11 @@ $accessOptions = [
     (function () {
       const section = document.getElementById('access');
       function updateAccess() {
-        const mode = section.querySelector('input:checked').value;
+        const mode = section.querySelector('input[name="access[mode]"]:checked').value;
         section.querySelectorAll('[data-mode]').forEach(panel => {
           panel.disabled = panel.hidden = panel.dataset.mode !== mode;
         });
+        section.querySelector('[data-soft]').hidden = !section.querySelector('input[value="soft"]').checked;
         section.querySelector('[data-private]').hidden = mode === 'public';
       }
       section.addEventListener('change', updateAccess);

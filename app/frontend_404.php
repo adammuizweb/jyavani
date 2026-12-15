@@ -17,7 +17,8 @@ $themeEntrypointPdo = ($pdo ?? null) instanceof PDO
     ? $pdo
     : ((($GLOBALS['pdo'] ?? null) instanceof PDO) ? $GLOBALS['pdo'] : null);
 theme_load_active_entrypoint($themeEntrypointPdo);
-plugin_run_frontend_init();
+// Archive responses must not run request handlers registered on frontend_init.
+if (!defined('JY_SOFT_ARCHIVE')) plugin_run_frontend_init();
 
 http_response_code(404);
 header('Cache-Control: no-store, max-age=0');
@@ -33,7 +34,7 @@ $page_title = '404 — Tidak ditemukan';
 $context_for_layout = '404';
 
 $layout_full_width = false;
-$enable_sidebar    = true;
+$enable_sidebar    = !defined('JY_SOFT_ARCHIVE');
 $sidebar_position  = 'right';
 
 $vars = [

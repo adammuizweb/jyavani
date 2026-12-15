@@ -24,9 +24,14 @@ try {
     $dev = jy_access_selection($public, ['mode'=>'dev','revision'=>$revision,'password'=>'temporary-test','confirm'=>'temporary-test']);
     access_check($dev['mode']==='dev' && password_verify('temporary-test', $dev['hash']));
     require_once dirname(__DIR__).'/app/archive_mode.php';
-    $closed = jy_access_selection($dev, ['mode'=>'archive','revision'=>hash('sha256',json_encode($dev)), 'routes'=>'','files'=>'','redirect'=>'']);
+    $closed = jy_access_selection($dev, ['mode'=>'archive','behavior'=>'soft','revision'=>hash('sha256',json_encode($dev)), 'routes'=>'','files'=>'','redirect'=>'']);
     access_check($closed['mode']==='archive' && $closed['hash']==='');
-    foreach ([['mode'=>['dev','archive']], ['mode'=>'both'], ['mode'=>'public','enabled'=>'1'],
+    access_check($closed['behavior']==='soft' && $public['behavior']==='hard');
+    $legacy = $archive;
+    unset($legacy['behavior']);
+    file_put_contents($file, json_encode($legacy));
+    access_check(jy_access_read($file)['behavior']==='hard');
+    foreach ([['mode'=>'archive','behavior'=>'both','routes'=>'','files'=>'','redirect'=>''], ['mode'=>['dev','archive']], ['mode'=>'both'], ['mode'=>'public','enabled'=>'1'],
               ['mode'=>'public','password'=>'test'], ['mode'=>'public','revision'=>'stale']] as $invalid) {
         $rejected = false;
         try { jy_access_selection($public, $invalid + ['revision'=>$revision]); }

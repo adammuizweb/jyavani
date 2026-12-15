@@ -15,6 +15,8 @@ if ($jyArchiveEnabled === false) {
     return;
 }
 require_once __DIR__ . '/../app/archive_mode.php';
+$jyArchiveBehavior = jy_dev_lock_environment_value('ARCHIVE_BEHAVIOR') ?? 'hard';
+if (!in_array($jyArchiveBehavior, ['hard','soft'], true)) jy_dev_lock_unavailable();
 jy_archive_headers();
 header_register_callback('jy_archive_headers');
 if ($jyArchiveEnabled === null) jy_dev_lock_unavailable();
@@ -38,4 +40,4 @@ if (!$jyArchiveCheck && auth_path_matches(get_login_path($pdo))) {
     require __DIR__ . '/../dashboard/auth/login/index.php';
     exit;
 }
-jy_archive_enforce($pdo, $jyArchivePolicy, $jyArchiveCheck);
+jy_archive_enforce($pdo, $jyArchivePolicy, $jyArchiveCheck, $jyArchiveBehavior === 'soft');
