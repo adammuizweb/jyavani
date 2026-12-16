@@ -246,27 +246,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($s->fetch()) $errors[] = __('Slug already taken. Choose another slug.');
     }
 
-    $created_at_in = trim((string)($_POST['created_at'] ?? ''));
-    $updated_at_in = trim((string)($_POST['updated_at'] ?? ''));
-
     if ($requestedStatus !== 'draft' && !$canPublish) {
         $errors[] = __('Access denied.');
     }
-    if (($created_at_in !== '' || $updated_at_in !== '') && !$canChangeDates) {
-        $errors[] = __('Access denied.');
-    }
-
-    $created_at_parsed = null;
-    $updated_at_parsed = null;
-
-    if ($created_at_in !== '') {
-        $created_at_parsed = content_editor_parse_date($created_at_in);
-        if ($created_at_parsed === null) $errors[] = __('Invalid Created At format.');
-    }
-
-    if ($updated_at_in !== '') {
-        $updated_at_parsed = content_editor_parse_date($updated_at_in);
-        if ($updated_at_parsed === null) $errors[] = __('Invalid Updated At format.');
+    try {
+        $overrides = content_editor_date_overrides($_POST);
+        $requiresDatePermission = $overrides !== [];
+        if ($requiresDatePermission && !$canChangeDates) $errors[] = __('Access denied.');
+    } catch (InvalidArgumentException $error) {
+        $errors[] = __($error->getMessage());
     }
 
     $category_ids = array_values(array_unique(array_filter(array_map('intval', $category_ids), fn($v) => $v > 0)));
@@ -287,9 +275,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     }
 
     if (empty($errors)) {
-        $final_created = $created_at_parsed ?? app_now_wall_mysql();
-        $final_updated = $updated_at_parsed ?? app_now_wall_mysql();
-        $requiresDatePermission = $created_at_in !== '' || $updated_at_in !== '';
+        ['created_at' => $final_created, 'updated_at' => $final_updated] = content_editor_resolve_dates($overrides);
 
         $sidebarOverride = (string)($_POST['sidebar_override'] ?? '');
         if ($sidebarOverride !== '' && !in_array($sidebarOverride, ['right', 'left', 'hide'], true)) {
@@ -449,6 +435,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 content_status_published_notify_safely($pdo, $publicationEvent);
             }
             do_action('admin_post_after_add', $post_id, $pdo, array_replace($_POST, [
+                'created_at' => $final_created, 'updated_at' => $final_updated,
                 'status' => $status,
                 'editor_status' => $requestedStatus,
                 'publish_at_utc' => $publishAtUtc,
@@ -464,7 +451,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 <section class="adam-card">
   <h2 class="edit-heading"><?=_e('Add Article')?></h2>
 
-  <form id="post-add-form" method="post" novalidate data-unsaved-guard data-content-editor>
+  <form id="post-add-form" method="post" novalidate data-unsaved-guard data-content-editor data-editor-submit="native">
     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
     <input type="hidden" name="return_to" value="<?= htmlspecialchars($return_to, ENT_QUOTES, 'UTF-8') ?>">
 
@@ -613,6 +600,8 @@ if (!empty($errors) && function_exists('adiwira_bootstrap_toasts_script')) {
 <script src="/static/js/edit/editor_mode.js?v=<?= (int)(@filemtime(PUBLIC_PATH . '/static/js/edit/editor_mode.js') ?: 0) ?>"></script>
 <script src="/static/js/editor/core-api.js?v=<?= (int)(@filemtime(PUBLIC_PATH . '/static/js/editor/core-api.js') ?: 0) ?>"></script>
 <script src="/static/js/edit/main-init.js"></script>
+<script src="/static/js/edit/ajax_save.js?v=<?= (int)filemtime(PUBLIC_PATH . '/static/js/edit/ajax_save.js') ?>"></script>
+<script>JyavaniEditor.mountForm(document.getElementById('post-add-form'));</script>
 <script src="/static/js/edit/thumbnail.js?v=<?= (int)filemtime(PUBLIC_PATH . '/static/js/edit/thumbnail.js') ?>"></script>
 <script src="/static/js/add/youtube_preview.js"></script>
 <script src="/static/dashboard/js/content-schedule.js"></script>

@@ -68,8 +68,8 @@ foreach ($forms as $path => $prefix) {
     $contentLabelId = $prefix . '-content-label';
     $check(str_contains($source, 'id="' . $contentLabelId . '" class="field-label" data-required-editor-label'),
         $prefix . ' identifies the required Content label for the active editor');
-    $check(str_contains($source, 'if ($canChangeDates) echo content_editor_render_dates(') === ($type !== 'theme'),
-        $prefix . ' keeps editable date fields limited to authorized Article/Page users');
+    $check(str_contains($source, 'if ($canChangeDates) echo content_editor_render_dates('),
+        $prefix . ' keeps editable date fields limited to authorized users');
 }
 
 $dates = content_editor_render_dates(content_editor_profile('article', 'edit'), [
@@ -80,6 +80,20 @@ $check(str_contains($dates, 'name="created_at" value="2040-02-01T09:30"')
     && content_editor_parse_date('2040-02-01T09:30') === '2040-02-01 09:30:00'
     && content_editor_parse_date('2040-02-30T09:30') === null,
     'date controls round-trip local time, preserve cleared fields and reject invalid dates');
+$stored = ['created_at' => '2001-02-03 11:12:37', 'updated_at' => '2001-02-03 11:13:45'];
+$auto = content_editor_resolve_dates(content_editor_date_overrides([]), $stored);
+$manual = content_editor_resolve_dates(content_editor_date_overrides(['updated_at' => '2040-01-01T14:22']), $stored);
+$check($auto['created_at'] === $stored['created_at'] && $auto['updated_at'] !== $stored['updated_at']
+    && $manual['created_at'] === $stored['created_at'] && $manual['updated_at'] === '2040-01-01 14:22:00',
+    'automatic saves preserve creation seconds and advance modification unless overridden');
+foreach (['2040-02-30T09:30', '0000-01-01T10:00', ['invalid']] as $invalid) {
+    try {
+        content_editor_date_overrides(['created_at' => $invalid]);
+        $check(false, 'invalid date accepted');
+    } catch (InvalidArgumentException) {
+        $check(true, 'malformed date overrides rejected');
+    }
+}
 
 $usesSharedInput = static function (string $source, string $name): bool {
     $position = strpos($source, 'name="' . $name . '"');

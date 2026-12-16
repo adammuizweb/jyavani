@@ -12,7 +12,10 @@ require_once __DIR__ . '/../_guard.php';
 require_once __DIR__ . '/../_notify.php';
 
 [$user_id] = adiwira_require_permission($pdo, 'core.theme_content.create', false);
-$user_role = authorization_active_legacy_role($pdo, $user_id);
+$ownerContext = ['owner_id' => $user_id];
+$canPublish = user_can($pdo, $user_id, 'core.theme_content.publish', $ownerContext);
+$canChangeOwner = user_can($pdo, $user_id, 'core.theme_content.change_owner', $ownerContext);
+$canChangeDates = user_can($pdo, $user_id, 'core.theme_content.change_dates', $ownerContext);
 
 if (function_exists('ensure_session_started')) {
     ensure_session_started(false);
@@ -62,6 +65,12 @@ $status = $schedule['status'];
 $publishAtUtc = $schedule['publish_at_utc'];
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    try {
+        $overrides = content_editor_date_overrides($_POST);
+        if (($overrides && !$canChangeDates) || ($requestedStatus !== 'draft' && !$canPublish)) $errors[] = __('Access denied.');
+    } catch (InvalidArgumentException $error) {
+        $errors[] = __($error->getMessage());
+    }
     if (!adiwira_csrf_validate((string)($_POST['csrf_token'] ?? ''))) {
         $errors[] = __('Invalid CSRF token.');
     }
@@ -107,11 +116,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
             $finalMeta = !empty($themeMeta) ? json_encode($themeMeta, JSON_UNESCAPED_UNICODE) : null;
 
-            $authorId = ($user_role === 'admin' && !empty($_POST['created_by']))
-                ? (int)$_POST['created_by']
-                : $user_id;
+            $authorId = filter_var($_POST['created_by'] ?? $user_id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if (!$authorId || ($authorId !== $user_id && !$canChangeOwner)) throw new DomainException('Invalid theme owner.');
 
-            $postId = shortcode_collection_layout_content_mutation($pdo, static function () use ($pdo, $title, $slug, $content, $status, $publishAtUtc, $finalMeta, $authorId, $publicPath, $user_id): int {
+            $postId = shortcode_collection_layout_content_mutation($pdo, static function () use ($pdo, $title, $slug, $content, $status, $publishAtUtc, $finalMeta, $authorId, $publicPath, $user_id, $requestedStatus, $overrides, &$hookInput): int {
                 $pdo->beginTransaction();
                 try {
                     if (!authorization_lock_actor_permissions($pdo, $user_id)
@@ -121,6 +129,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     $authorLock = $pdo->prepare('SELECT id FROM users WHERE id = :id AND is_deleted = 0 AND is_locked = 0 FOR UPDATE');
                     $authorLock->execute([':id' => $authorId]);
                     if (!$authorLock->fetchColumn()) throw new DomainException('Theme owner target changed.');
+                    if (!authorization_lock_owner_contexts($pdo, [$authorId])) throw new DomainException('Theme owner unavailable.');
+                    foreach (array_unique([$user_id, $authorId]) as $owner) {
+                        $context = ['owner_id' => $owner];
+                        if (($requestedStatus !== 'draft' && !user_can($pdo, $user_id, 'core.theme_content.publish', $context))
+                            || ($overrides && !user_can($pdo, $user_id, 'core.theme_content.change_dates', $context))
+                            || ($authorId !== $user_id && !user_can($pdo, $user_id, 'core.theme_content.change_owner', $context))) {
+                            throw new DomainException('Theme create permissions changed.');
+                        }
+                    }
+                    $dates = content_editor_resolve_dates($overrides);
                     $slugLock = $pdo->prepare("SELECT id FROM posts WHERE slug = :slug AND type IN ('article', 'page', 'theme') AND is_deleted = 0 LIMIT 1 FOR UPDATE");
                     $slugLock->execute([':slug' => $slug]);
                     if ($slugLock->fetchColumn()) throw new DomainException('Theme slug changed.');
@@ -128,7 +146,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                         INSERT INTO posts
                             (title, slug, content, type, status, publish_at_utc, meta, created_by, updated_by, created_at, updated_at)
                         VALUES
-                            (:title, :slug, :content, 'theme', :status, :publish_at_utc, :meta, :uid, :updated_by, NOW(), NOW())
+                            (:title, :slug, :content, 'theme', :status, :publish_at_utc, :meta, :uid, :updated_by, :created_at, :updated_at)
                     ");
                     if (!$stmt->execute([
                         ':title'   => $title,
@@ -139,11 +157,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                         ':meta'    => $finalMeta,
                         ':uid'     => $authorId,
                         ':updated_by' => $user_id,
+                        ':created_at' => $dates['created_at'], ':updated_at' => $dates['updated_at'],
                     ])) {
                         throw new RuntimeException('Failed to save theme partial.');
                     }
                     $postId = (int)$pdo->lastInsertId();
                     if ($publicPath !== '') content_route_set_canonical($pdo, $postId, $publicPath);
+                    $hookInput = $dates + [
+                        'title' => $title, 'slug' => $slug, 'content' => $content, 'public_path' => $publicPath,
+                        'status' => $status, 'editor_status' => $requestedStatus, 'publish_at_utc' => $publishAtUtc,
+                        'created_by' => $authorId, 'updated_by' => $user_id,
+                    ];
+                    do_action('admin_theme_before_add_commit', $postId, $pdo, $hookInput);
                     $pdo->commit();
                     return $postId;
                 } catch (Throwable $error) {
@@ -153,11 +178,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             });
 
             if ($postId > 0) {
-                do_action('admin_theme_after_add', $postId, $pdo, array_replace($_POST, [
-                    'status' => $status,
-                    'editor_status' => $requestedStatus,
-                    'publish_at_utc' => $publishAtUtc,
-                ]));
+                do_action('admin_theme_after_add', $postId, $pdo, array_replace($_POST, $hookInput));
                 unset($_SESSION[$nonce_key]);
                 adiwira_redirect_with_flash($return_to, 'success', __('Theme partial berhasil disimpan.'));
             }
@@ -180,7 +201,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 <section class="adam-card">
   <h2 class="edit-heading"><?=_e('Add Theme / Partial')?></h2>
 
-  <form method="post" id="theme-add-form" data-unsaved-guard>
+  <form method="post" id="theme-add-form" data-unsaved-guard data-editor-submit="native">
     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
     <input type="hidden" name="save_nonce" value="<?= htmlspecialchars($save_nonce, ENT_QUOTES, 'UTF-8') ?>">
     <input type="hidden" name="return_to" value="<?= htmlspecialchars($return_to, ENT_QUOTES, 'UTF-8') ?>">
@@ -192,7 +213,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
     <?php $profile = content_editor_profile('theme', 'add'); ?>
     <?= content_editor_render_settings($profile, compact('title', 'slug'), static function () use (
-        $profile, $pdo, $publicPath, $requestedStatus, $scheduleAtIn, $user_role, $user_id
+        $profile, $pdo, $publicPath, $requestedStatus, $scheduleAtIn, $canPublish, $canChangeOwner, $canChangeDates, $user_id
     ) { ?>
         <div class="field-heading field-heading--spaced">
           <label for="theme-add-public-path"><?=_e('Public path (optional)')?></label>
@@ -205,18 +226,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
         <?= content_editor_render_meta($profile, content_editor_metadata_values(null, $_POST)['meta_description']) ?>
 
-        <?= content_editor_render_publish_row($profile, $requestedStatus, content_schedule_statuses(),
+        <?= content_editor_render_publish_row($profile, $requestedStatus, $canPublish ? content_schedule_statuses() : ['draft'],
             content_scheduling_enabled($pdo), $scheduleAtIn) ?>
 
-        <?php if ($user_role === 'admin'): ?>
+        <?php if ($canChangeDates) echo content_editor_render_dates($profile, [], $_POST); ?>
+        <?php if ($canChangeOwner): ?>
         <label style="margin-top:.6rem;display:block">
           <?=_e('Author')?><br>
           <select name="created_by" class="inpud">
             <?php
             $selected_author = (int)($_POST['created_by'] ?? $user_id);
-            $authors = $pdo->query("SELECT id, email FROM users WHERE is_deleted = 0 ORDER BY email ASC")->fetchAll(PDO::FETCH_ASSOC);
+            $authors = content_editor_theme_authors($pdo, $user_id);
             foreach ($authors as $a) {
-                $sel = $a['id'] === $selected_author ? 'selected' : '';
+                $sel = (int)$a['id'] === $selected_author ? 'selected' : '';
                 echo '<option value="' . $a['id'] . '" ' . $sel . '>' . htmlspecialchars($a['email'], ENT_QUOTES, 'UTF-8') . '</option>';
             }
             ?>
@@ -243,39 +265,18 @@ if (!empty($errors) && function_exists('adiwira_bootstrap_toasts_script')) {
 </script>
 
 <script src="/static/js/edit/codemirror.js?v=<?= (int)(@filemtime(PUBLIC_PATH . '/static/js/edit/codemirror.js') ?: 0) ?>"></script>
-<script src="/static/vendor/codemirror/mode/clike/clike.min.js"></script>
 <script src="/static/js/editor/core-api.js?v=<?= (int)filemtime(PUBLIC_PATH . '/static/js/editor/core-api.js') ?>"></script>
 <script src="/static/dashboard/js/content-schedule.js"></script>
+<script src="/static/js/edit/ajax_save.js?v=<?= (int)filemtime(PUBLIC_PATH . '/static/js/edit/ajax_save.js') ?>"></script>
 
 <script>
 (function(){
   const form = document.getElementById('theme-add-form');
-  const btn = form ? form.querySelector('button[type="submit"]') : null;
-  let saving = false;
-
-  window.JyavaniEditor.mount('#theme-add-editor', {
+  const editor = window.JyavaniEditor.mount('#theme-add-editor', {
     codeMode: 'php', codeHeight: '70vh',
     context: { resourceType: 'theme', operation: 'add', formId: 'theme-add-form' }
   });
 
-  if (form) {
-    form.addEventListener('submit', function(e){
-      if (saving) {
-        e.preventDefault();
-        return false;
-      }
-
-      saving = true;
-      if (btn) btn.disabled = true;
-
-    });
-  }
-
-  document.addEventListener('keydown', function(e){
-    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-      e.preventDefault();
-      if (!saving && form) form.requestSubmit();
-    }
-  });
+  window.JyavaniEditor.mountForm(form, { editor });
 })();
 </script>

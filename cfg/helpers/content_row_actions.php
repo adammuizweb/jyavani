@@ -1,6 +1,19 @@
 <?php
 declare(strict_types=1);
 
+/** Return only date columns from a trusted one-to-one post_list_join alias. */
+function content_list_date_columns(array $context): array
+{
+    $alias = apply_filters('post_list_date_alias', '', $context);
+    if (!is_string($alias) || !preg_match('/\A[a-zA-Z_][a-zA-Z0-9_]{0,63}\z/', $alias)) {
+        return ['created' => 'p.created_at', 'updated' => 'p.updated_at'];
+    }
+    return [
+        'created' => "COALESCE(`{$alias}`.created_at, p.created_at)",
+        'updated' => "COALESCE(`{$alias}`.updated_at, p.updated_at)",
+    ];
+}
+
 if (!function_exists('content_row_actions_render')) {
     function content_row_actions_public_url(string $url): ?string
     {

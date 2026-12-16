@@ -88,9 +88,13 @@ try {
     $permission = $action === 'delete' ? 'core.theme_content.delete' : 'core.theme_content.update';
     foreach ($themes as $theme) {
         if (!user_can($pdo, $uid, $permission, ['owner_id' => (int)$theme['created_by']])) throw new DomainException('Theme permission changed.');
+        if ($action === 'change_status' && !user_can($pdo, $uid, 'core.theme_content.publish', ['owner_id' => (int)$theme['created_by']])) {
+            throw new DomainException('Theme publish permission changed.');
+        }
     }
 
     if ($action === 'delete') {
+        do_action('admin_themes_bulk_before_mutation', $action, $themes, $pdo, []);
         $stmt = $pdo->prepare("
             UPDATE posts
             SET is_deleted = 1, deleted_at = NOW(), updated_at = NOW(), updated_by = ?
@@ -142,6 +146,7 @@ try {
             $pdo->rollBack();
             respond_theme_bulk(false, __('Invalid status.'), 400, [], $returnTo);
         }
+        do_action('admin_themes_bulk_before_mutation', $action, $themes, $pdo, ['status' => $new_status]);
 
         $statusUndoEligible = !array_filter($themes, static fn(array $theme): bool => !empty($theme['publish_at_utc']));
         $changedThemes = array_values(array_filter(

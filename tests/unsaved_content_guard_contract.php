@@ -252,15 +252,14 @@ $check(str_contains($guard, 'state.forms.push(form)')
     'the guard registers dynamic modal forms and restores previously active guarded forms');
 
 $ajaxSave = (string)file_get_contents($root . '/public/static/js/edit/ajax_save.js');
-$check(str_contains($ajaxSave, "formEl.querySelector('input[name=\"editor_mode\"]:checked')")
-    && substr_count($ajaxSave, "mode !== 'quill' && mode !== 'codemirror'") >= 3
-    && str_contains($ajaxSave, 'formEl.requestSubmit();'),
+$check(str_contains($ajaxSave, "form.querySelector('input[name=\"editor_mode\"]:checked')")
+    && str_contains($ajaxSave, 'event.defaultPrevented || !ownsMode()')
+    && str_contains($ajaxSave, 'form.requestSubmit();'),
     'the Core AJAX saver leaves extension-owned editor modes and native submit synchronization intact');
 $postEdit = (string)file_get_contents($root . '/dashboard/admin/posts/edit.php');
 $pageEdit = (string)file_get_contents($root . '/dashboard/admin/pages/edit.php');
-$check(str_contains($postEdit, "if (mode !== 'quill' && mode !== 'codemirror') return;")
-    && str_contains($pageEdit, "if (mode !== 'quill' && mode !== 'codemirror') return;"),
-    'legacy Post and Page fallback savers also defer to extension-owned editor modes');
+$check(str_contains($postEdit, 'JyavaniEditor.mountForm(') && str_contains($pageEdit, 'JyavaniEditor.mountForm(')
+    && !str_contains($postEdit . $pageEdit, 'function submitAjax('), 'Post and Page have a single save owner');
 $categoryAdd = (string)file_get_contents($root . '/dashboard/admin/categories/add.php');
 $categoryEdit = (string)file_get_contents($root . '/dashboard/admin/categories/edit.php');
 $check(str_contains($categoryAdd, 'confirmed = true;')
@@ -270,17 +269,13 @@ $check(str_contains($categoryAdd, 'confirmed = true;')
     && str_contains($categoryEdit, 'setTimeout(function(){ form.requestSubmit(); }, 0);')
     && !str_contains($categoryEdit, 'form.submit();'),
     'Category save confirmation redispatches outside the original submit task so the guard can allow approved navigation');
-$check(str_contains($ajaxSave, 'const submittedSnapshot = unsavedGuard')
-    && str_contains($ajaxSave, 'unsavedGuard.capture(formEl)')
-    && str_contains($ajaxSave, 'slugEl.value === submittedSlug')
-    && str_contains($ajaxSave, 'unsavedGuard.markSaved(submittedSnapshot, canonicalSlug ? { slug: canonicalSlug } : null, formEl);')
+$check(str_contains($ajaxSave, 'guard?.capture(form)')
+    && str_contains($ajaxSave, 'field.value === body.get(name)')
+    && str_contains($ajaxSave, 'guard.markSaved(submitted, canonical, form)')
     && str_contains($guard, 'function rebaseSnapshot(snapshotValue, canonicalValues)'),
     'AJAX success rebases the submitted state while preserving newer edits and canonical slug state');
 $themeEdit = (string)file_get_contents($root . '/dashboard/admin/themes/edit.php');
-$check(str_contains($themeEdit, 'const submittedSnapshot = unsavedGuard')
-    && str_contains($themeEdit, 'unsavedGuard.capture(form)')
-    && str_contains($themeEdit, 'slugField.value === submittedSlug')
-    && str_contains($themeEdit, 'unsavedGuard.markSaved(submittedSnapshot, canonicalSlug ? { slug: canonicalSlug } : null, form);'),
+$check(str_contains($themeEdit, 'JyavaniEditor.mountForm(form, { editor })') && str_contains($ajaxSave, 'data.new_save_nonce'),
     'Theme AJAX success also rebases submitted state and preserves edits made during the request');
 $layoutEditor = (string)file_get_contents($root . '/dashboard/admin/shortcodes/layout.php');
 $check(str_contains($layoutEditor, 'var submittedSnapshot = unsavedGuard')

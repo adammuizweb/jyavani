@@ -13,7 +13,7 @@ require_once __DIR__ . '/../../admin/_notify.php';
 
 $themePath = __DIR__;
 $dashboard_toasts = function_exists('adiwira_flash_pull') ? adiwira_flash_pull() : [];
-$dashboardPage = trim((string)($_GET['page'] ?? 'home'), '/');
+$dashboardPage = trim((string)($_GET['page'] ?? 'home'), " \t\n\r\0\x0B/");
 if ($dashboardPage === '') $dashboardPage = 'home';
 $detailsUserId = is_array($user ?? null) ? (int)($user['id'] ?? 0) : 0;
 $adminDetailsContext = admin_details_context($pdo, $dashboardPage, $detailsUserId);
@@ -101,12 +101,22 @@ if ($faviconUrl !== ''): ?>
   <link rel="stylesheet" href="/static/components/confirm/confirm.css">
   <link rel="stylesheet" href="/static/components/toast/toast.css">
 
+<?php
+  $dashboardAssets = function_exists('plugin_assets') ? plugin_assets($dashboardPage) : [];
+  $routePlugin = function_exists('plugin_resolve_route') ? plugin_resolve_route($dashboardPage) : null;
+  $routeManifest = $routePlugin && function_exists('plugin_manifest') ? plugin_manifest($routePlugin['plugin']) : null;
+  $editorEngines = content_editor_page_engines($dashboardPage, $dashboardAssets['js'] ?? [],
+      $routePlugin !== null && !isset($routeManifest['dependencies']['editor_routes']));
+  if (in_array('quill', $editorEngines, true)):
+?>
   <!-- quill -->
   <link href="/static/vendor/quill/quill.snow.css" rel="stylesheet">
   <script src="/static/vendor/quill/quill.min.js"></script>
   <script src="/static/vendor/quill/quill-table.js?v=<?= (int)(@filemtime(PUBLIC_PATH . '/static/vendor/quill/quill-table.js') ?: 0) ?>"></script>
   <style>.ql-editor p{margin:.35em 0 .75em}.ql-editor p:first-child{margin-top:0}.ql-editor p:last-child{margin-bottom:0}</style>
 
+<?php endif; ?>
+<?php if (in_array('codemirror', $editorEngines, true)): ?>
   <!-- codemirror -->
   <link rel="stylesheet" href="/static/vendor/codemirror/codemirror.min.css">
   <script src="/static/vendor/codemirror/codemirror.min.js"></script>
@@ -115,6 +125,7 @@ if ($faviconUrl !== ''): ?>
   <script src="/static/vendor/codemirror/mode/xml/xml.min.js"></script>
   <script src="/static/vendor/codemirror/mode/javascript/javascript.min.js"></script>
   <script src="/static/vendor/codemirror/mode/css/css.min.js"></script>
+  <script src="/static/vendor/codemirror/mode/clike/clike.min.js"></script>
   <script src="/static/vendor/codemirror/mode/php/php.min.js"></script>
   <script src="/static/vendor/codemirror/addon/edit/closetag.min.js"></script>
   <script src="/static/vendor/codemirror/addon/edit/closebrackets.min.js"></script>
@@ -127,10 +138,10 @@ if ($faviconUrl !== ''): ?>
   <script src="/static/vendor/codemirror/addon/fold/brace-fold.js"></script>
   <script src="/static/vendor/codemirror/addon/fold/xml-fold.js"></script>
   <script src="/static/vendor/codemirror/addon/fold/comment-fold.js"></script>
+<?php endif; ?>
 <?php do_action('admin_head'); ?>
 <?php
-$pa = function_exists('plugin_assets') ? plugin_assets() : [];
-foreach ($pa['css'] ?? [] as $css_url) {
+foreach ($dashboardAssets['css'] ?? [] as $css_url) {
     echo '<link rel="stylesheet" href="' . htmlspecialchars($css_url, ENT_QUOTES, 'UTF-8') . '">' . PHP_EOL;
 }
 ?>
@@ -277,6 +288,10 @@ window.jyavaniEditorI18n = <?= json_encode([
     'info' => __('Information'),
     'error' => __('Error'),
     'saving' => __('Saving...'),
+    'saved' => __('Changes saved successfully.'),
+    'saveTitle' => __('Save changes'),
+    'confirm' => __('Yes, save'),
+    'cancel' => __('Cancel'),
     'failedToSave' => __('Failed to save changes.'),
     'invalidResponse' => __('The server returned an invalid response.'),
     'detailError' => __('Detail error'),
@@ -308,8 +323,7 @@ window.adiwiraUnsavedI18n = <?= json_encode([
   <script src="/static/dashboard/js/unsaved-guard.js?v=<?= $unsavedGuardVer ?>" defer></script>
 
 <?php
-$pa_js = function_exists('plugin_assets') ? plugin_assets() : [];
-foreach ($pa_js['js'] ?? [] as $js_url) {
+foreach ($dashboardAssets['js'] ?? [] as $js_url) {
     echo '<script src="' . htmlspecialchars($js_url, ENT_QUOTES, 'UTF-8') . '"></script>' . PHP_EOL;
 }
 ?>

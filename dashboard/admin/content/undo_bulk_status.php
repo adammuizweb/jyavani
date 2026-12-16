@@ -23,7 +23,7 @@ $resource = (string)($_POST['resource'] ?? '');
 $configs = [
     'article' => ['update' => 'core.posts.update', 'publish' => 'core.posts.publish', 'hook' => 'admin_posts_bulk_before_mutation'],
     'page' => ['update' => 'core.pages.update', 'publish' => 'core.pages.publish', 'hook' => 'admin_pages_bulk_before_mutation'],
-    'theme' => ['update' => 'core.theme_content.update', 'publish' => null, 'hook' => null],
+    'theme' => ['update' => 'core.theme_content.update', 'publish' => 'core.theme_content.publish', 'hook' => 'admin_themes_bulk_before_mutation'],
 ];
 $config = $configs[$resource] ?? null;
 if (!is_array($config)) {
@@ -95,7 +95,7 @@ $performUndo = static function () use ($pdo, $uid, $resource, $config, $items, $
                     'undo' => true,
                 ]);
             }
-            if (is_string($config['hook'])) {
+            if ($resource === 'article' || $resource === 'page') {
                 foreach ($group['rows'] as $row) {
                     $previousRow = array_replace($row, ['status' => $group['previous_status']]);
                     $editorStatus = $resource === 'article'

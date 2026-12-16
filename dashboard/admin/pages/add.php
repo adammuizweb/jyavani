@@ -58,8 +58,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $thumbnail = trim((string)($_POST['thumbnail'] ?? '')) ?: null;
     $thumbnailMediaIdInput = $_POST['thumbnail_media_id'] ?? null;
 
-    $created_at_in = trim((string)($_POST['created_at'] ?? ''));
-    $updated_at_in = trim((string)($_POST['updated_at'] ?? ''));
 
     $title = trim((string)preg_replace('/[\x00-\x1F\x7F]/u', '', strip_tags($title)));
 
@@ -94,27 +92,17 @@ if (function_exists('normalize_links_in_html') && class_exists('DOMDocument')) {
         }
     }
 
-    $created_at_parsed = null;
-    $updated_at_parsed = null;
-
     if ($requestedStatus !== 'draft' && !$canPublish) $errors[] = __('Access denied.');
-    if (($created_at_in !== '' || $updated_at_in !== '') && !$canChangeDates) $errors[] = __('Access denied.');
-    if ($created_at_in !== '') {
-        $created_at_parsed = content_editor_parse_date($created_at_in);
-        if ($created_at_parsed === null) {
-            $errors[] = __('Invalid Created At format.');
-        }
-    }
-    if ($updated_at_in !== '') {
-        $updated_at_parsed = content_editor_parse_date($updated_at_in);
-        if ($updated_at_parsed === null) {
-            $errors[] = __('Invalid Updated At format.');
-        }
+    try {
+        $overrides = content_editor_date_overrides($_POST);
+        $requiresDatePermission = $overrides !== [];
+        if ($requiresDatePermission && !$canChangeDates) $errors[] = __('Access denied.');
+    } catch (InvalidArgumentException $error) {
+        $errors[] = __($error->getMessage());
     }
 
     if (empty($errors)) {
-        $final_created = $created_at_parsed ?? app_now_wall_mysql();
-        $final_updated = $updated_at_parsed ?? app_now_wall_mysql();
+        ['created_at' => $final_created, 'updated_at' => $final_updated] = content_editor_resolve_dates($overrides);
 
         $sidebarOverride = (string)($_POST['sidebar_override'] ?? '');
         if ($sidebarOverride !== '' && !in_array($sidebarOverride, ['right', 'left', 'hide'], true)) {
@@ -131,7 +119,6 @@ if (function_exists('normalize_links_in_html') && class_exists('DOMDocument')) {
         $metaVal = !empty($pageMeta) ? json_encode($pageMeta, JSON_UNESCAPED_UNICODE) : null;
 
         try {
-            $requiresDatePermission = $created_at_in !== '' || $updated_at_in !== '';
             $page_id = shortcode_collection_layout_content_mutation($pdo, static function () use ($pdo, $title, $slug, $content, $metaVal, $thumbnail, $thumbnailMediaIdInput, $status, $publishAtUtc, $requestedStatus, $uid, $final_created, $final_updated, $requiresDatePermission): int {
                 $pdo->beginTransaction();
                 try {
@@ -215,6 +202,7 @@ if (function_exists('normalize_links_in_html') && class_exists('DOMDocument')) {
 
             if ($page_id > 0) {
                 do_action('admin_page_after_add', $page_id, $pdo, array_replace($_POST, [
+                    'created_at' => $final_created, 'updated_at' => $final_updated,
                     'status' => $status,
                     'editor_status' => $requestedStatus,
                     'publish_at_utc' => $publishAtUtc,
@@ -234,7 +222,7 @@ if (function_exists('normalize_links_in_html') && class_exists('DOMDocument')) {
 <section class="adam-card">
   <h2 class="edit-heading"><?=_e('Add Page')?></h2>
 
-  <form id="page-add-form" method="post" novalidate data-unsaved-guard data-content-editor>
+  <form id="page-add-form" method="post" novalidate data-unsaved-guard data-content-editor data-editor-submit="native">
     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
     <input type="hidden" name="return_to" value="<?= htmlspecialchars($return_to, ENT_QUOTES, 'UTF-8') ?>">
 
@@ -356,5 +344,7 @@ if (!empty($errors) && function_exists('adiwira_bootstrap_toasts_script')) {
 <script src="/static/js/edit/editor_mode.js?v=<?= (int)(@filemtime(PUBLIC_PATH . '/static/js/edit/editor_mode.js') ?: 0) ?>"></script>
 <script src="/static/js/editor/core-api.js?v=<?= (int)(@filemtime(PUBLIC_PATH . '/static/js/editor/core-api.js') ?: 0) ?>"></script>
 <script src="/static/js/edit/main-init.js"></script>
+<script src="/static/js/edit/ajax_save.js?v=<?= (int)filemtime(PUBLIC_PATH . '/static/js/edit/ajax_save.js') ?>"></script>
+<script>JyavaniEditor.mountForm(document.getElementById('page-add-form'));</script>
 <script src="/static/js/edit/thumbnail.js?v=<?= (int)filemtime(PUBLIC_PATH . '/static/js/edit/thumbnail.js') ?>"></script>
 <script src="/static/dashboard/js/content-schedule.js"></script>

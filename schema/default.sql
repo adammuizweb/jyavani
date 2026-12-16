@@ -270,6 +270,9 @@ INSERT INTO `permissions` (`permission_key`,`provider`,`resource`,`action`,`labe
   ('core.theme_content.read','core','theme_content','read','View theme content',1),
   ('core.theme_content.create','core','theme_content','create','Create theme content',0),
   ('core.theme_content.update','core','theme_content','update','Update theme content',1),
+  ('core.theme_content.publish','core','theme_content','publish','Publish theme content',1),
+  ('core.theme_content.change_owner','core','theme_content','change_owner','Change theme content owner',1),
+  ('core.theme_content.change_dates','core','theme_content','change_dates','Change theme content dates',1),
   ('core.theme_content.delete','core','theme_content','delete','Delete theme content',1),
   ('core.theme_content.restore','core','theme_content','restore','Restore theme content',1),
   ('core.theme_content.purge','core','theme_content','purge','Permanently delete theme content',1),
@@ -348,6 +351,7 @@ JOIN (
   SELECT 'core.theme_content.read', 'any' UNION ALL
   SELECT 'core.theme_content.create', 'global' UNION ALL
   SELECT 'core.theme_content.update', 'own' UNION ALL
+  SELECT 'core.theme_content.publish', 'own' UNION ALL
   SELECT 'core.theme_content.delete', 'own' UNION ALL
   SELECT 'core.theme_content.restore', 'own' UNION ALL
   SELECT 'core.shortcodes.read', 'own' UNION ALL

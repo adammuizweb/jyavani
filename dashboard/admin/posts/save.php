@@ -189,7 +189,6 @@ if (!function_exists('sanitize_author_html')) {
 }
 
 $errors = [];
-$now = app_now_wall_mysql();
 
 $id            = (int)($_POST['id'] ?? 0);
 $title         = trim((string)($_POST['title'] ?? ''));
@@ -209,8 +208,12 @@ $publishAtUtc = $schedule['publish_at_utc'];
 $youtube       = trim((string)($_POST['youtube'] ?? '')) ?: null;
 $thumbnail     = trim((string)($_POST['thumbnail'] ?? '')) ?: null;
 $thumbnailMediaIdInput = $_POST['thumbnail_media_id'] ?? null;
-$created_at_in = trim((string)($_POST['created_at'] ?? ''));
-$updated_at_in = trim((string)($_POST['updated_at'] ?? ''));
+try {
+    $overrides = content_editor_date_overrides($_POST);
+} catch (InvalidArgumentException $error) {
+    $errors[] = __($error->getMessage());
+    $overrides = [];
+}
 $created_by_in = (int)($_POST['created_by'] ?? 0);
 $categories    = (array)($_POST['categories'] ?? []);
 $return_to     = function_exists('adiwira_safe_return_to')
@@ -272,7 +275,7 @@ if (empty($errors) && ($existingEditorStatus !== 'draft' || $requestedStatus !==
     && !user_can($pdo, $uid, 'core.posts.publish', ['owner_id' => (int)($existing['created_by'] ?? 0)])) {
     $errors[] = __('Access denied.');
 }
-if (empty($errors) && ($created_at_in !== '' || $updated_at_in !== '')
+if (empty($errors) && $overrides !== []
     && !user_can($pdo, $uid, 'core.posts.change_dates', ['owner_id' => (int)($existing['created_by'] ?? 0)])) {
     $errors[] = __('Access denied.');
 }
@@ -289,26 +292,6 @@ if (empty($errors)) {
 if (!empty($errors)) {
     save_error_response($errors, $edit_return, 400);
 }
-
-$pc = null;
-$pu = null;
-
-if ($created_at_in !== '') {
-    $pc = content_editor_parse_date($created_at_in);
-    if ($pc === null) {
-        save_error_response(['Format Created At tidak valid.'], $edit_return, 400);
-    }
-}
-
-if ($updated_at_in !== '') {
-    $pu = content_editor_parse_date($updated_at_in);
-    if ($pu === null) {
-        save_error_response(['Format Updated At tidak valid.'], $edit_return, 400);
-    }
-}
-
-$final_created = $pc ?: (string)($existing['created_at'] ?? $now);
-$final_updated = $pu ?: $now;
 
 $final_creator = (int)($existing['created_by'] ?? $uid);
 if ($created_by_in > 0 && $created_by_in !== $final_creator
@@ -345,11 +328,11 @@ if ($metaDescription !== '') {
     }
 }
 $finalMeta = !empty($currentMeta) ? json_encode($currentMeta, JSON_UNESCAPED_UNICODE) : null;
-$requiresDatePermission = $created_at_in !== '' || $updated_at_in !== '';
+$requiresDatePermission = $overrides !== [];
 
 try {
     $publicationEvent = null;
-    shortcode_collection_layout_content_mutation($pdo, static function () use ($pdo, $title, $slug, $content, $youtube, $thumbnail, $thumbnailMediaIdInput, $status, $publishAtUtc, $requestedStatus, $finalMeta, $final_creator, $final_created, $final_updated, $id, $categories, $uid, $requiresDatePermission, $created_at_in, $sidebarOverride, $metaDescription, &$publicationEvent): void {
+    shortcode_collection_layout_content_mutation($pdo, static function () use ($pdo, $title, $slug, $content, $youtube, $thumbnail, $thumbnailMediaIdInput, $status, $publishAtUtc, $requestedStatus, $finalMeta, $final_creator, $overrides, &$savedDates, $id, $categories, $uid, $requiresDatePermission, $sidebarOverride, $metaDescription, &$publicationEvent): void {
     $pdo->beginTransaction();
     try {
 
@@ -397,7 +380,8 @@ try {
     $slugLock = $pdo->prepare("SELECT id FROM posts WHERE slug = :slug AND id != :id AND type IN ('article', 'page', 'theme') AND is_deleted = 0 LIMIT 1 FOR UPDATE");
     $slugLock->execute([':slug' => $slug, ':id' => $id]);
     if ($slugLock->fetchColumn()) throw new DomainException('Post slug changed.');
-    $effectiveCreatedAt = $created_at_in !== '' ? $final_created : (string)$lockedPost['created_at'];
+    $savedDates = content_editor_resolve_dates($overrides, $lockedPost);
+    ['created_at' => $effectiveCreatedAt, 'updated_at' => $final_updated] = $savedDates;
     $thumbnailMediaId = array_key_exists('thumbnail_media_id', $_POST)
         ? media_validate_featured_selection($pdo, $thumbnailMediaIdInput, $thumbnail, $uid, true)
         : ((string)($lockedPost['thumbnail'] ?? '') === (string)$thumbnail ? (int)($lockedPost['thumbnail_media_id'] ?? 0) ?: null : null);
@@ -556,13 +540,15 @@ try {
     if (is_array($publicationEvent)) {
         content_status_published_notify_safely($pdo, $publicationEvent);
     }
-    do_action('admin_post_after_edit', $id, $pdo, array_replace($_POST, [
+    do_action('admin_post_after_edit', $id, $pdo, array_replace($_POST, $savedDates, [
         'status' => $status,
         'editor_status' => $requestedStatus,
         'publish_at_utc' => $publishAtUtc,
     ]));
 
+    $final_updated = $savedDates['updated_at'];
     save_success_response(__('Article updated successfully.'), $return_to, [
+        'dates' => content_editor_date_controls($savedDates),
         'post' => [
             'id'         => $id,
             'slug'       => $slug,

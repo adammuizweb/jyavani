@@ -1,6 +1,29 @@
 <?php
 declare(strict_types=1);
 
+/** Vendor requirements for the current dashboard document, including extension adapters. */
+function content_editor_page_engines(string $page, array $scripts, bool $pluginPage): array
+{
+    $modes = match ($page) {
+        'admin/posts/add', 'admin/posts/edit', 'admin/pages/add', 'admin/pages/edit',
+        'admin/themes/customize' => ['quill', 'codemirror'],
+        'admin/themes/add', 'admin/themes/edit', 'admin/themes/source', 'admin/shortcodes/layout' => ['codemirror'],
+        default => [],
+    };
+    foreach ($scripts as $script) {
+        $path = explode('?', (string)$script, 2)[0];
+        if ($path === '/static/js/edit/quill.js') $modes[] = 'quill';
+        if ($path === '/static/js/edit/codemirror.js') $modes[] = 'codemirror';
+    }
+    // Older plugin pages may use vendor globals directly without declaring adapters.
+    if ($pluginPage && !$modes) $modes = ['quill', 'codemirror'];
+    $extra = function_exists('apply_filters') ? apply_filters('admin_editor_engines', [], $page) : [];
+    if (is_array($extra)) {
+        foreach ($extra as $mode) if (in_array($mode, ['quill', 'codemirror'], true)) $modes[] = $mode;
+    }
+    return array_values(array_unique($modes));
+}
+
 /** Presentation defaults only. The caller owns authorization, data and the form action. */
 function content_editor_profile(string $type, string $operation, ?string $prefix = null): array
 {
@@ -145,8 +168,51 @@ function content_editor_mode_options(array $profile, array $resource, string $re
 
 function content_editor_parse_date(string $input): ?string
 {
+    if (!preg_match('/\A[1-9]\d{3}-\d{2}-\d{2}T\d{2}:\d{2}\z/', $input)) return null;
     $date = app_parse_site_datetime_local($input);
     return $date ? app_mysql_datetime($date) : null;
+}
+
+/** Missing controls are automatic. Only explicit overrides need change_dates. */
+function content_editor_date_overrides(array $input): array
+{
+    $dates = [];
+    foreach (['created_at', 'updated_at'] as $name) {
+        if (!array_key_exists($name, $input) || $input[$name] === '') continue;
+        $date = is_string($input[$name]) ? content_editor_parse_date($input[$name]) : null;
+        if ($date === null) throw new InvalidArgumentException($name === 'created_at'
+            ? 'Invalid Created At format.' : 'Invalid Updated At format.');
+        $dates[$name] = $date;
+    }
+    return $dates;
+}
+
+/** On edits pass the locked row, including the original seconds. */
+function content_editor_resolve_dates(array $overrides, array $stored = []): array
+{
+    $now = app_now_wall_mysql();
+    return [
+        'created_at' => $overrides['created_at'] ?? $stored['created_at'] ?? $now,
+        'updated_at' => $overrides['updated_at'] ?? $now,
+    ];
+}
+
+function content_editor_date_controls(array $row): array
+{
+    return [
+        'created_at' => app_wall_mysql_to_datetime_local($row['created_at'] ?? null) ?? '',
+        'updated_at' => app_wall_mysql_to_datetime_local($row['updated_at'] ?? null) ?? '',
+    ];
+}
+
+/** Only list active transfer targets in the actor's grant scope. */
+function content_editor_theme_authors(PDO $pdo, int $actor): array
+{
+    $scope = authorization_owner_scope_condition($pdo, $actor, 'core.theme_content.change_owner', 'u.id');
+    if ($scope === null) return [];
+    $stmt = $pdo->prepare('SELECT u.id, u.email FROM users u WHERE u.is_deleted = 0 AND u.is_locked = 0 AND (' . $scope['sql'] . ') ORDER BY u.email');
+    $stmt->execute($scope['params']);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
 /** Stored values are site-local SQL dates; submitted controls are datetime-local strings. */
@@ -160,12 +226,13 @@ function content_editor_render_dates(array $profile, array $stored, array $submi
     foreach ($labels as $field => $label) {
         $original = (string)($stored[$field] ?? '');
         $value = $submitted[$field] ?? ($editing ? app_wall_mysql_to_datetime_local($original) : '');
-        $note = !$editing ? __('Leave empty to use the current site time.')
-            : ($field === 'created_at' ? __('Leave empty to keep the original value') . ' (' . $original . ').'
-                                      : __('Leave empty to use current time.'));
-        $html .= '<label style="display:block;margin-top:.6rem">' . content_editor_escape($label) . '<br>'
-            . '<input type="datetime-local" name="' . $field . '" value="' . content_editor_escape(is_string($value) ? $value : '') . '" class="inp">'
-            . '<span class="field-note">' . content_editor_escape($note) . '</span></label>';
+        $manual = is_string($submitted[$field] ?? null) && $submitted[$field] !== '';
+        $id = content_editor_escape($profile['prefix']) . '-' . $field;
+        $note = $editing && $field === 'created_at' ? __('Automatic: keep the original date.') : __('Automatic: use the site time when saving.');
+        $html .= '<div class="mt-12" data-editor-date><label for="' . $id . '">' . content_editor_escape($label) . '</label> '
+            . '<label><input type="checkbox" data-editor-manual aria-controls="' . $id . '" aria-label="' . content_editor_escape($label . ': ' . __('Set manually')) . '"' . ($manual ? ' checked' : '') . '> ' . content_editor_escape(__('Set manually')) . '</label><br>'
+            . '<input id="' . $id . '" type="datetime-local" name="' . $field . '" value="' . content_editor_escape(is_string($value) ? $value : '') . '" class="inp"' . ($manual ? ' required' : ' disabled') . '>'
+            . '<div class="field-note"' . ($manual ? ' hidden' : '') . '>' . content_editor_escape($note) . '</div></div>';
     }
     return $html;
 }
@@ -175,9 +242,12 @@ function content_editor_render_settings(array $profile, array $values, ?callable
 {
     $prefix = content_editor_escape($profile['prefix']);
     $internal = $profile['resource_type'] === 'theme';
-    $slugHelp = $internal
+    $slugHelp = $profile['slug_help'] ?? ($internal
         ? __('An internal slug is a stable identifier for this theme partial. The public path below controls its web address.')
-        : __('A slug is the URL-friendly part of the web address. Leave it empty to generate one automatically from the title.');
+        : __('A slug is the URL-friendly part of the web address. Leave it empty to generate one automatically from the title.'));
+    $length = $profile['identity_maxlength'] ?? null;
+    $limit = is_int($length) && $length > 0 ? ' maxlength="' . $length . '"' : '';
+    $pattern = isset($profile['slug_pattern']) ? ' pattern="' . content_editor_escape($profile['slug_pattern']) . '"' : '';
     $title = is_string($values['title'] ?? null) ? $values['title'] : '';
     $slug = is_string($values['slug'] ?? null) ? $values['slug'] : '';
     $required = ($profile['title_required'] ?? true) === true;
@@ -191,7 +261,7 @@ function content_editor_render_settings(array $profile, array $values, ?callable
       </button>
       <div class="adam-accordion-body" id="<?= $prefix ?>-settings-body">
         <label><?= content_editor_escape(__('Title')) ?><?php if ($required): ?> <span class="field-required" aria-hidden="true">*</span><span class="sr-only"> (<?= content_editor_escape(__('Required')) ?>)</span><?php endif; ?><br>
-          <input type="text" name="title" value="<?= content_editor_escape($title) ?>" class="inpud"<?= $required ? ' required aria-required="true"' : '' ?>>
+          <input type="text" name="title" value="<?= content_editor_escape($title) ?>" class="inpud"<?= $limit ?><?= $required ? ' required aria-required="true"' : '' ?>>
         </label>
         <div class="field-heading field-heading--spaced">
           <label for="<?= $prefix ?>-slug"><?= content_editor_escape($internal ? __('Internal slug (optional)') : __('Slug (optional)')) ?></label>
@@ -200,7 +270,7 @@ function content_editor_render_settings(array $profile, array $values, ?callable
             <span id="<?= $prefix ?>-slug-help" class="field-help__tooltip" role="tooltip"><?= content_editor_escape($slugHelp) ?></span>
           </span>
         </div>
-        <input type="text" id="<?= $prefix ?>-slug" name="slug" value="<?= content_editor_escape($slug) ?>" class="inpud">
+        <input type="text" id="<?= $prefix ?>-slug" name="slug" value="<?= content_editor_escape($slug) ?>" class="inpud"<?= $limit . $pattern ?>>
         <?php if ($extraFields !== null) $extraFields(); ?>
       </div>
     </div>

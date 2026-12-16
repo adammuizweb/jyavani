@@ -262,6 +262,9 @@ do_action('admin_posts_bulk_before_mutation', string $action, array $lockedPosts
 do_action('admin_page_before_add_commit', int $postId, PDO $pdo, array $input): void
 do_action('admin_page_before_edit_commit', int $postId, PDO $pdo, array $input): void
 do_action('admin_pages_bulk_before_mutation', string $action, array $lockedPages, PDO $pdo, array $input): void
+do_action('admin_theme_before_add_commit', int $postId, PDO $pdo, array $input): void
+do_action('admin_theme_before_edit_commit', int $postId, PDO $pdo, array $input): void
+do_action('admin_themes_bulk_before_mutation', string $action, array $lockedThemes, PDO $pdo, array $input): void
 ```
 
 These actions execute after Core has normalized their input and locked the
@@ -271,9 +274,21 @@ state or throw; thrown errors propagate so Core rolls back the whole transaction
 Listeners must not commit, roll back, or start another transaction, and must
 preserve Core's global-first lock order.
 
-Article and Page add/edit pre-commit actions include the final `created_at`
+Article, Page and Theme Content add/edit pre-commit actions include the final `created_at`
 and `updated_at` in `$input` (site-local SQL strings). Use these normalized
 values for companion rows rather than reading the request's date controls.
+
+Theme Content uses `core.theme_content.publish` for non-draft edits, publishing,
+scheduling and status changes. Migration 040 copies existing update scopes, with
+an own-scope fallback for create-only roles. Owner transfers and manual dates
+require `core.theme_content.change_owner` and `core.theme_content.change_dates`;
+these start with administrator grants. The existing Site Owner restriction on
+executable reference navigation still applies.
+
+For localized Article/Page lists, `post_list_date_alias` receives `('', $context)`.
+Return a single join alias from `post_list_join` with at most one row per post and
+`created_at` and `updated_at` columns. Display, sort, date filters, counts and
+pagination then share those dates, falling back to the source when absent.
 
 After a stored Article status crosses from `draft` or `private` to `published`,
 or a new Article is created as `published`, Core emits one post-commit event:

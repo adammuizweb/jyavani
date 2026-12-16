@@ -100,7 +100,7 @@ $formatMigration = (string)file_get_contents($root . '/schema/migrations/027-dat
 $timeHelpers = (string)file_get_contents($root . '/cfg/helpers/time_helpers.php');
 $settings = (string)file_get_contents($root . '/dashboard/admin/settings/site.php');
 $installer = (string)file_get_contents($root . '/public/pondasi/index.php');
-$editors = '';
+$editors = (string)file_get_contents($root . '/cfg/helpers/editor_form.php');
 foreach (['dashboard/admin/posts/add.php', 'dashboard/admin/posts/save.php', 'dashboard/admin/posts/edit.php',
     'dashboard/admin/pages/add.php', 'dashboard/admin/pages/save.php', 'dashboard/admin/pages/edit.php',
     'dashboard/admin/pages/bulk_action.php'] as $file) {

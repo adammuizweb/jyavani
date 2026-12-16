@@ -176,8 +176,7 @@ $check(str_contains($codemirror, "'aria-label': accessibleDetails")
     && str_contains($codemirror, 'referencePopover.id = popoverId'),
     'reference markers expose their complete hover-card context to assistive technology');
 $check(str_contains($api, "form.addEventListener('submit', sync, true)")
-    && str_contains($save, 'window.JyavaniEditor.current')
-    && str_contains($save, 'canonical.value = editor.sync()'),
+    && str_contains($save, 'api.current()') && str_contains($save, 'editor.sync()'),
     'native and AJAX saves synchronize through the editor-neutral API');
 $check(str_contains($guard, 'function markDirty(form)')
     && str_contains($guard, 'markDirty: markDirty'),

@@ -12,8 +12,6 @@ require_once __DIR__ . '/../_guard.php';
 require_once __DIR__ . '/../_notify.php';
 
 [$user_id] = adiwira_require_permission_scope($pdo, 'core.theme_content.read', false);
-$user_role = authorization_active_legacy_role($pdo, $user_id);
-$isAdmin = ($user_role === 'admin');
 
 if (function_exists('ensure_session_started')) {
     ensure_session_started(false);
@@ -60,7 +58,11 @@ $editorContext = authorization_editor_context($pdo, $user_id, (int)($theme['crea
     'resource_id' => (int)$theme['id'],
 ]);
 if ($editorContext === null) adiwira_render_404();
-$isReadOnly = $editorContext['read_only'];
+$ownerContext = ['owner_id' => (int)($theme['created_by'] ?? 0)];
+$canPublish = user_can($pdo, $user_id, 'core.theme_content.publish', $ownerContext);
+$canChangeOwner = user_can($pdo, $user_id, 'core.theme_content.change_owner', $ownerContext);
+$canChangeDates = user_can($pdo, $user_id, 'core.theme_content.change_dates', $ownerContext);
+$isReadOnly = $editorContext['read_only'] || (!$canPublish && content_schedule_editor_status($theme['status'], $theme) !== 'draft');
 
 $save_nonce = bin2hex(random_bytes(12));
 $_SESSION['theme_save_nonce_' . $id] = $save_nonce;
@@ -86,7 +88,6 @@ if (($editorActor['is_site_owner'] ?? false) === true && function_exists('editor
         'can_edit_executable' => true,
     ]);
 }
-$saveButtonHtml = svg_ico('save', '', ['style' => 'width:16px;height:16px;vertical-align:middle;margin-right:4px']) . ' ' . __('Save Changes');
 $canonicalRoute = function_exists('content_route_find_canonical')
     ? content_route_find_canonical($pdo, (int)$theme['id'])
     : null;
@@ -112,7 +113,8 @@ if ($isReadOnly) {
 <section class="adam-card">
   <h2 class="edit-heading"><?=_e('Edit Theme / Partial')?></h2>
 
-  <form method="post" id="theme-edit-form" action="<?= htmlspecialchars($base . '/admin/themes/save.php', ENT_QUOTES, 'UTF-8') ?>" data-unsaved-guard>
+  <form method="post" id="theme-edit-form" action="<?= htmlspecialchars($base . '/admin/themes/save.php', ENT_QUOTES, 'UTF-8') ?>" data-unsaved-guard
+        data-editor-confirm="<?= content_editor_escape(__('Changes to this theme partial will be saved. Continue?')) ?>">
     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
     <input type="hidden" name="save_nonce" id="save_nonce" value="<?= htmlspecialchars($save_nonce, ENT_QUOTES, 'UTF-8') ?>">
     <input type="hidden" name="id" value="<?= (int)$theme['id'] ?>">
@@ -124,7 +126,7 @@ if ($isReadOnly) {
 
       <div class="theme-content-actions__meta">
         <?=_e('Updated:')?>
-        <span id="updated-at">
+        <span id="updated-at" data-editor-updated>
           <?= htmlspecialchars(function_exists('format_datetime_indo') ? format_datetime_indo((string)($theme['updated_at'] ?? '-')) : (string)($theme['updated_at'] ?? '-'), ENT_QUOTES, 'UTF-8') ?>
         </span>
       </div>
@@ -132,7 +134,7 @@ if ($isReadOnly) {
 
     <?php $profile = content_editor_profile('theme', 'edit'); ?>
     <?= content_editor_render_settings($profile, ['title' => $pref_title, 'slug' => $pref_slug], static function () use (
-        $profile, $pdo, $theme, $pref_public_path, $pref_status, $enable_custom_meta, $isAdmin, $user_id
+        $profile, $pdo, $theme, $pref_public_path, $pref_status, $enable_custom_meta, $canPublish, $canChangeOwner, $canChangeDates, $user_id
     ) { ?>
         <div class="field-heading field-heading--spaced">
           <label for="theme-edit-public-path"><?=_e('Public path (optional)')?></label>
@@ -149,18 +151,22 @@ if ($isReadOnly) {
         <?= content_editor_render_meta($profile, content_editor_metadata_values($theme['meta'] ?? null)['meta_description']) ?>
         <?php endif; ?>
 
-        <?= content_editor_render_publish_row($profile, $pref_status, content_schedule_statuses(),
+        <?= content_editor_render_publish_row($profile, $pref_status, $canPublish ? content_schedule_statuses() : ['draft'],
             content_scheduling_enabled($pdo), content_schedule_datetime_local($theme['publish_at_utc'] ?? null)) ?>
 
-        <?php if ($isAdmin): ?>
+        <?php if ($canChangeDates) echo content_editor_render_dates($profile, $theme); ?>
+        <?php if ($canChangeOwner): ?>
         <label style="margin-top:.6rem;display:block">
           <?=_e('Author')?><br>
           <select name="created_by" class="inpud">
             <?php
-            $current_author = (int)($theme['created_by'] ?? $user_id);
-            $authors = $pdo->query("SELECT id, email FROM users WHERE is_deleted = 0 ORDER BY email ASC")->fetchAll(PDO::FETCH_ASSOC);
+            $current_author = (int)($theme['created_by'] ?? 0);
+            $authors = content_editor_theme_authors($pdo, $user_id);
+            if (!in_array($current_author, array_map('intval', array_column($authors, 'id')), true)) {
+                echo '<option value="" selected>—</option>';
+            }
             foreach ($authors as $a) {
-                $sel = $a['id'] === $current_author ? 'selected' : '';
+                $sel = (int)$a['id'] === $current_author ? 'selected' : '';
                 echo '<option value="' . $a['id'] . '" ' . $sel . '>' . htmlspecialchars($a['email'], ENT_QUOTES, 'UTF-8') . '</option>';
             }
             ?>
@@ -188,16 +194,13 @@ if ($isReadOnly) {
 </script>
 
 <script src="/static/js/edit/codemirror.js?v=<?= (int)(@filemtime(PUBLIC_PATH . '/static/js/edit/codemirror.js') ?: 0) ?>"></script>
-<script src="/static/vendor/codemirror/mode/clike/clike.min.js"></script>
 <script src="/static/js/editor/core-api.js?v=<?= (int)filemtime(PUBLIC_PATH . '/static/js/editor/core-api.js') ?>"></script>
 <script src="/static/dashboard/js/content-schedule.js"></script>
+<script src="/static/js/edit/ajax_save.js?v=<?= (int)filemtime(PUBLIC_PATH . '/static/js/edit/ajax_save.js') ?>"></script>
 
 <script>
 (function(){
   const form = document.getElementById('theme-edit-form');
-  const saveBtn = document.getElementById('btn-save');
-  const nonceField = document.getElementById('save_nonce');
-  const updatedAtEl = document.getElementById('updated-at');
 
   if (!form) return;
   const editor = window.JyavaniEditor.mount('#theme-edit-editor', {
@@ -205,113 +208,6 @@ if ($isReadOnly) {
     context: { resourceType: 'theme', operation: 'edit', resourceId: <?= (int)$theme['id'] ?>, formId: 'theme-edit-form' }
   });
 
-  function notify(type, message, title){
-    if (window.NewNotifToast && typeof window.NewNotifToast.show === 'function') {
-      window.NewNotifToast.show({ type: type, title: title, message: message });
-      return;
-    }
-    alert(message);
-  }
-
-  function askWarning(opts){
-    if (window.NewNotifConfirm && typeof window.NewNotifConfirm.warning === 'function') {
-      return window.NewNotifConfirm.warning(opts);
-    }
-    return Promise.resolve(window.confirm(opts.message || <?= json_encode(__('Continue this action?'), $jsFlags) ?>));
-  }
-
-  async function submitAjax(){
-    const submitted = editor.snapshot();
-    const unsavedGuard = window.ADIWIRA && window.ADIWIRA.unsavedGuard;
-    const submittedSnapshot = unsavedGuard && typeof unsavedGuard.capture === 'function'
-      ? unsavedGuard.capture(form)
-      : null;
-    const slugField = form.querySelector('input[name="slug"]');
-    const submittedSlug = slugField ? slugField.value : undefined;
-
-    const oldLabel = saveBtn ? saveBtn.textContent : '';
-    if (saveBtn) {
-      saveBtn.disabled = true;
-      saveBtn.textContent = <?= json_encode(__('Saving...'), $jsFlags) ?>;
-    }
-
-    try {
-      const res = await fetch(form.action, {
-        method: 'POST',
-        body: new FormData(form),
-        headers: {
-          'X-Requested-With': 'XMLHttpRequest',
-          'Accept': 'application/json'
-        }
-      });
-
-      const data = await res.json().catch(function(){
-        return { ok:false, errors:[<?= json_encode(__('The server returned an invalid response.'), $jsFlags) ?>] };
-      });
-
-      if (!res.ok || !data.ok) {
-        const errors = Array.isArray(data.errors) && data.errors.length
-          ? data.errors
-          : [data.error || data.message || <?= json_encode(__('Failed to save changes.')) ?>];
-
-        errors.filter(Boolean).forEach(function(msg, idx){
-          notify('error', String(msg), idx === 0 ? <?= json_encode(__('Save failed')) ?> : <?= json_encode(__('Detail error')) ?>);
-        });
-        return;
-      }
-
-      if (data.new_save_nonce && nonceField) {
-        nonceField.value = data.new_save_nonce;
-      }
-
-      if (data.updated_at && updatedAtEl) {
-        updatedAtEl.textContent = data.updated_at;
-      }
-
-      const canonicalSlug = data.theme && data.theme.slug ? String(data.theme.slug) : null;
-      editor.markSaved(submitted);
-      if (canonicalSlug && slugField && slugField.value === submittedSlug) {
-        slugField.value = canonicalSlug;
-      }
-      if (unsavedGuard && typeof unsavedGuard.markSaved === 'function') {
-        unsavedGuard.markSaved(submittedSnapshot, canonicalSlug ? { slug: canonicalSlug } : null, form);
-      }
-
-      if (data.redirect) {
-        window.location.href = data.redirect;
-        return;
-      }
-
-      notify('success', data.message || <?= json_encode(__('Changes saved successfully.'), $jsFlags) ?>, <?= json_encode(__('Success'), $jsFlags) ?>);
-
-    } catch (err) {
-      notify('error', <?= json_encode(__('Network error while saving.'), $jsFlags) ?>, <?= json_encode(__('Network'), $jsFlags) ?>);
-    } finally {
-      if (saveBtn) {
-        saveBtn.disabled = false;
-        saveBtn.innerHTML = oldLabel || <?= json_encode($saveButtonHtml, $jsFlags) ?>;
-      }
-    }
-  }
-
-  form.addEventListener('submit', function(ev){
-    ev.preventDefault();
-    askWarning({
-      title: <?= json_encode(__('Save changes')) ?>,
-      message: <?= json_encode(__('Changes to this theme partial will be saved. Continue?'), $jsFlags) ?>,
-      confirmText: <?= json_encode(__('Yes, save')) ?>,
-      cancelText: <?= json_encode(__('Cancel')) ?>
-    }).then(function(ok){
-      if (!ok) return;
-      submitAjax();
-    });
-  });
-
-  document.addEventListener('keydown', function(e){
-    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-      e.preventDefault();
-      form.requestSubmit();
-    }
-  });
+  window.JyavaniEditor.mountForm(form, { editor });
 })();
 </script>

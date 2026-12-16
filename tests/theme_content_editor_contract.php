@@ -16,15 +16,14 @@ $check = static function (bool $condition, string $message) use (&$failures, &$c
     if (!$condition) $failures[] = $message;
 };
 
-$check(str_contains($edit, "json_encode(\$saveButtonHtml, \$jsFlags)")
-    && !str_contains($edit, "oldLabel || '<?= svg_ico"),
-    'theme editor serializes multiline save-button SVG as a JavaScript string');
+$check(!str_contains($edit, 'saveBtn.innerHTML') && str_contains($edit, 'JyavaniEditor.mountForm('),
+    'theme editor delegates save-button restoration to the shared lifecycle');
 $check(str_contains($edit, 'JSON_HEX_TAG')
-    && str_contains($edit, "json_encode(__('Changes to this theme partial will be saved. Continue?'), \$jsFlags)"),
-    'theme editor serializes translated JavaScript values with script-safe flags');
+    && str_contains($edit, 'data-editor-confirm="<?= content_editor_escape('),
+    'theme editor escapes its localized confirmation prompt');
 $check(substr_count($translations, "'The server returned an invalid response.'") === 2,
     'invalid editor responses have Indonesian and German translation seeds');
-$check(str_contains($save, 'SELECT id, status, publish_at_utc, created_by FROM posts')
+$check(str_contains($save, 'SELECT id, status, publish_at_utc, created_by, created_at FROM posts')
     && str_contains($save, '$lockedTheme = $themeLock->fetch(PDO::FETCH_ASSOC);')
     && !str_contains($save, '$lockedOwnerId <= 0'),
     'theme save distinguishes a missing row from a legacy ownerless row');

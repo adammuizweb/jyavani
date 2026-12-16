@@ -202,9 +202,10 @@ if (!function_exists('adiwira_content_issue_status_undo')) {
                 || !user_can($pdo, $actorId, $updatePermission, $context)) {
                 return null;
             }
-            if (($resource === 'article' || $resource === 'page')
-                && ($item['previous_status'] !== 'draft' || $item['changed_status'] !== 'draft')) {
-                $publishPermission = $resource === 'article' ? 'core.posts.publish' : 'core.pages.publish';
+            if ($item['previous_status'] !== 'draft' || $item['changed_status'] !== 'draft') {
+                $publishPermission = match ($resource) {
+                    'article' => 'core.posts.publish', 'page' => 'core.pages.publish', default => 'core.theme_content.publish',
+                };
                 if (!user_can($pdo, $actorId, $publishPermission, $context)) return null;
             }
         }

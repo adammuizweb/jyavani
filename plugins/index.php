@@ -180,6 +180,7 @@ function plugin_core_js_dependency_assets(): array {
             '/static/js/edit/codemirror.js',
             '/static/js/editor/core-api.js',
         ],
+        'content-editor-form' => ['/static/js/editor/core-api.js', '/static/js/edit/ajax_save.js'],
     ];
     $publicPath = defined('PUBLIC_PATH') ? PUBLIC_PATH : dirname(__DIR__) . '/public';
     foreach ($assets as &$urls) {
@@ -227,6 +228,20 @@ function plugin_manifest_contract(array $manifest): array {
             $errors[] = 'Invalid plugin Core JavaScript dependencies';
         } else {
             $knownDependencies = plugin_core_js_dependency_assets();
+            if (array_key_exists('editor_routes', $dependencies)) {
+                $routes = $dependencies['editor_routes'];
+                $pages = $manifest['admin']['pages'] ?? [];
+                $declaredRoutes = is_array($pages) ? array_column($pages, 'route') : [];
+                if (!is_array($routes) || !array_is_list($routes) || !$routes || count($routes) > 128) {
+                    $errors[] = 'Invalid editor dependency routes';
+                } else {
+                    foreach ($routes as $route) {
+                        if (!is_string($route) || !in_array($route, $declaredRoutes, true)) {
+                            $errors[] = 'Undeclared editor dependency route';
+                        }
+                    }
+                }
+            }
             $seenDependencies = [];
             foreach ($jsDependencies as $dependency) {
                 if (!is_string($dependency) || !isset($knownDependencies[$dependency]) || isset($seenDependencies[$dependency])) {
@@ -2079,12 +2094,15 @@ function plugin_nav_icon_asset_url(array $item): ?string {
     return '/' . implode('/', $segments) . ($version !== '' ? '?v=' . rawurlencode($version) : '');
 }
 
-function plugin_assets(): array {
+function plugin_assets(?string $dashboardPage = null): array {
     $assets = ['css' => [], 'js' => []];
     $coreDependencies = plugin_core_js_dependency_assets();
     foreach (plugins_active() as $name => $p) {
         foreach ($p['dependencies']['js'] ?? [] as $dependency) {
             if (!is_string($dependency) || !isset($coreDependencies[$dependency])) continue;
+            $routes = $p['dependencies']['editor_routes'] ?? null;
+            if ($dashboardPage !== null && is_array($routes) && str_starts_with($dependency, 'content-editor')
+                && !in_array($dashboardPage, $routes, true)) continue;
             foreach ($coreDependencies[$dependency] as $url) $assets['js'][] = $url;
         }
         $a = $p['assets'] ?? [];

@@ -146,10 +146,14 @@ Profiles accept `article`, `page` or `theme` and `add` or `edit`. The optional t
 argument to `content_editor_render_settings` is a trusted callback which **echoes**
 additional escaped controls inside the settings panel. `content_editor_render_dates`
 accepts stored site-local SQL values and an optional array of submitted `datetime-local`
-strings. `content_editor_parse_date()` returns a SQL string or null; distinguish blank
-inputs from invalid ones before applying defaults. Components do not authorize or save
-data. Keep CSRF, permissions, transitions, validation and concurrency checks in the
-owning endpoint. The scoped body mount still uses its separate browser API below.
+strings. The controls default to automatic and are omitted from submission until the
+editor selects **Set manually**. `content_editor_date_overrides($_POST)` rejects
+invalid values. Require the scoped `change_dates` permission for nonempty overrides,
+including a check under lock. `content_editor_resolve_dates($overrides, $lockedRow)`
+keeps the original creation time (including seconds) and uses current site time for
+modification. Omit the row on creation. Overrides apply to the current save, not to
+future editor sessions. Return `content_editor_date_controls($savedRow)` as `dates`
+to refresh the controls. Components do not authorize or persist data.
 
 Adiwira initializes `[data-adiwira-accordion]` panels with a direct toggle button
 whose `aria-controls` matches the direct `.adam-accordion-body` ID. Set `data-open="0"`
@@ -189,8 +193,12 @@ The first mode is the default unless `initial_mode` selects another listed mode.
 | `['quill']` | `content-editor-quill` | Rich text only; incompatible initial content fails with `EDITOR_LOSSY_MODE_CHANGE` before conversion. |
 | `['codemirror']` | `content-editor-codemirror` | Code only; the named textarea is the source of truth and remains usable without JavaScript. |
 
-Single-engine mounts only initialize the selected engine. The dashboard layout may
-still load both vendor libraries. Test `JyavaniEditor.capabilities.singleEngine` for
+Single-engine mounts only initialize the selected engine. The dashboard loads vendors
+from the current page and declared dependencies. Plugins may limit their editor
+dependencies using `dependencies.editor_routes`, a nonempty list of their own
+`admin.pages` routes. Without it, global dependencies and legacy plugin page support
+are preserved. The `admin_editor_engines` filter receives `([], $page)` and can add
+`quill` or `codemirror` to a Core page. Test `JyavaniEditor.capabilities.singleEngine` for
 support and use `editor.getModes()` on the returned handle. Switching to an absent
 mode rejects with `EDITOR_MODE_UNAVAILABLE`. A code-only mount does not require the
 Quill HTML policy and treats nonempty content as potentially complex. Use dual mode
@@ -224,18 +232,23 @@ const editor = JyavaniEditor.mount('#plugin-editor', {
   }
 });
 
-form.addEventListener('submit', async event => {
-  event.preventDefault();
-  const submitted = editor.snapshot();
-  const guard = window.ADIWIRA?.unsavedGuard;
-  const guardSnapshot = guard?.capture(form);
-  await savePluginData(submitted.content);
-  editor.markSaved(submitted);
-  guard?.markSaved(guardSnapshot, { content: submitted.content }, form);
+// Also declare content-editor-form and set a same-origin POST action on the form.
+const lifecycle = JyavaniEditor.mountForm(form, {
+  editor,
+  success: data => data?.ok === true,
+  values: data => ({ slug: data.slug, state: data.state, ...data.dates })
 });
 ```
 
-Capture the shared form guard immediately after the editor snapshot and rebase it only after a successful save. This keeps edits made while the request is in flight dirty. Mount context and `canUpdate` values are descriptive browser metadata, never authorization. The plugin endpoint must still enforce permissions, CSRF, resource identity, locale/media policy, optimistic concurrency, and save-time sanitization. Plugins must not access mounted DOM internals or `window.ADIWIRA` engine globals.
+`mountForm` handles Ctrl/Cmd+S, optional `data-editor-confirm`, duplicate submissions,
+loading feedback and server responses. Set `data-editor-submit="native"` for ordinary
+browser POST instead of AJAX. `values` maps server-confirmed strings to named fields;
+edits made during the request remain dirty. Call `lifecycle.destroy()` before removing
+the form and `editor.destroy()` for its editor. For a custom transport, capture the
+form immediately after `editor.snapshot()` and call `editor.markSaved(submitted)` and
+`guard?.markSaved(guardSnapshot, canonicalValues, form)` only on success. Context and
+`canUpdate` are descriptive metadata, never authorization. The endpoint must enforce
+CSRF, resource identity, permissions, locale/media policy, concurrency and sanitization.
 
 ### Mail API
 

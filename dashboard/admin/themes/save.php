@@ -10,8 +10,6 @@ require_once __DIR__ . '/../_notify.php';
 adiwira_cosmetic_404_on_direct_open();
 
 [$user_id] = adiwira_require_login($pdo, true);
-$user_role = authorization_active_legacy_role($pdo, $user_id);
-$isAdmin = ($user_role === 'admin');
 
 if (!function_exists('adiwira_request_wants_json')) {
     function adiwira_request_wants_json(): bool {
@@ -74,6 +72,15 @@ if (!function_exists('adiwira_slugify_theme')) {
 }
 
 $errors = [];
+try {
+    $overrides = content_editor_date_overrides($_POST);
+} catch (InvalidArgumentException $error) {
+    $errors[] = __($error->getMessage());
+    $overrides = [];
+}
+$authorId = isset($_POST['created_by']) && $_POST['created_by'] !== ''
+    ? filter_var($_POST['created_by'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : null;
+if ($authorId === false) $errors[] = __('Author not found.');
 $id         = (int)($_POST['id'] ?? 0);
 $save_nonce = (string)($_POST['save_nonce'] ?? '');
 $title      = trim((string)($_POST['title'] ?? ''));
@@ -140,6 +147,16 @@ if (empty($errors)) {
     }
 }
 $existingEditorStatus = content_schedule_editor_status((string)($theme['status'] ?? 'draft'), is_array($theme) ? $theme : []);
+$maySave = static function (int $owner, string $previous) use ($pdo, $user_id, $authorId, $overrides, $requestedStatus): bool {
+    foreach (array_unique([$owner, $authorId ?? $owner]) as $target) {
+        $context = ['owner_id' => $target];
+        if (($previous !== 'draft' || $requestedStatus !== 'draft') && !user_can($pdo, $user_id, 'core.theme_content.publish', $context)) return false;
+        if ($overrides && !user_can($pdo, $user_id, 'core.theme_content.change_dates', $context)) return false;
+        if ($authorId !== null && $authorId !== $owner && !user_can($pdo, $user_id, 'core.theme_content.change_owner', $context)) return false;
+    }
+    return true;
+};
+if ($theme && !$maySave((int)$theme['created_by'], $existingEditorStatus)) $errors[] = __('Access denied.');
 $scheduleTransitionError = content_schedule_transition_error($existingEditorStatus, $requestedStatus);
 if ($scheduleTransitionError !== null) $errors[] = __($scheduleTransitionError);
 
@@ -164,8 +181,6 @@ if (empty($errors)) {
 if (!empty($errors)) {
     theme_save_error_response($errors, $edit_return, 400);
 }
-
-unset($_SESSION[$session_key]);
 
 try {
     $themeMeta = !empty($theme['meta']) ? json_decode($theme['meta'], true) : [];
@@ -193,23 +208,30 @@ try {
         ':updated_by' => $user_id,
         ':id'      => $id,
     ];
-    if ($isAdmin) {
-        $params[':author_id'] = !empty($_POST['created_by']) ? (int)$_POST['created_by'] : $user_id;
-    }
-    shortcode_collection_layout_content_mutation($pdo, static function () use ($pdo, $isAdmin, $params, $publicPath, $id, $user_id, $requestedStatus): void {
+    shortcode_collection_layout_content_mutation($pdo, static function () use ($pdo, $authorId, $maySave, $overrides, $params, $publicPath, $id, $user_id, $requestedStatus, &$hookInput): void {
         $pdo->beginTransaction();
         try {
             if (!authorization_lock_actor_permissions($pdo, $user_id)) throw new DomainException('Theme actor permission lock failed.');
-            $themeLock = $pdo->prepare("SELECT id, status, publish_at_utc, created_by FROM posts WHERE id = :id AND type = 'theme' AND is_deleted = 0 FOR UPDATE");
+            $themeLock = $pdo->prepare("SELECT id, status, publish_at_utc, created_by, created_at FROM posts WHERE id = :id AND type = 'theme' AND is_deleted = 0 FOR UPDATE");
             $themeLock->execute([':id' => $id]);
             $lockedTheme = $themeLock->fetch(PDO::FETCH_ASSOC);
             if (!is_array($lockedTheme)) throw new DomainException('Theme changed.');
             $lockedOwnerId = (int)($lockedTheme['created_by'] ?? 0);
-            if (!authorization_lock_owner_contexts($pdo, [$lockedOwnerId])
+            if (!authorization_lock_owner_contexts($pdo, [$lockedOwnerId, $authorId])
                 || !user_can($pdo, $user_id, 'core.theme_content.update', ['owner_id' => $lockedOwnerId])) {
                 throw new DomainException('Theme update permission changed.');
             }
             $lockedEditorStatus = content_schedule_editor_status((string)($lockedTheme['status'] ?? 'draft'), $lockedTheme);
+            if (!$maySave($lockedOwnerId, $lockedEditorStatus)) throw new DomainException('Theme permission changed.');
+            if ($authorId !== null && $authorId !== $lockedOwnerId) {
+                $target = $pdo->prepare('SELECT id FROM users WHERE id = ? AND is_deleted = 0 AND is_locked = 0 FOR UPDATE');
+                $target->execute([$authorId]);
+                if (!$target->fetchColumn()) throw new DomainException('Theme owner unavailable.');
+            }
+            $dates = content_editor_resolve_dates($overrides, $lockedTheme);
+            $params[':created_at'] = $dates['created_at'];
+            $params[':updated_at'] = $dates['updated_at'];
+            $params[':author_id'] = $authorId ?? $lockedTheme['created_by'];
             if (content_schedule_transition_error($lockedEditorStatus, $requestedStatus) !== null) {
                 throw new DomainException('Published theme content cannot be scheduled directly.');
             }
@@ -225,8 +247,9 @@ try {
                     status = :status,
                     publish_at_utc = :publish_at_utc,
                     meta = :meta,
-                    " . ($isAdmin ? "created_by = :author_id," : "") . "
-                    updated_at = NOW(),
+                    created_by = :author_id,
+                    created_at = :created_at,
+                    updated_at = :updated_at,
                     updated_by = :updated_by
                 WHERE id = :id
                   AND type = 'theme'
@@ -236,6 +259,13 @@ try {
             if (!$upd->execute($params)) throw new RuntimeException('DB error saat menyimpan.');
             if ($publicPath === '') content_route_delete_for_post($pdo, $id);
             else content_route_set_canonical($pdo, $id, $publicPath);
+            $hookInput = $dates + [
+                'title' => $params[':title'], 'slug' => $params[':slug'], 'content' => $params[':content'],
+                'public_path' => $publicPath, 'previous_created_by' => $lockedOwnerId,
+                'created_by' => $params[':author_id'], 'updated_by' => $user_id,
+                'status' => $params[':status'], 'editor_status' => $requestedStatus, 'publish_at_utc' => $params[':publish_at_utc'],
+            ];
+            do_action('admin_theme_before_edit_commit', $id, $pdo, $hookInput);
             $pdo->commit();
         } catch (Throwable $error) {
             if ($pdo->inTransaction()) $pdo->rollBack();
@@ -243,11 +273,8 @@ try {
         }
     });
 
-    do_action('admin_theme_after_edit', $id, $pdo, array_replace($_POST, [
-        'status' => $status,
-        'editor_status' => $requestedStatus,
-        'publish_at_utc' => $publishAtUtc,
-    ]));
+    unset($_SESSION[$session_key]);
+    do_action('admin_theme_after_edit', $id, $pdo, array_replace($_POST, $hookInput));
 
     $stmt2 = $pdo->prepare("SELECT id, slug, title, status, updated_at FROM posts WHERE id = :id LIMIT 1");
     $stmt2->execute([':id' => $id]);
@@ -266,6 +293,7 @@ try {
         ],
         'updated_at' => (string)($new['updated_at'] ?? date('Y-m-d H:i:s')),
         'new_save_nonce' => $new_nonce,
+        'dates' => content_editor_date_controls($hookInput),
     ]);
 
 } catch (Throwable $e) {

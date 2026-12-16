@@ -84,6 +84,7 @@ if (!is_string($extensionStatusExpression) || trim($extensionStatusExpression) =
     $extensionStatusExpression = 'p.status';
 }
 $statusExpression = content_schedule_status_sql($extensionStatusExpression, 'p');
+$sortColumns = array_replace($sortColumns, content_list_date_columns($listContext));
 
 // filter author
 if ($filter_author !== '') {
@@ -95,13 +96,13 @@ if ($filter_author !== '') {
 }
 
 if ($filter_date_from !== '') {
-    $where[] = 'p.created_at >= :date_from';
+    $where[] = $sortColumns['created'] . ' >= :date_from';
     $params[':date_from'] = $filter_date_from . ' 00:00:00';
 }
 
 if ($filter_date_to !== '') {
     $dateToExclusive = DateTimeImmutable::createFromFormat('!Y-m-d', $filter_date_to)->modify('+1 day')->format('Y-m-d');
-    $where[] = 'p.created_at < :date_to_exclusive';
+    $where[] = $sortColumns['created'] . ' < :date_to_exclusive';
     $params[':date_to_exclusive'] = $dateToExclusive . ' 00:00:00';
 }
 
@@ -160,7 +161,8 @@ if (!is_string($listSelect) || str_contains($listSelect, ';')) $listSelect = '';
 
 $sql = "
 SELECT
-  p.id, p.title, p.slug, p.status, p.publish_at_utc, p.created_at, p.updated_at, p.created_by AS owner_id,
+  p.id, p.title, p.slug, p.status, p.publish_at_utc, p.created_by AS owner_id,
+  {$sortColumns['created']} AS created_at, {$sortColumns['updated']} AS updated_at,
   ({$statusExpression}) AS editor_status,
   u.id AS author_id,
   u.username AS author_username,

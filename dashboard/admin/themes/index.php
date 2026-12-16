@@ -164,7 +164,8 @@ if (is_array($filteredThemes)) $themes = $filteredThemes;
 
 $base = ADMIN_BASE_PATH;
 $canCreate = user_can($pdo, $uid, 'core.theme_content.create');
-$canBulkUpdate = user_permission_scope($pdo, $uid, 'core.theme_content.update') !== null;
+$canBulkUpdate = user_permission_scope($pdo, $uid, 'core.theme_content.update') !== null
+    && user_permission_scope($pdo, $uid, 'core.theme_content.publish') !== null;
 $canBulkDelete = user_permission_scope($pdo, $uid, 'core.theme_content.delete') !== null;
 $canBulk = $canBulkUpdate || $canBulkDelete;
 $canOpenTrash = user_permission_scope($pdo, $uid, 'core.theme_content.restore') !== null
@@ -420,7 +421,8 @@ $sortSummaryLabel = $hasCustomSort
               $status = strtolower(trim((string)($t['editor_status'] ?? $t['status'] ?? 'unknown')));
               $statusClass = in_array($status, ['published','draft','private','scheduled'], true) ? $status : 'unknown';
               $ownerId = (int)($t['created_by'] ?? 0);
-              $canUpdateTheme = user_can($pdo, $uid, 'core.theme_content.update', ['owner_id' => $ownerId]);
+              $canUpdateTheme = user_can($pdo, $uid, 'core.theme_content.update', ['owner_id' => $ownerId])
+                  && ($status === 'draft' || user_can($pdo, $uid, 'core.theme_content.publish', ['owner_id' => $ownerId]));
               $canDeleteTheme = user_can($pdo, $uid, 'core.theme_content.delete', ['owner_id' => $ownerId]);
 
               $icons = [
