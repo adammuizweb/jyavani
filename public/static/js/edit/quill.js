@@ -715,13 +715,22 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
         }
 
         const form = localQuill.root.closest('form');
-        const original = localQuill.root.innerHTML;
+        // Focusing the picker can change Quill's internal wrappers (e.g. an
+        // empty style attribute on a protected figure) without editing the draft.
+        const editor = window.JyavaniEditor?.current?.();
+        const revision = editor?.getRevision();
+        const original = getHTML(localQuill);
         selector({ url: ADMIN_PATH + '/admin/modal_img/index.php?embedded=1', form,
           context: { surface: 'admin.content.editor', field: 'content',
             consumer: form?.getAttribute('id')?.includes('page') ? 'page' : 'post',
             resource_id: form?.querySelector('input[name="id"]')?.value || null } })
           .then(function(detail){
-            if (!detail || !localQuill.root.isConnected || original !== localQuill.root.innerHTML) return;
+            if (!detail || !localQuill.root.isConnected) return;
+            if ((editor && (editor.getMode() !== 'quill' || editor.getRevision() !== revision))
+                || original !== getHTML(localQuill)) {
+              window.NewNotifToast?.show({ type: 'warning', message: window.jyavaniEditorI18n?.imageConflict });
+              return;
+            }
             const m = normalizeMedia(detail);
             if (!m || !m.url) return;
 

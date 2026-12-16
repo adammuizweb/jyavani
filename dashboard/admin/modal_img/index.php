@@ -27,6 +27,12 @@ if ($placement && isset($_GET['media_edit_id'])) {
         exit;
     }
     $editMedia = media_filter_data($pdo, $row, $mediaContext, false);
+} elseif ($placement && $mediaContext['field'] === 'content' && isset($_GET['media_edit_inline'])) {
+    $path = $_GET['media_edit_path'] ?? '';
+    $match = is_string($path) ? media_resolve_inline_path($pdo, $path, (int)$uid, $mediaContext) : null;
+    // An unlinked image still has editable HTML attributes, but no library privileges.
+    $editMedia = $match ? media_filter_data($pdo, $match['row'], $mediaContext, false)
+        + ['placementSource' => $match['source']] : ['unlinked' => true];
 }
 
 $csrfToken = '';

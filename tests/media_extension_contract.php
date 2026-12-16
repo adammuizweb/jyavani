@@ -324,6 +324,16 @@ $check(media_validate_featured_selection($auth, '1', 'https://example.test/stati
     && media_validate_featured_selection($auth, '1', 'https://example.test/static/img/example.jpg?other', 10) === null
     && media_validate_featured_selection($auth, '2', 'https://example.test/static/img/example.jpg', 10) === null,
     'absolute gallery selections preserve only authorized media with the exact local URL');
+$inlineContext = ['field' => 'content'];
+$check(media_resolve_inline_path($auth, '/static/img/example.jpg', 12, $inlineContext) === null,
+    'a reused path with multiple live owners never guesses a media identity');
+$auth->exec("UPDATE media SET url='https://example.test/static/img/other.jpg' WHERE id=2");
+$check((media_resolve_inline_path($auth, '/static/img/example.jpg', 10, $inlineContext)['row']['id'] ?? 0) === 1
+    && media_resolve_inline_path($auth, '/static/img/other.jpg', 10, $inlineContext) === null
+    && media_resolve_inline_path($auth, '/static/img/other.jpg', 12, $inlineContext)['source'] === 'https://example.test/static/img/other.jpg'
+    && media_resolve_inline_path($auth, '/static/img/example.jpg?size=1', 12, $inlineContext) === null
+    && media_resolve_inline_path($auth, 'https://other.test/static/img/example.jpg', 12, $inlineContext) === null,
+    'legacy image paths bind only to accessible, exact local media URLs');
 $check((int)(media_find_authorized_duplicate($auth, str_repeat('a', 64), 10)['id'] ?? 0) === 1
     && media_find_authorized_duplicate($auth, str_repeat('a', 64), 11)['id'] === 2
     && media_find_authorized_duplicate($auth, str_repeat('b', 64), 10) === null,
@@ -512,7 +522,8 @@ $check(str_contains($modalList, 'data-extensions=') && substr_count($modalScript
     'modal gallery and normalized insert payloads carry safe media extensions');
 $check(str_contains($modalUpload, 'if (!reviewMode) useMedia(media)')
     && str_contains($modalUpload, 'mdlib-btn-use') && str_contains($modalUpload, 'mdlib-btn-detail')
-    && str_contains($modalUpload, "const detailButton = reviewMode && !placementOnly ?")
+    && str_contains($modalUpload, "const detailButton = reviewMode ?")
+    && !str_contains($modalList, 'if (!$placementOnly): ?><button class="mdlib-btn-detail"')
     && str_contains($modalUpload, "box.querySelector('.mdlib-btn-detail')?.addEventListener")
     && str_contains($modalDetail, 'if (reviewMode)')
     && str_contains($modalDetail, 'j.media || Object.assign({}, currentMedia')

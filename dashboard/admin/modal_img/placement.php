@@ -10,8 +10,20 @@ if (empty($placement) || empty($mediaPickerId) || !isset($mediaContext, $pdo)) {
 <form hidden data-media-placement="<?= h($mediaPickerId) ?>" class="jy-media-placement"
       data-media="<?= h(json_encode($editMedia, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)) ?>">
   <h3><?= h(__('Image details')) ?><?php if ($mediaContext['content_locale']): ?> · <?= h(strtoupper($mediaContext['content_locale'])) ?><?php endif; ?></h3>
-  <img data-placement-preview alt="">
+  <div class="jy-placement-file">
+    <img data-placement-preview alt="">
+    <details data-placement-info>
+      <summary><?= h(__('Detail')) ?></summary>
+      <div data-file-name></div>
+      <div data-file-properties></div>
+      <div data-file-credit></div>
+      <a data-file-link target="_blank" rel="noopener noreferrer"><?= h(__('Open in new tab')) ?> ↗</a>
+      <label><?= h(__('File URL (read-only)')) ?><input data-file-url type="text" readonly></label>
+      <button class="btn" type="button" data-file-copy><?= h(__('Copy')) ?></button>
+    </details>
+  </div>
   <div class="jy-media-placement-fields">
+    <small><?= h(__('Changes apply only to this image in this content.')) ?></small>
     <?php do_action('media_placement_fields', $mediaContext, $pdo); ?>
     <label><?= h(__('Title')) ?><input name="title" type="text" maxlength="4096"></label>
     <label><?= h(__('Alt text')) ?><input name="alt" type="text" maxlength="4096"></label>

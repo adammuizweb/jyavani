@@ -400,6 +400,15 @@ select:focus{
   z-index: 1200;
 }
 
+@media (min-width: 901px){
+  .adam-app.adam-header-hidden { --adam-sticky-header-offset: 0px; }
+  .adam-header-hidden .adam-header { transform: translateY(-100%); }
+}
+@media (min-width: 901px) and (prefers-reduced-motion: no-preference){
+  .adam-header { transition: transform .16s ease; }
+  .jy-editor-bar { transition: top .16s ease; }
+}
+
 .adam-header-inner{
   display:flex;
   align-items:center;
@@ -2810,6 +2819,7 @@ html.theme-dark .mdlib-actions{ border-top: 1px solid rgba(255,255,255,0.08); }
 .mdlib-pic-sub{ font-size: .88rem; color: var(--adam-muted); overflow-wrap:anywhere; }
 .mdlib-pic-actions{
   display:flex;
+  flex-wrap:wrap;
   gap:8px;
   justify-content:flex-end;
   padding: 8px;
@@ -8792,11 +8802,20 @@ body.profile-delete-modal-open{ overflow:hidden; }
   flex-wrap:wrap;
 }
 .thumb-row .inpud{ flex:1; min-width:140px; }
-.thumb-gallery-btn{
+.thumb-source-actions{
+  display:inline-grid;
+  grid-auto-flow:column;
+  grid-auto-columns:minmax(0,1fr);
+  gap:.5rem;
+  max-width:100%;
+}
+.thumb-gallery-btn,.thumb-url-btn{
   display:inline-flex;
   align-items:center;
-  gap:4px;
-  white-space:nowrap;
+  justify-content:center;
+  gap:.4rem;
+  min-height:2.25rem;
+  line-height:1.25;
   padding:.35rem .65rem;
   border-radius:6px;
   border:1px solid var(--adam-border-2);
@@ -8807,23 +8826,13 @@ body.profile-delete-modal-open{ overflow:hidden; }
   font-weight:600;
   transition:background .12s;
 }
-.thumb-gallery-btn:hover{ background:var(--adam-surface-3); }
-.thumb-url-btn{
-  display:inline-flex;
-  align-items:center;
-  gap:4px;
-  white-space:nowrap;
-  padding:.35rem .65rem;
-  border-radius:6px;
-  border:1px solid var(--adam-border-2);
-  background:transparent;
-  color:var(--adam-link, #1d4ed8);
-  cursor:pointer;
-  font-size:.85rem;
-  font-weight:600;
-  transition:background .12s,color .12s;
+.thumb-source-actions .lucide-icon{
+  width:1rem;
+  height:1rem;
+  margin:0;
+  flex:none;
 }
-.thumb-url-btn:hover{ background:var(--adam-surface-3); color:var(--adam-text); }
+.thumb-gallery-btn:hover,.thumb-url-btn:hover{ background:var(--adam-surface-3); color:var(--adam-text); }
 .thumb-clear-btn{
   display:inline-flex;
   align-items:center;

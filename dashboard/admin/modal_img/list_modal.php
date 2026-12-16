@@ -169,6 +169,8 @@ try {
                data-filename="<?= htmlspecialchars($filename, ENT_QUOTES, 'UTF-8') ?>"
                data-mime="<?= htmlspecialchars($mime, ENT_QUOTES, 'UTF-8') ?>"
                data-size="<?= htmlspecialchars($size, ENT_QUOTES, 'UTF-8') ?>"
+               data-width="<?= (int)($mediaData['width'] ?? 0) ?>"
+               data-height="<?= (int)($mediaData['height'] ?? 0) ?>"
                data-visibility="<?= htmlspecialchars($visibility, ENT_QUOTES, 'UTF-8') ?>"
                data-storage-disk="<?= htmlspecialchars($storageDisk, ENT_QUOTES, 'UTF-8') ?>"
                data-access-scope="<?= htmlspecialchars($accessScope, ENT_QUOTES, 'UTF-8') ?>"
@@ -189,7 +191,7 @@ try {
               </div>
             </div>
             <div class="mdlib-pic-actions">
-              <?php if (!$placementOnly): ?><button class="mdlib-btn-detail" type="button" data-id="<?= $id ?>"><?= _e('Detail') ?></button><?php endif; ?>
+              <button class="mdlib-btn-detail" type="button" data-id="<?= $id ?>"><?= _e('Detail') ?></button>
               <button class="mdlib-btn-insert" type="button" data-id="<?= $id ?>" data-url="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>"><?= $reviewMode ? _e('Use') : _e('Insert') ?></button>
             </div>
           </div>
@@ -361,6 +363,10 @@ try {
     var detailBtn = target.closest && target.closest('.mdlib-btn-detail');
     if (detailBtn) {
       ev.preventDefault();
+      ev.stopPropagation();
+    }
+    // Placement pickers keep the gallery mounted, including its search and page.
+    if (detailBtn && !(<?= json_encode($placementOnly) ?> && document.querySelector('form[data-media-placement]'))) {
 
       var id = detailBtn.getAttribute('data-id');
       if (!id) {
@@ -388,7 +394,7 @@ try {
       return;
     }
 
-    var insertBtn = target.closest && target.closest('.mdlib-btn-insert');
+    var insertBtn = detailBtn || (target.closest && target.closest('.mdlib-btn-insert'));
     if (insertBtn) {
       ev.preventDefault();
 
@@ -423,6 +429,9 @@ try {
         filename: filename,
         mime: mime,
         size: size,
+        width: Number(thumb.dataset.width),
+        height: Number(thumb.dataset.height),
+        showDetails: Boolean(detailBtn),
         visibility: visibility,
         storage_disk: storageDisk,
         access_scope: accessScope,
@@ -433,6 +442,7 @@ try {
       };
 
       if (!document.dispatchEvent(new CustomEvent('jyavani:media:pick', { cancelable: true, detail }))) return;
+      if (detailBtn) return;
       broadcast('media:insert', detail);
       broadcast('file:insert', detail);
 

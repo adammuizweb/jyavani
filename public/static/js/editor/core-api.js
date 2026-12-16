@@ -1026,14 +1026,14 @@
       }
     };
 
-    const unbindPlacement = mountContext.canUpdate !== false && options.mediaContext
-      ? window.JyavaniMediaPlacement?.bindEditor(mountedHandle, form, options.mediaContext, quill, codeMirror, options.mediaUrl) : null;
     if (quill) setQuillHtml(currentMode === 'quill' ? initialContent : '');
     if (codeMirror && codeMirror.getValue() !== initialContent) setCodeHtml(initialContent);
     // Account for the editor's normalized representation (notably an empty Quill paragraph).
     savedContent = mountedContent();
     suppress = false;
     updateModeUi();
+    const unbindPlacement = mountContext.canUpdate !== false && options.mediaContext
+      ? window.JyavaniMediaPlacement?.bindEditor(mountedHandle, form, options.mediaContext, quill, codeMirror, options.mediaUrl) : null;
     function handleMountedSelectionChange(range) {
       if (!destroyed && range) lastQuillSelection = range;
     }

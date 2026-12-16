@@ -379,7 +379,7 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
     const showAccessScope = !(visibility === 'public' && scope === 'public');
 
     const useButton = reviewMode ? '<button class="mdlib-btn mdlib-btn-use" type="button">' + <?= json_encode(__('Use')) ?> + '</button>' : '';
-    const detailButton = reviewMode && !placementOnly ? '<button class="mdlib-btn mdlib-btn-detail" type="button">' + <?= json_encode(__('Detail')) ?> + '</button>' : '';
+    const detailButton = reviewMode ? '<button class="mdlib-btn mdlib-btn-detail" type="button">' + <?= json_encode(__('Detail')) ?> + '</button>' : '';
     const editButton = allowEdit ? '<button class="mdlib-btn mdlib-btn-edit" type="button">' + <?= json_encode(__('Edit')) ?> + '</button>' : '';
     const deleteButton = allowDelete ? '<button class="mdlib-btn mdlib-btn-danger mdlib-btn-delete" type="button">' + <?= json_encode(__('Delete')) ?> + '</button>' : '';
     box.innerHTML = `
@@ -429,6 +429,10 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
 
     box.querySelector('.mdlib-btn-detail')?.addEventListener('click', function(event){
       event.stopPropagation();
+      if (placementOnly && document.querySelector('form[data-media-placement]')) {
+        useMedia({ ...media, showDetails: true });
+        return;
+      }
       openMediaDetail();
     });
     box.querySelector('.mdlib-btn-edit')?.addEventListener('click', openMediaDetail);
@@ -492,6 +496,7 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
   function useMedia(media) {
     const detail = Object.assign({}, media || {}, { context: <?= json_encode($mediaContext, JSON_UNESCAPED_SLASHES) ?> });
     if (!document.dispatchEvent(new CustomEvent('jyavani:media:pick', { cancelable: true, detail: { ...detail, picker_id: mediaPickerId } }))) return;
+    if (detail.showDetails) return;
     broadcast('media:insert', detail);
     try {
       if (window.parent && window.parent !== window && typeof window.parent.adamModalClose === 'function') window.parent.adamModalClose();

@@ -31,7 +31,8 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
     const placement = window.JyavaniMediaPlacement;
     const usePlacement = !!(placement && context && !request.review && (request.placement ||
       (context.surface === 'admin.content.editor' && context.field === 'content')));
-    if (opts.edit && (!usePlacement || !Number.isSafeInteger(Number(opts.edit.id)) || Number(opts.edit.id) <= 0)) return Promise.resolve(null);
+    const legacy = opts.edit && !opts.edit.id && context?.field === 'content' && typeof opts.edit.src === 'string';
+    if (opts.edit && (!usePlacement || (!legacy && (!Number.isSafeInteger(Number(opts.edit.id)) || Number(opts.edit.id) <= 0)))) return Promise.resolve(null);
     if (usePlacement) context.selection_mode = 'review';
     const pickerId = (window.crypto && typeof window.crypto.randomUUID === 'function')
       ? window.crypto.randomUUID()
@@ -43,7 +44,17 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
       });
       if (usePlacement || typeof request.review === 'function') params.set('media_auto_review', '1');
       if (usePlacement) params.set('media_placement', '1');
-      if (opts.edit) params.set('media_edit_id', String(opts.edit.id));
+      if (legacy) {
+        params.set('media_edit_inline', '1');
+        // Only send a local path. Never put an external URL, query or fragment in a picker request.
+        try {
+          const src = new URL(opts.edit.src, document.baseURI);
+          if (src.origin === location.origin && !src.username && !src.password && !src.search && !src.hash
+              && [src.pathname, src.href].includes(opts.edit.src) && src.pathname.length <= 512) {
+            params.set('media_edit_path', src.pathname);
+          }
+        } catch (_) { /* Attribute-only editing. */ }
+      } else if (opts.edit) params.set('media_edit_id', String(opts.edit.id));
       const query = params.toString();
       if (query) url += (url.indexOf('?') >= 0 ? '&' : '?') + query;
     }

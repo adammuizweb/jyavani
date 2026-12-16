@@ -2,7 +2,7 @@
   'use strict';
   if (window.JyavaniMediaPlacement) return;
   const labels = () => window.jyavaniEditorI18n || {};
-  const linked = 'img[data-media-id]:not([data-media-removed])';
+  const editable = 'img[src]:not([data-media-removed])';
   function notify(message) {
     if (window.NewNotifToast?.show) window.NewNotifToast.show({ type: 'warning', message });
     else window.alert(message);
@@ -11,30 +11,60 @@
     return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
   }
 
+  function fileDetails(pane, media, url) {
+    const info = pane.querySelector('[data-placement-info]');
+    const preview = pane.querySelector('[data-placement-preview]');
+    const link = info.querySelector('[data-file-link]');
+    const input = info.querySelector('[data-file-url]');
+    const copy = info.querySelector('[data-file-copy]');
+    let address;
+    try { address = new URL(url, document.baseURI); } catch (_) { /* An invalid src can still be removed. */ }
+    const safe = address && ['http:', 'https:'].includes(address.protocol) && !address.username && !address.password;
+    link.hidden = preview.hidden = input.parentElement.hidden = copy.hidden = !safe;
+    if (safe) {
+      preview.src = link.href = input.value = address.href;
+      copy.onclick = async () => {
+        try { await navigator.clipboard.writeText(input.value); }
+        catch (_) { input.select(); if (!document.execCommand('copy')) return; }
+        window.NewNotifToast?.show({ type: 'success', message: labels().copiedUrl });
+      };
+    }
+    info.open = !!media.showDetails;
+    info.querySelector('[data-file-name]').textContent = media.filename || '';
+    info.querySelector('[data-file-credit]').textContent = media.credit || '';
+    info.querySelector('[data-file-properties]').textContent = [media.mime,
+      media.width && media.height ? `${media.width} × ${media.height}` : '',
+      Number(media.size) ? `${Math.ceil(media.size / 1024)} KB` : ''
+    ].filter(Boolean).join(' · ');
+  }
+
   // Upload, gallery and direct editing share the same authorized modal_img pane.
   function present(pane, selection, request, complete) {
     const media = selection || JSON.parse(pane.dataset.media);
     const options = request.placement || {};
     const edit = request.edit;
     const picker = pane.parentElement.querySelector('#mdlib-root');
-    if (!media?.id || !media.url || (edit && Number(edit.id) !== Number(media.id))) return;
+    const unlinked = media?.unlinked === true && !edit?.id && !!edit?.src;
+    if (!unlinked && (!media?.id || !media.url || (edit?.id && Number(edit.id) !== Number(media.id)))) return;
     const reason = options.validate?.(media);
     if (reason) {
       if (!picker) window.adamModalClose();
       notify(reason);
       return;
     }
-    if (media.visibility !== 'public' || media.storage_disk !== 'public' || media.access_scope !== 'public') {
+    const protectedFile = !unlinked && (media.visibility !== 'public' || media.storage_disk !== 'public' || media.access_scope !== 'public');
+    if (protectedFile && !media.showDetails) {
       if (!edit) complete(media);
       return;
     }
-    const url = media.protected_url || media.url;
+    const url = unlinked ? edit.src : media.protected_url || media.url;
     const draft = { ...media, ...edit };
     const controls = pane.elements;
-    const preview = pane.querySelector('[data-placement-preview]');
-    preview.src = url;
+    fileDetails(pane, media, url);
+    pane.querySelector('.jy-media-placement-fields').hidden = protectedFile;
     for (const field of ['title', 'alt', 'caption']) controls[field].value = draft[field] ?? '';
-    const readExtension = options.configure?.({ pane, media, draft, url: edit?.src || url, editing: !!edit });
+    const readExtension = protectedFile ? null : options.configure?.({ pane, media, draft, url: edit?.src || url, editing: !!edit });
+    const opener = document.activeElement;
     if (picker) picker.hidden = true;
     pane.hidden = false;
     const box = pane.closest('[role=dialog]');
@@ -48,18 +78,19 @@
       pane.hidden = true;
       picker.hidden = false;
       box?.removeAttribute('aria-label');
-      picker.querySelector('.mdlib-is-active')?.focus();
+      if (picker.contains(opener)) opener.focus();
     };
     const remove = pane.querySelector('[data-placement-remove]');
     if (remove) remove.onclick = () => complete({ id: media.id, remove: true });
     pane.onsubmit = event => {
       event.preventDefault();
+      if (protectedFile) return complete(media);
       const result = { ...media, url, title: controls.title.value, alt: controls.alt.value,
         caption: controls.caption.value, placement: { ...readExtension?.(), key: edit?.key || placementKey() } };
       delete result.uploadDraft;
       complete(result);
     };
-    (pane.querySelector('input:not(:disabled)') || controls.title).focus({ preventScroll: true });
+    (protectedFile ? pane.querySelector('[data-placement-cancel]') : pane.querySelector('.jy-media-placement-fields input:not(:disabled)')).focus({ preventScroll: true });
   }
 
   // Keep source offsets: never serialize the whole document through the DOM.
@@ -67,10 +98,10 @@
   function* images(html) {
     const tags = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<(script|style|textarea|title)\b[^>]*>[\s\S]*?<\/\1\s*>|<[a-z][\w:-]*(?:[^'"<>]|"[^"]*"|'[^']*')*>/gi;
     for (const match of html.matchAll(tags)) {
-      if (!/^<img\s/i.test(match[0]) || !/\sdata-media-id\s*=/i.test(match[0])) continue;
+      if (!/^<img\s/i.test(match[0])) continue;
       const template = document.createElement('template');
       template.innerHTML = match[0];
-      const image = template.content.querySelector(linked);
+      const image = template.content.querySelector(editable);
       if (!image) continue;
       const start = match.index;
       const end = start + match[0].length;
@@ -96,7 +127,11 @@
     }
     image.alt = selected.alt;
     image.title = selected.title;
-    image.dataset.mediaUsage = selected.placement.key;
+    if (selected.placementSource && selected.id) {
+      image.dataset.mediaId = String(selected.id);
+      image.setAttribute('src', selected.placementSource);
+    }
+    if (image.dataset.mediaId) image.dataset.mediaUsage = selected.placement.key;
     if (selected.placement.slug) image.dataset.mediaSlug = selected.placement.slug;
     else if (selected.placement.slug === '') delete image.dataset.mediaSlug;
     if (selected.caption) image.dataset.caption = selected.caption;
@@ -121,12 +156,12 @@
     const options = { signal: events.signal };
     let editing = false;
     async function editImage(range, html) {
-      if (!range || editing || !window.openMediaSelector || !range.image.getAttribute('src')
-          || !/^[1-9]\d*$/.test(range.image.dataset.mediaId)) return;
+      if (!range || editing || !window.openMediaSelector || !range.image.getAttribute('src')) return;
       const { image } = range;
       const mode = editor.getMode();
+      if ((mode === 'quill' && !quill?.isEnabled()) || (mode === 'codemirror' && cm?.getOption('readOnly'))) return;
       const revision = editor.getRevision();
-      const edit = { id: Number(image.dataset.mediaId), key: image.dataset.mediaUsage,
+      const edit = { id: Number(image.dataset.mediaId) || null, key: image.dataset.mediaUsage,
         title: image.title, alt: image.alt, src: image.getAttribute('src'), caption: range.caption, slug: image.dataset.mediaSlug ?? '' };
       editing = true;
       try {
@@ -150,14 +185,56 @@
     if (quill) {
       quill.root.classList.add('jy-placement-enabled');
       quill.root.addEventListener('click', event => {
-        if (!event.target.matches(linked) || editor.getMode() !== 'quill' || !quill.isEnabled()) return;
+        if (!event.target.matches(editable) || editor.getMode() !== 'quill' || !quill.isEnabled()) return;
         event.preventDefault();
         const html = editor.getContent();
-        const index = Array.from(quill.root.querySelectorAll(linked)).indexOf(event.target);
+        const index = Array.from(quill.root.querySelectorAll(editable)).indexOf(event.target);
         const range = Array.from(images(html))[index];
-        if (range && range.image.dataset.mediaId === event.target.dataset.mediaId) editImage(range, html);
-      }, options);
+        if (range && range.image.dataset.mediaId === event.target.dataset.mediaId && range.image.getAttribute('src') === event.target.getAttribute('src')) editImage(range, html);
+      }, { ...options, capture: true });
     }
+    // A second, keyboard-accessible entry point for long drafts and tiny images.
+    // Keep controls outside the editable HTML and resolve each occurrence afresh.
+    const workspace = (quill?.root || cm?.getWrapperElement())?.closest('[data-primary-editor], [data-jyavani-editor-mount]');
+    const menu = document.createElement('details');
+    menu.className = 'jy-placement-list';
+    const summary = document.createElement('summary');
+    const list = document.createElement('div');
+    menu.append(summary, list);
+    workspace?.append(menu);
+    let refreshTimer;
+    function refreshList() {
+      if (!menu.isConnected) return;
+      const mode = editor.getMode();
+      const html = mode === 'quill' || mode === 'codemirror' ? editor.getContent() : '';
+      const items = Array.from(images(html));
+      menu.hidden = !items.length;
+      summary.textContent = `${labels().contentImages} (${items.length})`;
+      list.replaceChildren();
+      if (!menu.open) return;
+      items.forEach((range, index) => {
+        const img = range.image;
+        const action = document.createElement('button');
+        action.type = 'button';
+        action.className = 'btn';
+        const name = img.alt || img.title || img.getAttribute('src').split(/[?#]/)[0].split('/').filter(Boolean).pop() || '';
+        action.textContent = `${labels().editImage} ${index + 1} · ${name}`;
+        action.onclick = () => {
+          if (html !== editor.getContent()) return refreshList();
+          editImage(range, html);
+        };
+        list.append(action);
+      });
+    }
+    function scheduleRefresh(event) {
+      if (event.detail?.editor !== editor) return;
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(refreshList, 150);
+    }
+    menu.addEventListener('toggle', refreshList, options);
+    document.addEventListener('jyavani:editor:change', scheduleRefresh, options);
+    document.addEventListener('jyavani:editor:modechange', scheduleRefresh, options);
+    refreshList();
     let clearCode = () => {};
     if (cm) {
       const button = document.createElement('button');
@@ -207,6 +284,8 @@
     }
     return () => {
       events.abort();
+      clearTimeout(refreshTimer);
+      menu.remove();
       quill?.root.classList.remove('jy-placement-enabled');
       clearCode();
     };

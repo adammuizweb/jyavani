@@ -100,6 +100,24 @@ try {
         await Promise.resolve();
         const edited = [...root.querySelectorAll('.ql-editor img')];
         check(edited[0].alt === 'a' && edited[1].alt === 'Second', 'a sibling image remains independent');
+        editor.setContent('<p><img src="/static/img/book.jpg" alt="old">' + image('a') + '</p>');
+        root.querySelector('.ql-editor img').click();
+        check(pending.edit.id === null && pending.edit.src === '/static/img/book.jpg', 'URL-only images open for editing');
+        pending.resolve({ id: 72, placementSource: '/static/img/book.jpg', alt: 'Book', title: 'Book cover',
+          placement: { key: 'c'.repeat(32), slug: 'books' } });
+        await Promise.resolve();
+        const recovered = root.querySelector('.ql-editor img');
+        check(recovered.dataset.mediaId === '72' && recovered.dataset.mediaSlug === 'books' && recovered.alt === 'Book'
+          && root.querySelectorAll('.ql-editor img')[1].alt === 'a', 'confirmed legacy placement gains identity without changing another image');
+        const menu = root.querySelector('.jy-placement-list');
+        menu.open = true;
+        await new Promise(resolve => setTimeout(resolve, 25));
+        check(menu.querySelectorAll('button').length === 2, 'image list contains the two current placements');
+        menu.querySelectorAll('button')[1].click();
+        check(pending.edit.key === 'a'.repeat(32), 'list selects a specific placement');
+        pending.resolve(null);
+        await Promise.resolve();
+        menu.open = false;
         await editor.setMode('codemirror');
         editor.setContent(`<section><!-- ${image('b')} -->${image('a')}</section>`);
         const position = editor.getContent().lastIndexOf('data-media-id');

@@ -79,13 +79,17 @@ function content_editor_render_thumbnail(array $profile, array $values, bool $al
         <input type="<?= $allowUrl ? 'text' : 'hidden' ?>" id="<?= $prefix ?>thumbnail-input" name="thumbnail" value="<?= content_editor_escape($url) ?>"
                <?php if ($allowUrl): ?>class="inpud" aria-label="<?= content_editor_escape(__('Thumbnail URL')) ?>" placeholder="<?= content_editor_escape(__('Thumbnail URL')) ?>" hidden<?php endif; ?>>
         <input type="hidden" id="<?= $prefix ?>thumbnail-media-id-input" name="thumbnail_media_id" value="<?= $mediaId ?: '' ?>">
-        <button type="button" id="<?= $prefix ?>btn-open-media-for-thumb" class="thumb-gallery-btn" data-content-locale="<?= content_editor_escape($locale) ?>">
-          <?= svg_ico('image', '', ['width' => '14', 'height' => '14']) ?> <?= content_editor_escape(__('Gallery')) ?>
-        </button>
-        <?php if ($allowUrl): ?>
-        <button type="button" id="<?= $prefix ?>btn-toggle-url-input" class="thumb-url-btn" aria-expanded="false"
-                aria-controls="<?= $prefix ?>thumbnail-input" data-hide-label="<?= content_editor_escape(__('Hide URL input')) ?>"><?= content_editor_escape(__('Insert via URL')) ?></button>
-        <?php endif; ?>
+        <div class="thumb-source-actions">
+          <button type="button" id="<?= $prefix ?>btn-open-media-for-thumb" class="thumb-gallery-btn" data-content-locale="<?= content_editor_escape($locale) ?>">
+            <?= svg_ico('image') ?> <span><?= content_editor_escape(__('Gallery')) ?></span>
+          </button>
+          <?php if ($allowUrl): ?>
+          <button type="button" id="<?= $prefix ?>btn-toggle-url-input" class="thumb-url-btn" aria-expanded="false"
+                  aria-controls="<?= $prefix ?>thumbnail-input" data-hide-label="<?= content_editor_escape(__('Hide URL input')) ?>">
+            <?= svg_ico('link') ?> <span><?= content_editor_escape(__('Insert via URL')) ?></span>
+          </button>
+          <?php endif; ?>
+        </div>
         <button type="button" id="<?= $prefix ?>thumbnail-clear" class="thumb-clear-btn" title="<?= content_editor_escape(__('Clear')) ?>" aria-label="<?= content_editor_escape(__('Clear')) ?>"<?= $url === '' ? ' hidden' : '' ?>>&times;</button>
       </div>
       <div id="<?= $prefix ?>thumbnail-preview" class="thumbnail-preview mt-12" aria-live="polite">

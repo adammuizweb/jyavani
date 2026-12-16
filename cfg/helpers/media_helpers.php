@@ -442,6 +442,31 @@ function media_picker_placement_only(array $context, PDO $pdo): bool
     return apply_filters('media_picker_placement_only', false, $context, $pdo) === true;
 }
 
+/** Resolve a legacy local image only on edit. Never fetch a URL or guess by filename. */
+function media_resolve_inline_path(PDO $pdo, string $path, int $actorId, array $context): ?array
+{
+    if (($context['field'] ?? '') !== 'content' || $actorId <= 0 || strlen($path) > 512
+        || !str_starts_with($path, '/') || str_starts_with($path, '//')
+        || preg_match('~[\\\\?#\x00-\x1f\x7f]|(?:^|/)\.{1,2}(?:/|$)~', $path)) return null;
+
+    $source = $path;
+    if (str_starts_with($path, '/static/img/')) {
+        $urls = [$path, rtrim(app_site_origin($pdo), '/') . $path];
+        $stmt = $pdo->prepare('SELECT * FROM media WHERE url IN (?, ?) AND is_deleted = 0 LIMIT 2');
+        $stmt->execute($urls);
+        $matches = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if (count($matches) !== 1 || !in_array($matches[0]['url'], $urls, true)) return null;
+        $row = $matches[0];
+        $source = $row['url'];
+    } else {
+        $id = apply_filters('media_placement_path_id', null, $path, $context, $pdo);
+        if (!is_int($id) || $id < 1) return null;
+        $row = media_load_live($pdo, $id);
+    }
+    if (!$row || !media_user_can_read($pdo, $actorId, $row) || media_client_url($row, false) === null) return null;
+    return ['row' => $row, 'source' => $source];
+}
+
 function media_load_live(PDO $pdo, int $id, bool $forUpdate = false): ?array
 {
     if ($id <= 0) return null;

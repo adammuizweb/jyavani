@@ -87,13 +87,14 @@
     input.addEventListener('change', () => { sync(); render(); }, options);
     clear.addEventListener('click', () => select({ url: '', id: '' }), options);
     if (toggle && input.type !== 'hidden') {
-      const showLabel = toggle.textContent;
+      const label = toggle.querySelector('span') || toggle;
+      const showLabel = label.textContent;
       input.hidden = input.hidden || input.style.display === 'none';
       input.style.removeProperty('display');
       toggle.addEventListener('click', () => {
         input.hidden = !input.hidden;
         toggle.setAttribute('aria-expanded', String(!input.hidden));
-        toggle.textContent = input.hidden ? showLabel : (toggle.dataset.hideLabel || showLabel);
+        label.textContent = input.hidden ? showLabel : (toggle.dataset.hideLabel || showLabel);
         if (!input.hidden) input.focus();
       }, options);
     }

@@ -204,6 +204,7 @@ foreach ($dashboardAssets['css'] ?? [] as $css_url) {
   <script src="/static/dashboard/js/action-menu.js?v=<?= $actionMenuVer ?>"></script>
   <script src="/static/dashboard/js/index-list.js?v=<?= $indexListVer ?>" defer></script>
   <script src="/static/dashboard/js/aside.js" defer></script>
+  <script src="/static/dashboard/js/header.js?v=<?= (int)filemtime(PUBLIC_PATH . '/static/dashboard/js/header.js') ?>" defer></script>
   <script src="/static/dashboard/js/panel.js" defer></script>
   <script src="/static/dashboard/js/accordion.js?v=<?= (int)(@filemtime(PUBLIC_PATH . '/static/dashboard/js/accordion.js') ?: 0) ?>" defer></script>
   <script src="/static/dashboard/js/theme-toggle.js" defer></script>
@@ -288,6 +289,8 @@ window.newNotifToastI18n = <?= json_encode([
 ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 window.jyavaniEditorI18n = <?= json_encode([
     'editImage' => __('Edit image'),
+    'contentImages' => __('Images in this content'),
+    'copiedUrl' => __('URL copied successfully.'),
     'imageConflict' => __('Content changed. Reopen the image options.'),
     'imageUnavailable' => __('Media not found'),
     'switchRich' => __('Switch to Quill'),

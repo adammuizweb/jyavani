@@ -1,14 +1,14 @@
 {
     "name": "Jyavani",
-    "version": "2.3.221",
+    "version": "2.3.222",
     "build": "2026-12-16",
-    "changelog": "Edit linked images directly in the rich editor or at the CodeMirror cursor with Alt+Enter. Upload, gallery selection and placement edits share one image picker. Compatible plugins can add localized fields and thumbnail editing.",
+    "changelog": "Edit older images directly or from the image list below the editor. Gallery and upload previews restore file details. Thumbnail controls now match, and the desktop dashboard header hides when scrolling down.",
     "edition": "Phoenix",
     "php_required": "8.1",
     "mysql_required": "5.7",
     "author": "Adam Muiz",
     "homepage": "https://jyavani.org",
-    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.3.221",
+    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.3.222",
     "product": {
         "schema_version": 1,
         "id": "org.jyavani",
@@ -20,7 +20,7 @@
         "distribution_id": "org.jyavani.php",
         "implementation_id": "org.jyavani.php.mysql",
         "name": "Jyavani PHP",
-        "version": "2.3.221",
+        "version": "2.3.222",
         "platform_contract": "1.0.0",
         "runtime": {
             "language": "PHP",

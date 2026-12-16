@@ -58,6 +58,27 @@ try {
   const ids = await page.locator('[id]').evaluateAll(nodes => nodes.map(node => node.getAttribute('id')));
   assert.deepEqual(ids.filter((id, index) => ids.indexOf(id) !== index), [], 'Duplicate IDs in rendered forms');
   assert.equal(await page.locator('form').count(), 6);
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const single = page.locator('#post-add .thumb-source-actions');
+    assert.equal(await single.locator('button').count(), 1);
+    assert.equal(await single.locator('.thumb-gallery-btn svg').isVisible(), true);
+    const sources = page.locator('#post-edit .thumb-source-actions');
+    const toggle = sources.locator('.thumb-url-btn');
+    for (const expanded of [false, true, false]) {
+      if ((await toggle.getAttribute('aria-expanded')) !== String(expanded)) await toggle.press('Enter');
+      assert.equal(await page.locator('#post-edit [name=thumbnail]').isVisible(), expanded);
+      assert.equal(await toggle.innerText(), expanded ? 'Hide URL input' : 'Insert via URL');
+      const styles = await sources.locator('button').evaluateAll(buttons => buttons.map(button => {
+        const { width, height, color, backgroundColor, border } = getComputedStyle(button);
+        const icon = button.querySelector('svg').getBoundingClientRect();
+        return { width, height, color, backgroundColor, border, iconWidth: icon.width, iconHeight: icon.height };
+      }));
+      assert.equal(styles.length, 2);
+      assert.deepEqual(styles[0], styles[1]);
+      assert.ok(styles[0].iconWidth > 0 && styles[0].iconHeight > 0);
+    }
+  }
   for (const form of await page.locator('form').all()) {
     const title = form.locator('[name=title]');
     const toggle = form.locator('.adam-accordion-toggle');
