@@ -29,13 +29,12 @@ $check = static function (bool $condition, string $message) use (&$failures, &$c
 
 foreach ($forms as $label => $source) {
     $check(str_contains($source, 'data-content-editor')
-        && str_contains($source, 'name="editor_mode"')
+        && str_contains($source, 'data-primary-editor')
         && str_contains($source, 'content_editor_mode_options(')
         && str_contains($source, 'id="content-textarea" data-editor-canonical')
         && str_contains($source, 'id="quill-area"')
         && str_contains($source, 'id="codemirror-area"')
-        && str_contains($source, 'class="jy-editor-mode-picker"')
-        && str_contains($source, 'class="jy-editor-mode-options"')
+        && str_contains($source, 'content_editor_render_bar(')
         && str_contains($source, '/static/js/edit/codemirror.js')
         && str_contains($source, "filemtime(PUBLIC_PATH . '/static/js/edit/codemirror.js')")
         && str_contains($source, '/static/js/edit/quill.js')
@@ -107,15 +106,18 @@ $check(str_contains($mode, "initialMode === 'quill' || initialMode === 'codemirr
     && content_editor_mode_options($page, [], 'custom', true)[1] === 'custom'
     && array_keys(content_editor_mode_options($theme, [], 'custom')[0]) === ['codemirror'],
     'extension-owned editor modes survive rejected submissions and stay out of Theme Content');
-$clearHandlerStart = strpos($mode, "document.getElementById('__warn_clear').onclick");
-$clearHandlerEnd = strpos($mode, "\n  function applyEditorMode", $clearHandlerStart ?: 0);
-$clearHandler = substr($mode, $clearHandlerStart ?: 0, ($clearHandlerEnd ?: strlen($mode)) - ($clearHandlerStart ?: 0));
+$bar = content_editor_render_bar('post-edit', ['quill' => 'Quill', 'codemirror' => 'CodeMirror', 'custom' => '<Custom>'], 'custom');
+$check(substr_count($bar, 'role="tab"') === 3 && substr_count($bar, 'aria-selected="true"') === 1
+    && str_contains($bar, 'aria-controls="custom-area"') && str_contains($bar, '&lt;Custom&gt;')
+    && str_contains($bar, 'name="editor_mode" id="editor-custom" value="custom" data-editor-mode="custom" checked'),
+    'one selected tab retains extension mode submission and escapes its label');
 $check(str_contains($quill, "const destructiveTags = new Set(['script', 'style', 'iframe'")
     && str_contains($quill, 'if (!quillTags.has(tag))')
     && str_contains($quill, 'element.textContent = tableCellPlainText(element)')
     && str_contains($quill, "return isHtmlComplex(stripped) ? escapeXml(template.content.textContent || '') : stripped;")
     && str_contains($quill, 'if (!quill) {')
-    && !str_contains($clearHandler, 'applyEditorMode'),
+    && str_contains($mode, 'if (!approved || value !== capture()) return;')
+    && str_contains($mode, 'dashboard.quill.stripComplexHtml(value)'),
     'confirmed complex-content conversion uses the Quill allowlist and one mode-transition owner');
 $check(str_contains($quill, "const alt = m.alt && String(m.alt).trim() !== '' ? String(m.alt) : String(m.title || '')")
     && str_contains($quill, "'<figure>' + imageHtml + '<figcaption>'")

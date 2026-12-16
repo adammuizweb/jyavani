@@ -285,6 +285,8 @@ window.newNotifToastI18n = <?= json_encode([
     'close' => __('Close notification'),
 ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 window.jyavaniEditorI18n = <?= json_encode([
+    'switchRich' => __('Switch to Quill'),
+    'lossy' => __('Quill cannot preserve all of this markup. Switch and remove unsupported markup?'),
     'info' => __('Information'),
     'error' => __('Error'),
     'saving' => __('Saving...'),

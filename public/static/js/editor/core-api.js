@@ -437,6 +437,106 @@
       .replace(/'/g, '&#39;');
   }
 
+  // Both the primary form and plugin mounts use the engines' existing controls.
+  // Moving Quill's toolbar keeps its pickers, table tools and selection intact.
+  function bindEditorBar(root, cm) {
+    const bar = root.querySelector(':scope > [data-editor-bar]');
+    if (!bar) return null;
+    const events = new AbortController();
+    const options = { signal: events.signal };
+    const richTools = bar.querySelector('[data-rich-tools]');
+    const codeTools = bar.querySelector('[data-code-tools]');
+    const tabs = Array.from(bar.querySelectorAll('[data-editor-tab]'));
+    const inputs = Array.from(bar.querySelectorAll('[data-editor-mode]'));
+    const label = root.querySelector(':scope > [data-editor-label]');
+    const position = codeTools?.querySelector('[data-code-position]');
+    const wrap = codeTools?.querySelector('[data-code-command="wrap"]');
+    const undo = codeTools?.querySelector('[data-code-command="undo"]');
+    const redo = codeTools?.querySelector('[data-code-command="redo"]');
+
+    function updateCodeTools() {
+      if (!cm || !codeTools || codeTools.hidden) return;
+      const cursor = cm.getCursor();
+      const history = cm.historySize();
+      position.textContent = `${cursor.line + 1}:${cursor.ch + 1}`;
+      undo.disabled = !history.undo;
+      redo.disabled = !history.redo;
+      wrap.setAttribute('aria-pressed', String(cm.getOption('lineWrapping')));
+    }
+
+    if (cm && codeTools) {
+      cm.on('cursorActivity', updateCodeTools);
+      cm.on('change', updateCodeTools);
+      codeTools.addEventListener('click', event => {
+        const button = event.target.closest('[data-code-command]');
+        if (!button || button.disabled) return;
+        const command = button.dataset.codeCommand;
+        if (command === 'wrap') cm.setOption('lineWrapping', !cm.getOption('lineWrapping'));
+        else if (['undo', 'redo', 'indentLess', 'indentMore'].includes(command)) cm.execCommand(command);
+        updateCodeTools();
+        cm.focus();
+      }, options);
+    }
+
+    const disabledObserver = new MutationObserver(records => {
+      for (const { target } of records) {
+        const tab = tabs.find(item => item.dataset.editorTab === target.value);
+        if (tab) tab.disabled = target.disabled;
+      }
+    });
+    for (const tab of tabs) {
+      const panel = root.querySelector('#' + CSS.escape(tab.getAttribute('aria-controls')));
+      const input = inputs.find(item => item.value === tab.dataset.editorTab);
+      if (!panel || !input) { tab.disabled = true; continue; }
+      tab.disabled = input.disabled;
+      disabledObserver.observe(input, { attributes: true, attributeFilter: ['disabled'] });
+      panel.setAttribute('role', 'tabpanel');
+      panel.setAttribute('aria-labelledby', tab.id);
+      tab.addEventListener('click', () => {
+        if (!input.checked) input.click();
+      }, options);
+      tab.addEventListener('keydown', event => {
+        const enabled = tabs.filter(item => !item.disabled);
+        const index = enabled.indexOf(tab);
+        const step = getComputedStyle(bar).direction === 'rtl' ? -1 : 1;
+        const next = { Home: 0, End: enabled.length - 1, ArrowRight: index + step, ArrowLeft: index - step }[event.key];
+        if (typeof next !== 'number') return;
+        event.preventDefault();
+        enabled[(next + enabled.length) % enabled.length].focus();
+      }, options);
+    }
+
+    function show(mode, quill) {
+      const previous = root.dataset.activeEditor;
+      const pinned = previous && previous !== mode && root.getBoundingClientRect().top < bar.getBoundingClientRect().top - 2;
+      root.dataset.activeEditor = mode;
+      for (const tab of tabs) {
+        const active = tab.dataset.editorTab === mode;
+        tab.setAttribute('aria-selected', String(active));
+        tab.tabIndex = active ? 0 : -1;
+      }
+      if (richTools) {
+        const toolbar = quill?.getModule('toolbar')?.container;
+        if (toolbar && toolbar.parentNode !== richTools && root.contains(toolbar)) richTools.appendChild(toolbar);
+        richTools.hidden = mode !== 'quill';
+      }
+      if (codeTools) codeTools.hidden = mode !== 'codemirror';
+      if (label) {
+        const editable = mode === 'quill' ? quill?.root : cm?.getInputField();
+        editable?.setAttribute('aria-labelledby', label.id);
+      }
+      updateCodeTools();
+      if (pinned) bar.scrollIntoView({ block: 'nearest' });
+    }
+    return { show, destroy() {
+      events.abort();
+      disabledObserver.disconnect();
+      cm?.off('cursorActivity', updateCodeTools);
+      cm?.off('change', updateCodeTools);
+      delete root.dataset.activeEditor;
+    } };
+  }
+
   function mountEditor(target, options) {
     var root = mountElement(target);
     if (!root || !root.matches('[data-jyavani-editor-mount]')) throw new TypeError('A Jyavani editor mount root is required.');
@@ -536,6 +636,8 @@
       }
     }
 
+    const editorBar = bindEditorBar(root, codeMirror);
+
     function mountAssertActive() {
       if (!destroyed) return;
       var error = new Error('Editor mount has been destroyed.');
@@ -592,6 +694,7 @@
       modeInputs.forEach(function (input) { input.checked = input.value === currentMode; });
       if (quillArea) quillArea.hidden = currentMode !== 'quill';
       if (codeArea) codeArea.hidden = currentMode !== 'codemirror';
+      editorBar?.show(currentMode, quill);
       if (hint) hint.hidden = !(dual && currentMode === 'codemirror' && requiresCode(String(canonical.value || '')));
       if (currentMode === 'codemirror') setTimeout(function () { if (!destroyed) codeMirror.refresh(); }, 0);
     }
@@ -657,7 +760,7 @@
     function mountedSetMode(mode, modeOptions) {
       modeOptions = modeOptions || {};
       if (destroyed) return Promise.reject(Object.assign(new Error('Editor mount has been destroyed.'), { code: 'EDITOR_DESTROYED' }));
-      if (!engines.includes(mode)) {
+      if (!engines.includes(mode) || modeInputs.some(input => input.value === mode && input.disabled)) {
         return Promise.reject(Object.assign(new Error('Unsupported editor mode.'), { code: 'EDITOR_MODE_UNAVAILABLE' }));
       }
       if (mode === currentMode) return Promise.resolve(mountedHandle);
@@ -876,6 +979,7 @@
       destroy: function () {
         if (destroyed) return;
         mountedContent();
+        editorBar?.destroy();
         modeInputs.forEach(function (input) { input.removeEventListener('change', handleMountedModeChange); });
         if (form) {
           form.removeEventListener('submit', mountedContent, true);
@@ -1007,6 +1111,9 @@
     });
   }
 
+  window.ADIWIRA = window.ADIWIRA || {};
+  window.ADIWIRA.editor = window.ADIWIRA.editor || {};
+  window.ADIWIRA.editor.bindBar = bindEditorBar;
   window.JyavaniEditor = {
     version: VERSION,
     capabilities: { mount: true, scopedActions: true, snapshots: true, contextualAdapters: true, singleEngine: true },

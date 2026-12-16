@@ -156,7 +156,7 @@ function content_editor_render_meta(array $profile, string $description): string
 /** Keep the legacy Article/Page mode filter and its extension-owned selection. */
 function content_editor_mode_options(array $profile, array $resource, string $requested, bool $complex = false): array
 {
-    $labels = ['quill' => __('Quill (rich)'), 'codemirror' => __('CodeMirror (HTML)')];
+    $labels = ['quill' => __('Quill'), 'codemirror' => __('CodeMirror')];
     $defaults = array_intersect_key($labels, array_flip($profile['modes']));
     if ($profile['resource_type'] === 'theme') return [['codemirror' => $labels['codemirror']], 'codemirror'];
     $options = apply_filters('editor_mode_options', $defaults, $resource);
@@ -164,6 +164,58 @@ function content_editor_mode_options(array $profile, array $resource, string $re
     if (array_key_exists($requested, $options)) return [$options, $requested];
     if ($complex && isset($options['codemirror'])) return [$options, 'codemirror'];
     return [$options, isset($options['quill']) ? 'quill' : (string)array_key_first($options)];
+}
+
+/** A single sticky surface. Existing extensions still receive editor_mode changes. */
+function content_editor_render_bar(string $id, array $modes, string $active, string $field = 'editor_mode', bool $primary = true): string
+{
+    $t = static fn(string $text): string => content_editor_escape(function_exists('__') ? __($text) : $text);
+    $prefix = content_editor_escape($id);
+    $tools = [
+        'undo' => ['Undo', 'M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12'],
+        'redo' => ['Redo', 'm15 5 5 5-5 5m5-5H10a6 6 0 0 0 0 12'],
+        'indentLess' => ['Decrease indent', 'M3 4h18M3 20h18M12 9h9M12 15h9M8 9l-4 3 4 3'],
+        'indentMore' => ['Increase indent', 'M3 4h18M3 20h18M12 9h9M12 15h9M4 9l4 3-4 3'],
+        'wrap' => ['Wrap lines', 'M3 5h18M3 11h14a4 4 0 0 1 0 8h-5m3-3-3 3 3 3M3 18h4'],
+    ];
+    $switchable = count($modes) > 1;
+    ob_start(); ?>
+    <div class="jy-editor-bar" data-editor-bar>
+      <?php if ($switchable): ?>
+      <div class="jy-editor-tabs" data-editor-modes role="tablist" aria-label="<?= $t('Select Editor') ?>">
+        <?php foreach ($modes as $mode => $label):
+            $key = content_editor_escape((string)$mode);
+            $selected = $active === (string)$mode;
+        ?>
+          <button type="button" role="tab" id="<?= $prefix ?>-tab-<?= $key ?>" data-editor-tab="<?= $key ?>"
+                  aria-controls="<?= $primary ? $key . '-area' : $prefix . '-area-' . $key ?>"
+                  aria-selected="<?= $selected ? 'true' : 'false' ?>" tabindex="<?= $selected ? '0' : '-1' ?>"><?= content_editor_escape((string)$label) ?></button>
+        <?php endforeach; ?>
+      </div>
+      <?php endif; ?>
+      <?php if ($switchable || $primary): ?>
+      <div hidden>
+        <?php foreach ($modes as $mode => $label): $key = content_editor_escape((string)$mode); ?>
+          <input type="radio" class="adam-choice" data-unsaved-guard-ignore name="<?= content_editor_escape($field) ?>" id="<?= $primary ? 'editor-' : $prefix . '-mode-' ?><?= $key ?>" value="<?= $key ?>" data-editor-mode="<?= $key ?>"<?= $active === (string)$mode ? ' checked' : '' ?>>
+        <?php endforeach; ?>
+      </div>
+      <?php endif; ?>
+      <?php if (isset($modes['quill'])): ?>
+      <div class="adam-quill adam-quill--auto" data-rich-tools hidden></div>
+      <?php endif; ?>
+      <?php if (isset($modes['codemirror'])): ?>
+      <div class="jy-code-tools" data-code-tools role="group" aria-label="<?= $t('Code tools') ?>" hidden>
+        <?php foreach ($tools as $command => [$label, $path]): ?>
+        <button type="button" data-code-command="<?= $command ?>" title="<?= $t($label) ?>" aria-label="<?= $t($label) ?>"<?= $command === 'wrap' ? ' aria-pressed="true"' : '' ?>>
+          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="<?= $path ?>"/></svg>
+          <?php if ($command === 'wrap'): ?><span><?= $t($label) ?></span><?php endif; ?>
+        </button>
+        <?php endforeach; ?>
+        <span data-code-position dir="ltr" title="<?= $t('Line and column') ?>"></span>
+      </div>
+      <?php endif; ?>
+    </div>
+    <?php return (string)ob_get_clean();
 }
 
 function content_editor_parse_date(string $input): ?string
@@ -230,7 +282,7 @@ function content_editor_render_dates(array $profile, array $stored, array $submi
         $id = content_editor_escape($profile['prefix']) . '-' . $field;
         $note = $editing && $field === 'created_at' ? __('Automatic: keep the original date.') : __('Automatic: use the site time when saving.');
         $html .= '<div class="mt-12" data-editor-date><label for="' . $id . '">' . content_editor_escape($label) . '</label> '
-            . '<label><input type="checkbox" data-editor-manual aria-controls="' . $id . '" aria-label="' . content_editor_escape($label . ': ' . __('Set manually')) . '"' . ($manual ? ' checked' : '') . '> ' . content_editor_escape(__('Set manually')) . '</label><br>'
+            . '<label><input type="checkbox" class="adam-choice" data-editor-manual aria-controls="' . $id . '" aria-label="' . content_editor_escape($label . ': ' . __('Set manually')) . '"' . ($manual ? ' checked' : '') . '> ' . content_editor_escape(__('Set manually')) . '</label><br>'
             . '<input id="' . $id . '" type="datetime-local" name="' . $field . '" value="' . content_editor_escape(is_string($value) ? $value : '') . '" class="inp"' . ($manual ? ' required' : ' disabled') . '>'
             . '<div class="field-note"' . ($manual ? ' hidden' : '') . '>' . content_editor_escape($note) . '</div></div>';
     }

@@ -516,18 +516,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
       do_action('editor_mode_before_options', $editorResource, $chosenMode, $contentEditorContext, $pdo);
       [$editorModes, $chosenMode] = content_editor_mode_options($profile, $editorResource, $chosenMode);
     ?>
-    <label class="jy-editor-mode-picker">
-      <?=_e('Select Editor')?><br>
-      <span class="jy-editor-mode-options">
-        <?php foreach ($editorModes as $modeVal => $modeLabel): ?>
-        <label><input type="radio" class="adam-choice" name="editor_mode" value="<?= htmlspecialchars((string)$modeVal, ENT_QUOTES, 'UTF-8') ?>" id="editor-<?= htmlspecialchars((string)$modeVal, ENT_QUOTES, 'UTF-8') ?>" <?= $chosenMode === $modeVal ? 'checked' : '' ?>> <?= htmlspecialchars((string)$modeLabel, ENT_QUOTES, 'UTF-8') ?></label>
-        <?php endforeach; ?>
-      </span>
-    </label>
-
-    <div id="post-add-content-label" class="field-label" data-required-editor-label><?=_e('Content')?> <span class="field-required" aria-hidden="true">*</span><span class="sr-only"> (<?=_e('Required')?>)</span></div>
+    <div class="jy-editor-workspace" data-primary-editor>
+    <div id="post-add-content-label" class="sr-only" data-required-editor-label><?=_e('Content')?> (<?=_e('Required')?>)</div>
     <div class="jy-editor-actions" data-jyavani-editor-actions hidden></div>
     <?php do_action('content_editor_actions', $contentEditorContext, $editorResource, $pdo); ?>
+    <?= content_editor_render_bar($profile['prefix'], $editorModes, $chosenMode) ?>
     <textarea name="content" id="content-textarea" data-editor-canonical style="display:none"><?= htmlspecialchars($editorContent, ENT_QUOTES, 'UTF-8') ?></textarea>
 
     <div id="quill-area" class="adam-quill adam-quill--auto">
@@ -545,8 +538,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     </div>
     <?php
       do_action('editor_mode_after_areas', $editorResource, $chosenMode, $contentEditorContext, $pdo);
-      do_action('content_editor_after', $contentEditorContext, $editorResource, $pdo);
     ?>
+    </div>
+    <?php do_action('content_editor_after', $contentEditorContext, $editorResource, $pdo); ?>
 
     <?= content_editor_render_publish_row($profile + ['status_id' => 'status'], (string)($_POST['status'] ?? 'draft'),
         $canPublish ? content_schedule_statuses() : ['draft'], content_scheduling_enabled($pdo), (string)($_POST['schedule_at'] ?? '')) ?>

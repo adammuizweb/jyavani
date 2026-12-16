@@ -42,7 +42,7 @@ foreach ($forms as $path => $prefix) {
         && str_contains($settings, ' required aria-required="true"'),
         $prefix . ' marks Title as visually and semantically required');
 
-    $check(str_contains($source, 'class="field-required"')
+    $check(str_contains($source, 'data-required-editor-label')
         && str_contains($source, "_e('Content")
         && str_contains($source, "_e('Required')"),
         $prefix . ' marks Content as required');
@@ -66,7 +66,8 @@ foreach ($forms as $path => $prefix) {
         $prefix . ' provides accessible novice-friendly slug help');
 
     $contentLabelId = $prefix . '-content-label';
-    $check(str_contains($source, 'id="' . $contentLabelId . '" class="field-label" data-required-editor-label'),
+    $labelClass = $type === 'theme' ? 'field-label' : 'sr-only';
+    $check(str_contains($source, 'id="' . $contentLabelId . '" class="' . $labelClass . '" data-required-editor-label'),
         $prefix . ' identifies the required Content label for the active editor');
     $check(str_contains($source, 'if ($canChangeDates) echo content_editor_render_dates('),
         $prefix . ' keeps editable date fields limited to authorized users');

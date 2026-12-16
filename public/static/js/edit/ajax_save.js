@@ -41,7 +41,9 @@
 
     function ownsMode() {
       const mode = form.querySelector('input[name="editor_mode"]:checked')?.value;
-      return !primary || !mode || mode === 'quill' || mode === 'codemirror';
+      // Launchers leave the captured draft in Core; other extension modes own submission.
+      return !primary || !mode || mode === 'quill' || mode === 'codemirror'
+        || !!form.querySelector('[data-primary-editor] [data-editor-launcher]:not([hidden])');
     }
 
     async function submit(event) {

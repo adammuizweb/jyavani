@@ -231,23 +231,13 @@ $chosenMode = (string)($_POST['editor_mode'] ?? '');
           : [];
       do_action('content_editor_before', $contentEditorContext, $post, $pdo);
       do_action('editor_mode_before_options', $post ?? [], $chosenMode, $editorContext, $pdo);
-    ?>
-
-    <label class="jy-editor-mode-picker">
-      <?=_e('Select Editor')?><br>
-      <?php
       [$editorModes, $chosenMode] = content_editor_mode_options($profile, $post, $chosenMode);
-      ?>
-      <span class="jy-editor-mode-options">
-        <?php foreach ($editorModes as $modeVal => $modeLabel): ?>
-        <label><input type="radio" class="adam-choice" name="editor_mode" value="<?= htmlspecialchars($modeVal, ENT_QUOTES) ?>" id="editor-<?= htmlspecialchars($modeVal, ENT_QUOTES) ?>" <?= ($chosenMode === $modeVal || ($chosenMode === '' && $modeVal === 'quill')) ? 'checked' : '' ?>> <?= htmlspecialchars($modeLabel, ENT_QUOTES) ?></label>
-        <?php endforeach; ?>
-      </span>
-    </label>
-
-    <div id="post-edit-content-label" class="field-label" data-required-editor-label><?=_e('Content')?> <span class="field-required" aria-hidden="true">*</span><span class="sr-only"> (<?=_e('Required')?>)</span></div>
+    ?>
+    <div class="jy-editor-workspace" data-primary-editor>
+    <div id="post-edit-content-label" class="sr-only" data-required-editor-label><?=_e('Content')?> (<?=_e('Required')?>)</div>
     <div class="jy-editor-actions" data-jyavani-editor-actions hidden></div>
     <?php do_action('content_editor_actions', $contentEditorContext, $post, $pdo); ?>
+    <?= content_editor_render_bar($profile['prefix'], $editorModes, $chosenMode) ?>
     <textarea name="content" id="content-textarea" data-editor-canonical style="display:none"><?= htmlspecialchars($content, ENT_QUOTES, 'UTF-8') ?></textarea>
 
     <div id="quill-area" class="adam-quill adam-quill--auto">
@@ -265,6 +255,7 @@ $chosenMode = (string)($_POST['editor_mode'] ?? '');
     </div>
 
     <?php do_action('editor_mode_after_areas', $post ?? [], $chosenMode, $editorContext, $pdo); ?>
+    </div>
     <?php do_action('content_editor_after', $contentEditorContext, $post, $pdo); ?>
 
     <?= content_editor_render_publish_row($profile + ['status_id' => 'status'], $status,

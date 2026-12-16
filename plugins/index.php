@@ -2104,6 +2104,11 @@ function plugin_assets(?string $dashboardPage = null): array {
             if ($dashboardPage !== null && is_array($routes) && str_starts_with($dependency, 'content-editor')
                 && !in_array($dashboardPage, $routes, true)) continue;
             foreach ($coreDependencies[$dependency] as $url) $assets['js'][] = $url;
+            // Route-scoped editor consumers also get the opt-in form API. It
+            // does not bind a form until the plugin explicitly calls mountForm.
+            if (is_array($routes) && $dependency === 'content-editor') {
+                foreach ($coreDependencies['content-editor-form'] as $url) $assets['js'][] = $url;
+            }
         }
         $a = $p['assets'] ?? [];
         foreach (['css', 'js'] as $type) {

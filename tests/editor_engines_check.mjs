@@ -72,6 +72,15 @@ try {
       } else {
         await editor.setMode('codemirror');
         check(editor.getContent().includes('Hello'), 'rich to code');
+        const chooser = root.querySelector('[data-editor-modes]');
+        const rich = root.querySelector('[data-editor-mode="quill"]');
+        chooser.hidden = true;
+        rich.disabled = true;
+        await reject(() => editor.setMode('quill'), 'EDITOR_MODE_UNAVAILABLE');
+        check(root.querySelector('[role=tablist]').hidden && root.querySelector('[data-editor-tab=quill]').disabled,
+          'code-only field hides the visible tabs and disables rich editing');
+        rich.disabled = false;
+        chooser.hidden = false;
         await editor.setMode('quill');
         check(editor.getContent().includes('Hello'), 'code to rich');
       }

@@ -131,8 +131,17 @@ $completeChoiceSurfaces = [
     'Media modal upload' => 'dashboard/admin/modal_img/add_modal.php',
     'Media modal detail' => 'dashboard/admin/modal_img/single_modal.php',
 ];
+require_once $root . '/cfg/helpers/editor_helpers.php';
+require_once $root . '/cfg/helpers/time_helpers.php';
+function __(string $text): string { return $text; }
 foreach ($completeChoiceSurfaces as $label => $path) {
     $source = (string)file_get_contents($root . '/' . $path);
+    // The mode inputs and date choices live in shared renderers, not the page templates.
+    if (preg_match('~^dashboard/admin/(posts|pages)/(add|edit)\.php$~', $path, $parts)) {
+        $profile = content_editor_profile($parts[1] === 'pages' ? 'page' : 'article', $parts[2]);
+        $source .= content_editor_render_dates($profile, []);
+        $source .= content_editor_render_bar($profile['prefix'], ['quill' => 'Quill', 'codemirror' => 'CodeMirror'], 'quill');
+    }
     preg_match_all('/<input\b[^>]*\btype="(?:checkbox|radio)"[^>]*>/i', $source, $matches);
     $controls = $matches[0] ?? [];
     $checks[$label . ' has no unthemed checkbox or radio controls'] = $controls !== []

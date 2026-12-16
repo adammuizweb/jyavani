@@ -3534,8 +3534,97 @@ html.theme-dark .adam-category:visited{ color: hsl(var(--cat-h) 85% 80%); }
   padding: .75rem;
   color: inherit;
 }
-.jy-editor-mode-picker{display:block;margin-top:.6rem}
-.jy-editor-mode-options{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-top:.4rem}
+/* A single sticky stack keeps multi-line toolbars attached to the mode tabs. */
+.jy-editor-workspace,.jy-editor-mount{min-width:0;margin-block:.75rem}
+.jy-editor-bar{
+  position:sticky;
+  top:var(--adam-sticky-header-offset);
+  scroll-margin-top:var(--adam-sticky-header-offset);
+  z-index:1150;
+  border:1px solid var(--adam-border);
+  border-radius:11px 11px 0 0;
+  background:var(--adam-surface-3);
+  color:var(--adam-text);
+  box-shadow:0 4px 10px rgba(15,23,42,.06);
+}
+.jy-editor-bar [hidden],.jy-editor-workspace > [role="tabpanel"][hidden]{display:none!important}
+.jy-editor-tabs{
+  display:flex;
+  gap:2px;
+  padding:0 .35rem;
+  overflow-x:auto;
+  scrollbar-width:thin;
+  border-radius:inherit;
+  background:var(--adam-card);
+}
+.jy-editor-tabs button,.jy-code-tools button{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:none;
+  gap:.4rem;
+  padding:0 .85rem;
+  min-height:40px;
+  border:0;
+  background:transparent;
+  color:var(--adam-text-2);
+  font:inherit;
+  font-size:.86rem;
+  font-weight:600;
+  white-space:nowrap;
+  cursor:pointer;
+}
+.jy-editor-tabs button[aria-selected="true"]{color:var(--adam-primary);box-shadow:inset 0 -3px var(--adam-primary)}
+.jy-editor-tabs button:hover,.jy-code-tools button:enabled:hover,.jy-code-tools button[aria-pressed="true"]{
+  background:color-mix(in srgb,var(--adam-primary) 9%,transparent);
+  color:var(--adam-primary);
+}
+.jy-editor-bar button:focus-visible{outline:2px solid var(--adam-primary);outline-offset:-3px}
+.jy-editor-bar button:disabled{opacity:.45;cursor:default}
+.jy-editor-bar [data-rich-tools]{border:0;border-radius:0;overflow:visible;background:transparent}
+.jy-editor-bar [data-rich-tools] .ql-toolbar.ql-snow{
+  position:static;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+}
+.jy-editor-tabs ~ [data-rich-tools],.jy-editor-tabs ~ .jy-code-tools{border-top:1px solid var(--adam-border)}
+.jy-code-tools{display:flex;align-items:center;gap:2px;min-height:42px;padding:3px .4rem;flex-wrap:wrap}
+.jy-code-tools button{min-width:32px;min-height:32px;padding:0 .45rem;border-radius:6px;font-size:.8rem}
+.jy-code-tools [data-code-command="indentLess"],.jy-code-tools [data-code-command="wrap"]{margin-inline-start:.45rem}
+.jy-code-tools [data-code-position]{margin-inline-start:auto;padding-inline:.5rem;color:var(--adam-muted);font:12px ui-monospace,monospace}
+.jy-editor-workspace > #quill-area,
+.jy-editor-workspace > #codemirror-area > .jy-editor-code-wrap,
+.jy-editor-mount > [data-editor-area]{border-top:0;border-radius:0 0 11px 11px}
+.jy-editor-workspace > #quill-area .ql-container.ql-snow,
+.jy-editor-mount > [data-editor-area="quill"] .ql-container.ql-snow{border-radius:0 0 11px 11px}
+.jy-editor-workspace[data-active-editor]:not([data-active-editor="quill"]):not([data-active-editor="codemirror"]) > .jy-editor-actions{display:none}
+.jy-editor-launcher{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  min-height:240px;
+  gap:.8rem;
+  padding:1.5rem;
+  text-align:center;
+  border:1px solid var(--adam-border);
+  border-top:0;
+  border-radius:0 0 11px 11px;
+  background:var(--adam-card);
+}
+.jy-editor-launcher strong{font-size:1.1rem;color:var(--adam-text)}
+.jy-editor-launcher p{margin:0;max-width:46ch;color:var(--adam-muted);line-height:1.5}
+.jy-editor-launcher a.adam-button{display:inline-flex;align-items:center;gap:.6rem;text-decoration:none}
+/* Single-engine code fields scroll internally; leave room for the sticky Theme save bar. */
+.jy-editor-mount[data-editor-engines="codemirror"] > .jy-editor-bar{position:relative;top:auto;z-index:1}
+@media (max-width:600px){
+  .jy-editor-tabs button{min-height:42px;padding-inline:.65rem;font-size:.82rem}
+  .jy-editor-bar .ql-toolbar.ql-snow .ql-formats{margin-right:6px}
+  .jy-code-tools button{min-width:36px;min-height:36px}
+  .jy-code-tools [data-code-command="wrap"] span{display:none}
+  .jy-editor-tabs{padding-inline:.2rem}
+}
 .jy-editor-actions{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.45rem 0}
 .jy-editor-actions[hidden]{display:none}
 .jy-editor-action{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:.4rem .7rem;border:1px solid var(--adam-border-2);border-radius:8px;background:var(--adam-surface-2);color:var(--adam-text);font:inherit;font-size:.86rem;font-weight:600;cursor:pointer}

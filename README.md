@@ -127,6 +127,19 @@ Keep-data uninstall retains migration history. Complete uninstall is available o
 
 ### Content Editor API
 
+Article and Page editors present their modes as tabs. Arrow keys, Home and End
+move focus; Enter or Space selects a tab. The selected toolbar stays below the
+dashboard header within the current editor. CodeMirror has undo, redo, indent,
+outdent, line wrapping and cursor position controls. The hidden `editor_mode`
+inputs retain the existing form and change-event contract for integrations.
+
+To add a visual editor tab, append a mode and label in `editor_mode_options`
+and render a matching `id="{mode}-area"` in `editor_mode_after_areas` after
+checking access. A panel that only links to another editor can declare
+`data-editor-launcher`: the captured draft and Save shortcut then stay under
+Core control. Other extension modes continue to own their submission. A new
+record may not yet have an ID; only link to the stored record after creation.
+
 Article, Page and Theme Content add/edit use the shared schema-1 form components in
 [`editor_form.php`](cfg/helpers/editor_form.php). Plugin routes can compose the same
 controls inside their own form. Choose a unique prefix per instance, pass only allowed
@@ -196,7 +209,8 @@ The first mode is the default unless `initial_mode` selects another listed mode.
 Single-engine mounts only initialize the selected engine. The dashboard loads vendors
 from the current page and declared dependencies. Plugins may limit their editor
 dependencies using `dependencies.editor_routes`, a nonempty list of their own
-`admin.pages` routes. Without it, global dependencies and legacy plugin page support
+`admin.pages` routes. A route-scoped `content-editor` also provides `mountForm`.
+Without `editor_routes`, global dependencies and legacy plugin page support
 are preserved. The `admin_editor_engines` filter receives `([], $page)` and can add
 `quill` or `codemirror` to a Core page. Test `JyavaniEditor.capabilities.singleEngine` for
 support and use `editor.getModes()` on the returned handle. Switching to an absent
@@ -232,7 +246,7 @@ const editor = JyavaniEditor.mount('#plugin-editor', {
   }
 });
 
-// Also declare content-editor-form and set a same-origin POST action on the form.
+// Declare content-editor with editor_routes and set a same-origin POST action.
 const lifecycle = JyavaniEditor.mountForm(form, {
   editor,
   success: data => data?.ok === true,
