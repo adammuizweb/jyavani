@@ -83,6 +83,14 @@ try {
         chooser.hidden = false;
         await editor.setMode('quill');
         check(editor.getContent().includes('Hello'), 'code to rich');
+        const image = key => `<img src="/shared.jpg" alt="${key}" data-media-id="42" data-media-usage="${key.repeat(32)}" data-media-slug="${key}">`;
+        editor.setContent(`<p>${image('a')}</p>`);
+        editor.insert(image('b'), { range: { mode:'quill', from:1, to:1 } });
+        await editor.setMode('codemirror');
+        await editor.setMode('quill');
+        const images = [...root.querySelectorAll('.ql-editor img')];
+        check(images.length === 2 && ['a','b'].every((key,i) => images[i].alt === key && images[i].dataset.mediaId === '42'
+          && images[i].dataset.mediaUsage === key.repeat(32) && images[i].dataset.mediaSlug === key), 'distinct image placements sharing a URL survive mode changes');
       }
       const start = editor.getRevision();
       editor.setContent('<p>Changed</p>');

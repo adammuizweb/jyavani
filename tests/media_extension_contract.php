@@ -52,6 +52,15 @@ $check(media_picker_id_from_request(['media_picker_id' => 'picker-123']) === 'pi
     && media_picker_id_from_request(['media_picker_id' => '../picker']) === null, 'picker correlation identifiers are bounded and validated');
 
 $pdo = new PDO('sqlite::memory:');
+$processingFields = static fn(array $owners): array => $owners + ['processor'=>['convert']];
+add_filter('media_upload_processing_fields', $processingFields);
+$check(!media_upload_has_persistent_fields(['processor'=>['convert'=>'0']])
+    && !media_upload_has_persistent_fields(['processor'=>['convert'=>'1']])
+    && media_upload_has_persistent_fields(['processor'=>['convert'=>'1','profile'=>'de']])
+    && media_upload_has_persistent_fields(['processor'=>['convert'=>'1'],'library'=>['convert'=>'1']])
+    && media_upload_has_persistent_fields(['processor'=>['convert'=>['1']]]),
+    'only registered scalar preprocessing controls allow reuse without dropping extension metadata');
+remove_filter('media_upload_processing_fields', $processingFields);
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->exec('CREATE TABLE media (id INTEGER PRIMARY KEY, url TEXT, filename TEXT, mime TEXT, size INTEGER, width INTEGER, height INTEGER, title TEXT, alt TEXT, caption TEXT, credit TEXT, target_url TEXT, target_attribute TEXT, visibility TEXT, storage_disk TEXT, storage_path TEXT, access_scope TEXT, is_downloadable INTEGER, user_id INTEGER, is_deleted INTEGER)');
 $pdo->exec("INSERT INTO media VALUES (1, '/static/img/live.jpg', 'live.jpg', 'image/jpeg', 10, 20, 30, 'Base', 'Alt', 'Caption', 'Credit', NULL, NULL, 'public', 'public', 'secret/path.jpg', 'public', 1, 9, 0)");
@@ -416,7 +425,8 @@ $check($preprocessCall !== false && $finalHash !== false && $hashLock !== false 
     && str_contains($upload, "'duplicate' => true") && str_contains($upload, "'content_hash' => \$contentHash")
     && str_contains($upload, "theme_operation_acquire(['media-content-' . \$contentHash]")
     && str_contains($upload, "\$duplicateVisibility !== \$visibility")
-    && str_contains($upload, "\$extensionInput !== [] && \$mediaContext['selection_mode'] !== 'review'"),
+    && str_contains($upload, "\$mediaContext['selection_mode'] !== 'review'")
+    && str_contains($upload, 'media_upload_has_persistent_fields($extensionInput)'),
     'upload preprocesses private staged bytes before final hashing and authorized duplicate lookup');
 $check(str_contains($save, '$refreshed = media_load_live($pdo, $id)')
     && str_contains($save, 'media_mutation_response(') && str_contains($save, "'update', \$refreshed, \$mediaContext")
@@ -502,7 +512,7 @@ $check(str_contains($modalList, 'data-extensions=') && substr_count($modalScript
     'modal gallery and normalized insert payloads carry safe media extensions');
 $check(str_contains($modalUpload, 'if (!reviewMode) useMedia(media)')
     && str_contains($modalUpload, 'mdlib-btn-use') && str_contains($modalUpload, 'mdlib-btn-detail')
-    && str_contains($modalUpload, "const detailButton = reviewMode ?")
+    && str_contains($modalUpload, "const detailButton = reviewMode && !placementOnly ?")
     && str_contains($modalUpload, "box.querySelector('.mdlib-btn-detail')?.addEventListener")
     && str_contains($modalDetail, 'if (reviewMode)')
     && str_contains($modalDetail, 'j.media || Object.assign({}, currentMedia')

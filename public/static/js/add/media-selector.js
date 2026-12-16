@@ -13,6 +13,7 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
       title: (m.title != null) ? String(m.title || '') : '',
       alt: (m.alt != null) ? String(m.alt || '') : '',
       caption: (m.caption != null) ? String(m.caption || '') : '',
+      placement: m.placement || null,
       credit: (m.credit != null) ? String(m.credit || '') : '',
       extensions: (m.extensions && typeof m.extensions === 'object' && !Array.isArray(m.extensions)) ? m.extensions : {},
       context: context
@@ -24,7 +25,9 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
   function openMediaSelector(opts) {
     opts = opts || {};
     let url = opts.url || ADMIN_PATH + '/admin/modal_img/index.php?embedded=1';
-    const context = opts.context && typeof opts.context === 'object' ? opts.context : null;
+    const context = opts.context && typeof opts.context === 'object' ? { ...opts.context } : null;
+    const request = { context, review: null };
+    if (context && opts.form) opts.form.dispatchEvent(new CustomEvent('jyavani:media:prepare', { bubbles: true, detail: request }));
     const pickerId = (window.crypto && typeof window.crypto.randomUUID === 'function')
       ? window.crypto.randomUUID()
       : String(Date.now()) + '-' + Math.random().toString(16).slice(2);
@@ -33,6 +36,7 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
       ['surface', 'consumer', 'resource_id', 'field', 'content_locale', 'selection_mode'].forEach(function(key){
         if (context[key] != null && String(context[key]).trim() !== '') params.set('media_' + key, String(context[key]));
       });
+      if (typeof request.review === 'function') params.set('media_auto_review', '1');
       const query = params.toString();
       if (query) url += (url.indexOf('?') >= 0 ? '&' : '?') + query;
     }
@@ -105,6 +109,10 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
           if (!resolved) { cleanup(); resolve(null); }
         }
       }, 200);
+    }).then(function (selection) {
+      if (!selection || typeof request.review !== 'function') return selection;
+      if (!opts.form?.isConnected) return null;
+      return request.review(selection);
     });
   }
 

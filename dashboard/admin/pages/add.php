@@ -211,6 +211,8 @@ if (function_exists('normalize_links_in_html') && class_exists('DOMDocument')) {
             }
 
             $errors[] = __('Failed to create page.');
+        } catch (ContentEditorValidationException $e) {
+            $errors[] = $e->getMessage();
         } catch (Throwable $e) {
             error_log('pages/halaman.php insert error: ' . $e->getMessage());
             $errors[] = __('Failed to create page.');

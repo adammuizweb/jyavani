@@ -23,7 +23,7 @@ if (!function_exists('cms_sanitize_restricted_html')) {
     ], true);
     $allowedAttrs = [
       'a' => ['href','title','target','rel'],
-      'img' => ['src','alt','title','width','height'],
+      'img' => ['src','alt','title','width','height','data-caption','data-media-id','data-media-usage','data-media-slug'],
       'th' => ['colspan','rowspan'],
       'td' => ['colspan','rowspan'],
       '*' => ['class'],
@@ -66,7 +66,10 @@ if (!function_exists('cms_sanitize_restricted_html')) {
         foreach (iterator_to_array($node->attributes ?? []) as $attribute) {
           $name = strtolower($attribute->name);
           $allowed = array_merge($allowedAttrs['*'], $allowedAttrs[$tag] ?? []);
-          if (str_starts_with($name, 'on') || $name === 'style' || !in_array($name, $allowed, true)) {
+          if (str_starts_with($name, 'on') || $name === 'style' || !in_array($name, $allowed, true)
+              || ($name === 'data-media-id' && !preg_match('/\A[1-9][0-9]{0,9}\z/', $attribute->value))
+              || ($name === 'data-media-usage' && !preg_match('/\A[a-f0-9]{32}\z/', $attribute->value))
+              || ($name === 'data-media-slug' && !preg_match('/\A[a-z0-9_-]{1,191}\z/', $attribute->value))) {
             $remove[] = $attribute->name;
             continue;
           }

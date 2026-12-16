@@ -30,6 +30,7 @@ $mediaContext = isset($mediaContext) && is_array($mediaContext)
 $mediaPickerId = isset($mediaPickerId) ? $mediaPickerId : media_picker_id_from_request($_GET);
 $allowEdit = !empty($mediaContext['allow_edit']);
 $allowDelete = !empty($mediaContext['allow_delete']);
+$placementOnly = media_picker_placement_only($mediaContext, $pdo);
 
 ?>
 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
@@ -90,6 +91,8 @@ $allowDelete = !empty($mediaContext['allow_delete']);
   const accessScopeEl = document.getElementById('mdlib-access-scope');
   const downloadableEl = document.getElementById('mdlib-is-downloadable');
   const reviewMode = <?= json_encode($mediaContext['selection_mode'] === 'review') ?>;
+  const placementOnly = <?= json_encode($placementOnly) ?>;
+  const autoReview = <?= json_encode($placementOnly && $mediaPickerId && ($_GET['media_auto_review'] ?? '') === '1') ?>;
   const allowEdit = <?= json_encode($allowEdit) ?>;
   const allowDelete = <?= json_encode($allowDelete) ?>;
   const mediaPickerId = <?= json_encode($mediaPickerId) ?>;
@@ -217,7 +220,7 @@ $allowDelete = !empty($mediaContext['allow_delete']);
   }
 
   function appendMediaExtensionFields(fd) {
-    const root = document.querySelector('[data-media-extension-fields]');
+    const root = dropzone.closest('.mdlib-uploader')?.querySelector('[data-media-extension-fields]');
     if (!root) return;
     const reserved = new Set(['image','auto_save','csrf_token','title','alt','caption','credit','visibility','storage_disk','storage_path','access_scope','is_downloadable']);
     const controls = Array.from(root.querySelectorAll('input[name],select[name],textarea[name]')).slice(0, 100);
@@ -238,10 +241,8 @@ $allowDelete = !empty($mediaContext['allow_delete']);
 
   function handleFiles(files) {
     if (!files || files.length === 0) return;
-    Array.from(files).forEach(f => {
-      if (!f.type || !/^image\//.test(f.type)) return;
-      uploadFile(f);
-    });
+    const images = Array.from(files).filter(f => /^image\//.test(f.type));
+    images.forEach((file, i) => uploadFile(file, images.length === 1, i === 0));
   }
 
   function addProgressRow(filename, modeLabel) {
@@ -256,10 +257,14 @@ $allowDelete = !empty($mediaContext['allow_delete']);
     return { row, bar };
   }
 
-  function uploadFile(file) {
+  function uploadFile(file, single, first) {
     const visibility = getVisibilityChoice();
     const modeLabel = visibility === 'private' ? 'PRIVATE' : 'PUBLIC';
     const { row, bar } = addProgressRow(file.name, modeLabel);
+    // This optional draft belongs to the picker, never to shared asset data.
+    // Capture it per request; multiple uploads can finish out of order.
+    const slugInput = placementOnly && first && dropzone.closest('.mdlib-uploader')?.querySelector('[data-media-placement-slug]');
+    const draft = placementOnly ? { name: file.name, slug: slugInput?.value || '' } : null;
 
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
@@ -326,15 +331,19 @@ $allowDelete = !empty($mediaContext['allow_delete']);
           };
 
           bar.style.width = '100%';
-          showThumb(media.url || data.url || '', media);
+          const choice = draft ? { ...media, uploadDraft: draft } : media;
+          const advance = autoReview && single && dropzone.isConnected && media.visibility === 'public'
+            && media.storage_disk === 'public' && media.access_scope === 'public';
+          if (!advance) showThumb(media.url || data.url || '', choice);
 
-          if (data.duplicate) {
+          if (data.duplicate && !placementOnly) {
             uiToast('info', <?= json_encode(__('Existing media found')) ?>, data.message || <?= json_encode(__('This image already exists. You can reuse the existing media.')) ?>, 4000);
-          } else {
+          } else if (!placementOnly) {
             uiToast('success', '<?=__('Gallery')?>', '<?=__('Upload successful: ')?>' + file.name, 1800);
           }
           broadcast('media:added', media);
-          if (!reviewMode) useMedia(media);
+          if (advance) useMedia(choice);
+          else if (!reviewMode) useMedia(media);
           resolve(media);
         } else {
           const httpMap = {
@@ -370,7 +379,7 @@ $allowDelete = !empty($mediaContext['allow_delete']);
     const showAccessScope = !(visibility === 'public' && scope === 'public');
 
     const useButton = reviewMode ? '<button class="mdlib-btn mdlib-btn-use" type="button">' + <?= json_encode(__('Use')) ?> + '</button>' : '';
-    const detailButton = reviewMode ? '<button class="mdlib-btn mdlib-btn-detail" type="button">' + <?= json_encode(__('Detail')) ?> + '</button>' : '';
+    const detailButton = reviewMode && !placementOnly ? '<button class="mdlib-btn mdlib-btn-detail" type="button">' + <?= json_encode(__('Detail')) ?> + '</button>' : '';
     const editButton = allowEdit ? '<button class="mdlib-btn mdlib-btn-edit" type="button">' + <?= json_encode(__('Edit')) ?> + '</button>' : '';
     const deleteButton = allowDelete ? '<button class="mdlib-btn mdlib-btn-danger mdlib-btn-delete" type="button">' + <?= json_encode(__('Delete')) ?> + '</button>' : '';
     box.innerHTML = `

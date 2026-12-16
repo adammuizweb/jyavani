@@ -14,7 +14,7 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
   ]);
   const quillAttributes = {
     a: new Set(['href', 'target', 'rel']),
-    img: new Set(['src', 'alt', 'title', 'width', 'height', 'data-caption', 'data-media-id', 'data-media-removed']),
+    img: new Set(['src', 'alt', 'title', 'width', 'height', 'data-caption', 'data-media-id', 'data-media-usage', 'data-media-slug', 'data-media-removed']),
     ol: new Set(['data-checked']),
     ul: new Set(['data-checked']),
     li: new Set(['data-checked']),
@@ -206,14 +206,23 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
       scope: Parchment.Scope.INLINE_ATTRIBUTE
     });
 
+    const placementAttributes = ['title', 'data-caption', 'data-media-id', 'data-media-usage', 'data-media-slug'];
     class PreservedImage extends BaseImage {
       static formats(node) {
         const formats = super.formats(node);
+        placementAttributes.forEach(name => {
+          if (node.hasAttribute(name)) formats[name] = node.getAttribute(name);
+        });
         if (node.hasAttribute('class')) formats['html-image-class'] = node.getAttribute('class');
         return formats;
       }
 
       format(name, value) {
+        if (placementAttributes.includes(name)) {
+          if (value != null && value !== false) this.domNode.setAttribute(name, value);
+          else this.domNode.removeAttribute(name);
+          return;
+        }
         if (name === 'html-image-class') {
           if (value) this.domNode.setAttribute('class', value);
           else this.domNode.removeAttribute('class');
@@ -705,14 +714,23 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
           return;
         }
 
-        selector({ url: ADMIN_PATH + '/admin/modal_img/index.php?embedded=1' })
+        const form = localQuill.root.closest('form');
+        const original = localQuill.root.innerHTML;
+        selector({ url: ADMIN_PATH + '/admin/modal_img/index.php?embedded=1', form,
+          context: { surface: 'admin.content.editor', field: 'content',
+            consumer: form?.getAttribute('id')?.includes('page') ? 'page' : 'post',
+            resource_id: form?.querySelector('input[name="id"]')?.value || null } })
           .then(function(detail){
+            if (!detail || !localQuill.root.isConnected || original !== localQuill.root.innerHTML) return;
             const m = normalizeMedia(detail);
             if (!m || !m.url) return;
 
             const alt = m.alt && String(m.alt).trim() !== '' ? String(m.alt) : String(m.title || '');
             const imageHtml = '<img src="' + escapeXml(m.url) + '"'
-              + (alt ? ' alt="' + escapeXml(alt) + '"' : '')
+              + (m.placement ? ' alt="' + escapeXml(m.alt) + '"' : (alt ? ' alt="' + escapeXml(alt) + '"' : ''))
+              + (Number(m.id) > 0 ? ' data-media-id="' + Number(m.id) + '"' : '')
+              + (m.placement?.key ? ' data-media-usage="' + escapeXml(m.placement.key) + '"' : '')
+              + (m.placement?.slug ? ' data-media-slug="' + escapeXml(m.placement.slug) + '"' : '')
               + (m.title ? ' title="' + escapeXml(m.title) + '"' : '')
               + (m.caption ? ' data-caption="' + escapeXml(m.caption) + '"' : '')
               + '>';
@@ -722,10 +740,7 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
             const beforeLength = localQuill.getLength();
             localQuill.clipboard.dangerouslyPasteHTML(savedRange.index, html, 'user');
 
-            setTimeout(function(){
-              applyAttributesToInsertedImage(m);
-              normalizeEditorImages(document.getElementById('quill-editor'));
-            }, 40);
+            normalizeEditorImages(localQuill.root);
 
             localQuill.setSelection(savedRange.index + Math.max(1, localQuill.getLength() - beforeLength), 0);
           })
@@ -942,26 +957,23 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
       var originals = div.querySelectorAll('img');
       if (!originals.length) return;
 
-      var attrMap = {};
+      var attrMap = new Map();
       Array.from(originals).forEach(function(img){
         var src = img.getAttribute('src');
         if (!src) return;
-        attrMap[src] = {};
-        ['alt', 'title', 'width', 'height', 'data-caption', 'data-media-id', 'data-media-removed'].forEach(function (attribute) {
-          if (img.hasAttribute(attribute)) attrMap[src][attribute] = img.getAttribute(attribute);
-        });
+        if (!attrMap.has(src)) attrMap.set(src, []);
+        attrMap.get(src).push(img);
       });
 
-      if (Object.keys(attrMap).length === 0) return;
+      if (!attrMap.size) return;
 
       Array.from(quill.root.querySelectorAll('img')).forEach(function(img){
         var src = img.getAttribute('src');
         if (!src) return;
-        var data = attrMap[src];
-        if (!data) return;
-        Object.keys(data).forEach(function(attr){
-          var val = data[attr];
-          if (val != null) img.setAttribute(attr, val);
+        var source = attrMap.get(src)?.shift();
+        if (!source) return;
+        quillAttributes.img.forEach(function(attr){
+          if (attr !== 'src' && source.hasAttribute(attr)) img.setAttribute(attr, source.getAttribute(attr));
         });
       });
     } catch(e) {

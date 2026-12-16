@@ -138,6 +138,10 @@ if (!function_exists('modalimg_human_filesize')) {
         <?= $detailActions ?>
       </div>
 
+      <?php if ($reviewMode): ?>
+        <button type="button" class="mdlib-btn mdlib-btn-primary" id="mdlib-use-original"><?=_e('Use without editing the library')?></button>
+        <details><summary><?=_e('Edit shared Media Library metadata')?></summary>
+      <?php endif; ?>
       <?php do_action('media_admin_detail_before_fields', $r, $mediaData, $mediaContext, $pdo); ?>
 
       <div class="asset-detail-form">
@@ -212,6 +216,7 @@ if (!function_exists('modalimg_human_filesize')) {
       </div>
       </div>
       <?php do_action('media_admin_detail_after_fields', $r, $mediaData, $mediaContext, $pdo); ?>
+      <?php if ($reviewMode): ?></details><?php endif; ?>
 
       <input type="hidden" name="url" value="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>">
 
@@ -228,7 +233,7 @@ if (!function_exists('modalimg_human_filesize')) {
 (function(){
   const reviewMode = <?= json_encode($reviewMode) ?>;
   const mediaPickerId = <?= json_encode($mediaPickerId) ?>;
-  const currentMedia = <?= json_encode($mediaData, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;
+  const currentMedia = <?= json_encode($mediaData, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;
   const mediaContext = <?= json_encode($mediaContext, JSON_UNESCAPED_SLASHES) ?>;
   function getToastApi(){
     try {
@@ -286,6 +291,14 @@ if (!function_exists('modalimg_human_filesize')) {
     return el && el.value ? el.value : '';
   }
 
+  const useOriginal = document.getElementById('mdlib-use-original');
+  if (reviewMode && useOriginal) {
+    const shared = useOriginal.nextElementSibling;
+    const save = document.getElementById('mdlib-media-save-btn');
+    save.hidden = true;
+    shared.addEventListener('toggle', () => { save.hidden = !shared.open; });
+    useOriginal.addEventListener('click', () => broadcast('media:insert', { ...currentMedia, context: mediaContext }));
+  }
   document.getElementById('mdlib-media-save-btn')?.addEventListener('click', async function(){
     const ok = await uiAsk('warning', {
       title: <?= json_encode(__('Save media changes')) ?>,

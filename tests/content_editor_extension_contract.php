@@ -131,7 +131,8 @@ $check(str_contains($quill, 'function isSafeProtectedRoot(element)')
     && substr_count($api, 'policy.getHTML(quill)') >= 1,
     'safe figure galleries use an atomic Quill representation and canonical wrapper-free export');
 $check(str_contains($quill, "quill.update('api')")
-    && str_contains($quill, "['alt', 'title', 'width', 'height', 'data-caption', 'data-media-id', 'data-media-removed']")
+    && str_contains($quill, "'data-caption', 'data-media-id', 'data-media-usage', 'data-media-slug', 'data-media-removed'")
+    && str_contains($quill, 'attrMap.get(src)?.shift()')
     && str_contains($quill, "div.querySelectorAll('img')")
     && !str_contains($quill, "div.querySelectorAll('img[data-caption]')"),
     'Core media mutations advance editor revisions and restore supported image metadata');

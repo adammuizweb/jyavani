@@ -645,16 +645,16 @@
       throw error;
     }
 
-    function restoreMountedImageAttributes(html) {
+    function restoreMountedImageAttributes(html, previousImages) {
       var source = document.createElement('template');
       source.innerHTML = String(html || '');
-      var available = Array.from(quill.root.querySelectorAll('img'));
+      var available = Array.from(quill.root.querySelectorAll('img')).filter(function (img) { return !previousImages || !previousImages.has(img); });
       Array.from(source.content.querySelectorAll('img')).forEach(function (original) {
         var src = original.getAttribute('src');
         var target = available.find(function (image) { return image.getAttribute('src') === src; });
         if (!target) return;
         available.splice(available.indexOf(target), 1);
-        ['alt', 'title', 'width', 'height', 'data-caption', 'data-media-id', 'data-media-removed'].forEach(function (attribute) {
+        ['alt', 'title', 'width', 'height', 'data-caption', 'data-media-id', 'data-media-usage', 'data-media-slug', 'data-media-removed'].forEach(function (attribute) {
           if (original.hasAttribute(attribute)) target.setAttribute(attribute, original.getAttribute(attribute));
         });
       });
@@ -826,10 +826,11 @@
           end = from + value.length;
         } else {
           var beforeLength = quill.getLength();
+          var previousImages = new Set(quill.root.querySelectorAll('img'));
           if (to > from) quill.deleteText(from, to - from, 'api');
           if (insertOptions.format === 'text') quill.insertText(from, String(value || ''), 'api');
           else quill.clipboard.dangerouslyPasteHTML(from, String(value || ''), 'api');
-          restoreMountedImageAttributes(value);
+          restoreMountedImageAttributes(value, previousImages);
           end = from + Math.max(0, quill.getLength() - beforeLength + (to - from));
         }
       } finally { suppress = false; }
@@ -844,7 +845,7 @@
       if (typeof window.openMediaSelector !== 'function') return Promise.reject(new Error('Media selector is unavailable.'));
       return window.openMediaSelector({
         url: String(options.mediaUrl || mountContext.adminBasePath || window.ADMIN_PATH || '/dashboard') + (options.mediaUrl ? '' : '/admin/modal_img/index.php?embedded=1'),
-        context: request.pickerContext || {}, maxWidth: '980px'
+        form: root.closest('form'), context: request.pickerContext || {}, maxWidth: '980px'
       });
     }
 
@@ -876,10 +877,13 @@
           if (!url) return;
           var alt = String(media.alt || media.title || '');
           var image = '<img src="' + mountEscape(url) + '"'
-            + (alt ? ' alt="' + mountEscape(alt) + '"' : '')
+            + (media.placement ? ' alt="' + mountEscape(media.alt || '') + '"' : (alt ? ' alt="' + mountEscape(alt) + '"' : ''))
+            + (media.placement?.key ? ' data-media-usage="' + mountEscape(media.placement.key) + '"' : '')
+            + (media.placement?.slug ? ' data-media-slug="' + mountEscape(media.placement.slug) + '"' : '')
             + (media.title ? ' title="' + mountEscape(media.title) + '"' : '')
             + (media.caption ? ' data-caption="' + mountEscape(media.caption) + '"' : '')
             + (Number(media.id) > 0 ? ' data-media-id="' + Number(media.id) + '"' : '') + '>';
+          if (media.placement && media.caption) image = '<figure>' + image + '<figcaption>' + mountEscape(media.caption) + '</figcaption></figure>';
           mountedInsert(image, { range: selection, ifRevision: selection.revision, source: 'media-picker' });
         }).catch(function (error) { mountEmit('error', { error: error }); });
       });

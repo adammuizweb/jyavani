@@ -5419,6 +5419,10 @@ INSERT IGNORE INTO `ui_translations` (`scope`, `source`, `value`, `locale`) VALU
 ('default', 'Failed to hash uploaded image.', 'Gagal membuat hash gambar yang diunggah.', 'id'),
 ('default', 'Failed to hash uploaded image.', 'Der Hash des hochgeladenen Bildes konnte nicht erstellt werden.', 'de'),
 ('default', 'Save and use', 'Simpan dan gunakan', 'id'),
+('default', 'Use without editing the library', 'Gunakan tanpa mengubah pustaka', 'id'),
+('default', 'Use without editing the library', 'Ohne Änderung der Mediathek verwenden', 'de'),
+('default', 'Edit shared Media Library metadata', 'Edit metadata bersama di Pustaka Media', 'id'),
+('default', 'Edit shared Media Library metadata', 'Gemeinsame Metadaten der Mediathek bearbeiten', 'de'),
 ('default', 'Save and use', 'Speichern und verwenden', 'de'),
 ('default', 'Unable to lock uploaded image identity.', 'Tidak dapat mengunci identitas gambar yang diunggah.', 'id'),
 ('default', 'Unable to lock uploaded image identity.', 'Die Identität des hochgeladenen Bildes konnte nicht gesperrt werden.', 'de');

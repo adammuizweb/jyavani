@@ -425,6 +425,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     throw $error;
                 }
             });
+        } catch (ContentEditorValidationException $error) {
+            $errors[] = $error->getMessage();
+            $post_id = 0;
         } catch (Throwable $error) {
             error_log('posts/add.php error: ' . $error->getMessage());
             $post_id = 0;
@@ -443,7 +446,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             adiwira_redirect_with_flash($return_to, 'success', __('Article saved successfully.'));
         }
 
-        $errors[] = __('Failed to save post.');
+        if (!$errors) $errors[] = __('Failed to save post.');
     }
 }
 ?>

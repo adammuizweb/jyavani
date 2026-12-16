@@ -418,6 +418,29 @@ function media_extension_input(array $input): array
     return is_string($json) && strlen($json) <= 65536 ? $normalized : [];
 }
 
+// Processing controls have already affected the final bytes. Only a trusted
+// declaration for that exact owner/field can exempt it from the metadata guard.
+function media_upload_has_persistent_fields(array $input): bool
+{
+    if (!$input) return false;
+    $processing = apply_filters('media_upload_processing_fields', []);
+    if (!is_array($processing)) return true;
+    foreach ($input as $owner => $fields) {
+        $names = $processing[$owner] ?? null;
+        if (!is_array($names) || !array_is_list($names)) return true;
+        foreach ($fields as $field => $value) {
+            if (!is_string($value) || !in_array($field, $names, true)) return true;
+        }
+    }
+    return false;
+}
+
+function media_picker_placement_only(array $context, PDO $pdo): bool
+{
+    return ($context['selection_mode'] ?? '') === 'review'
+        && apply_filters('media_picker_placement_only', false, $context, $pdo) === true;
+}
+
 function media_load_live(PDO $pdo, int $id, bool $forUpdate = false): ?array
 {
     if ($id <= 0) return null;

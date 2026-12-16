@@ -100,6 +100,7 @@
       const request = ++revision;
       try {
         const result = await window.openMediaSelector({
+          form,
           context: {
             surface: 'admin.content.editor', consumer, field: 'featured',
             resource_id: form.querySelector('input[name="id"]')?.value || null,
@@ -108,7 +109,10 @@
         });
         if (!result || request !== revision || !root.isConnected) return;
         const media = window.normalizeMedia(result);
-        if (media?.url && imageUrl(media.url.trim())) select({ ...media, url: media.url.trim() });
+        if (media?.url && imageUrl(media.url.trim())) {
+          select({ ...media, url: media.url.trim() });
+          form.dispatchEvent(new CustomEvent('jyavani:media:featured', { bubbles: true, detail: media }));
+        }
       } catch (error) {
         if (request !== revision) return;
         console.error('Thumbnail selector error', error);

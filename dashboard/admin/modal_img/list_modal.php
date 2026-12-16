@@ -27,6 +27,7 @@ $mediaContext = isset($mediaContext) && is_array($mediaContext)
 $mediaPickerId = isset($mediaPickerId) ? $mediaPickerId : media_picker_id_from_request($_GET);
 $mediaContextQuery = media_picker_query($mediaContext, $mediaPickerId);
 $reviewMode = $mediaContext['selection_mode'] === 'review';
+$placementOnly = media_picker_placement_only($mediaContext, $pdo);
 if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
 
 $proto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
@@ -188,7 +189,7 @@ try {
               </div>
             </div>
             <div class="mdlib-pic-actions">
-              <button class="mdlib-btn-detail" type="button" data-id="<?= $id ?>"><?= _e('Detail') ?></button>
+              <?php if (!$placementOnly): ?><button class="mdlib-btn-detail" type="button" data-id="<?= $id ?>"><?= _e('Detail') ?></button><?php endif; ?>
               <button class="mdlib-btn-insert" type="button" data-id="<?= $id ?>" data-url="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>"><?= $reviewMode ? _e('Use') : _e('Insert') ?></button>
             </div>
           </div>
@@ -301,7 +302,7 @@ try {
     var input = root.querySelector('#mdlib-search');
     var visibility = root.querySelector('#mdlib-visibility-filter');
     var perPage = root.querySelector('#mdlib-per-page');
-    var url = '<?= ADMIN_BASE_PATH ?>/admin/modal_img/list_modal.php?<?= htmlspecialchars($mediaContextQuery, ENT_QUOTES, 'UTF-8') ?>&q=' + encodeURIComponent(input ? input.value || '' : '') + '&page=' + encodeURIComponent(page || 1) + '&per_page=' + encodeURIComponent(perPage ? perPage.value : '<?= (int)$per_page ?>');
+    var url = <?= json_encode(ADMIN_BASE_PATH . '/admin/modal_img/list_modal.php?' . $mediaContextQuery . '&q=', JSON_HEX_TAG) ?> + encodeURIComponent(input ? input.value || '' : '') + '&page=' + encodeURIComponent(page || 1) + '&per_page=' + encodeURIComponent(perPage ? perPage.value : '<?= (int)$per_page ?>');
     if (visibility && visibility.value) url += '&visibility=' + encodeURIComponent(visibility.value);
     return url;
   }

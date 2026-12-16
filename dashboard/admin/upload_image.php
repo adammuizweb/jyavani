@@ -222,7 +222,8 @@ try {
                 $duplicateRow = null;
             }
         }
-        if ($duplicateRow !== null && $extensionInput !== [] && $mediaContext['selection_mode'] !== 'review') {
+        if ($duplicateRow !== null && $mediaContext['selection_mode'] !== 'review'
+            && media_upload_has_persistent_fields($extensionInput)) {
             $duplicateRow = null;
         }
         if ($duplicateRow !== null) {

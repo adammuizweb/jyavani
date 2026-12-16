@@ -562,6 +562,8 @@ try {
         'updated_at' => $final_updated,
     ]);
 
+} catch (ContentEditorValidationException $e) {
+    save_error_response([$e->getMessage()], $edit_return, 422);
 } catch (Throwable $e) {
     error_log('posts/save.php error: ' . $e->getMessage());
     save_error_response([__('Failed to save post.')], $edit_return, 500);

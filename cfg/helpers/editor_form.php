@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 
+/** A translated, user-safe validation message from a pre-commit listener. */
+final class ContentEditorValidationException extends InvalidArgumentException {}
+
 /** Vendor requirements for the current dashboard document, including extension adapters. */
 function content_editor_page_engines(string $page, array $scripts, bool $pluginPage): array
 {
