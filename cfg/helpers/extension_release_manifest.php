@@ -47,6 +47,8 @@ function extension_release_manifest_canonical_store(string $type, string $url): 
         ? 'https://jyavani.org/plugin-store'
         : ($type === 'theme' ? 'https://jyavani.org/theme-store' : '');
     $url = trim($url);
+    // Historical plugin metadata identifies the package only. Fetch from the canonical host.
+    if ($type === 'plugin' && in_array($url, ['https://jyavani.com/plugin-store', 'https://jyavani.com/plugin-store/'], true)) return true;
     return $expected !== '' && ($url === $expected || $url === $expected . '/');
 }
 
@@ -54,7 +56,7 @@ function extension_release_manifest_official_plugin_uri(string $url): bool
 {
     $parts = parse_url(trim($url));
     if (!is_array($parts) || strtolower((string)($parts['scheme'] ?? '')) !== 'https'
-        || strtolower((string)($parts['host'] ?? '')) !== 'jyavani.org'
+        || !in_array(strtolower((string)($parts['host'] ?? '')), ['jyavani.org', 'jyavani.com'], true)
         || isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])
         || isset($parts['query']) || isset($parts['fragment'])) return false;
     $path = '/' . trim((string)($parts['path'] ?? ''), '/');

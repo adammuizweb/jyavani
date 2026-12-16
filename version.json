@@ -1,14 +1,14 @@
 {
     "name": "Jyavani",
-    "version": "2.3.217",
-    "build": "2026-12-15",
-    "changelog": "Align Default Theme 1.7.2 with the Jyavani.org Store, documentation, logo and copyright links.",
+    "version": "2.3.218",
+    "build": "2026-12-16",
+    "changelog": "Site Health now verifies older Jyavani.com plugin metadata against exact-version release manifests from Jyavani.org.",
     "edition": "Phoenix",
     "php_required": "8.1",
     "mysql_required": "5.7",
     "author": "Adam Muiz",
     "homepage": "https://jyavani.org",
-    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.3.217",
+    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.3.218",
     "product": {
         "schema_version": 1,
         "id": "org.jyavani",
@@ -20,7 +20,7 @@
         "distribution_id": "org.jyavani.php",
         "implementation_id": "org.jyavani.php.mysql",
         "name": "Jyavani PHP",
-        "version": "2.3.217",
+        "version": "2.3.218",
         "platform_contract": "1.0.0",
         "runtime": {
             "language": "PHP",
