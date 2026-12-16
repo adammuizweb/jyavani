@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { chromium } from './playwright/node_modules/playwright/index.mjs';
+
+const root = new URL('../', import.meta.url);
+const shells = JSON.parse(execFileSync('php', ['-r', `
+    require 'cfg/helpers/editor_helpers.php';
+    foreach (['quill', 'codemirror', 'dual'] as $variant) {
+        $options = ['id' => 'test-editor', 'value' => '<p>Hello</p>'];
+        if ($variant !== 'dual') $options['modes'] = [$variant];
+        $html[$variant] = content_editor_render_mount($options);
+    }
+    echo json_encode($html, JSON_THROW_ON_ERROR);
+`], { cwd: root, encoding: 'utf8' }));
+
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+try {
+  for (const [variant, html] of Object.entries(shells)) {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('**/*', route => route.fulfill({ contentType: 'text/html', body:
+      `<form data-unsaved-guard>${html}</form>` }));
+    await page.goto('https://example.test/');
+    const script = path => page.addScriptTag({ path: fileURLToPath(new URL('public/static/' + path, root)) });
+    if (variant !== 'codemirror') {
+      await script('vendor/quill/quill.min.js');
+      await script('vendor/quill/quill-table.js');
+      await script('js/edit/quill.js');
+    }
+    if (variant !== 'quill') {
+      await script('vendor/codemirror/codemirror.min.js');
+      for (const mode of ['xml', 'javascript', 'css', 'htmlmixed', 'clike', 'php']) {
+        await script(`vendor/codemirror/mode/${mode}/${mode}.min.js`);
+      }
+      await script('js/edit/codemirror.js');
+    }
+    await script('js/editor/core-api.js');
+    await script('dashboard/js/unsaved-guard.js');
+    await page.evaluate(async variant => {
+      const form = document.querySelector('form');
+      const root = document.querySelector('#test-editor');
+      const canonical = root.querySelector('[data-editor-canonical]');
+      const api = window.JyavaniEditor;
+      const guard = window.ADIWIRA.unsavedGuard;
+      const check = (ok, msg) => { if (!ok) throw new Error(`${variant}: ${msg}`); };
+      const reject = async (fn, code) => {
+        try { await fn(); } catch (error) { check(error.code === code, error.message); return; }
+        throw new Error(`Expected ${code}`);
+      };
+      const source = '<?php echo "Hello"; ?>\n[[widget:sample name="entry"]]';
+      if (variant === 'quill') {
+        canonical.value = source;
+        await reject(() => api.mount(root), 'EDITOR_LOSSY_MODE_CHANGE');
+        check(!api.get(root) && canonical.value === source && !root.querySelector('.ql-editor'), 'failed mount retains original');
+        canonical.value = canonical.defaultValue;
+      }
+      const options = variant === 'codemirror' ? {
+        codeMode: 'php', references: { schema: 1, admin_base_path: '/admin', providers: [{
+          syntax: 'widget', shortcode: 'sample', attribute: 'name', value_pattern: '^[a-z]+$',
+          entries: { entry: { title: 'Test link', url: '/admin/?page=example' } }
+        }] }
+      } : {};
+      const editor = api.mount(root, options);
+      check(editor === api.mount(root) && !editor.isDirty(), 'idempotent clean mount');
+      check(!!root.querySelector('.CodeMirror') === (variant !== 'quill'), 'CodeMirror instance count');
+      check(!!root.querySelector('.ql-editor') === (variant !== 'codemirror'), 'Quill instance count');
+      if (variant !== 'dual') {
+        check(editor.getModes().join() === variant && editor.getMode() === variant, 'single mode');
+        await reject(() => editor.setMode(variant === 'quill' ? 'codemirror' : 'quill'), 'EDITOR_MODE_UNAVAILABLE');
+      } else {
+        await editor.setMode('codemirror');
+        check(editor.getContent().includes('Hello'), 'rich to code');
+        await editor.setMode('quill');
+        check(editor.getContent().includes('Hello'), 'code to rich');
+      }
+      const start = editor.getRevision();
+      editor.setContent('<p>Changed</p>');
+      await reject(() => editor.setContent('stale', { ifRevision: start }), 'EDITOR_REVISION_CONFLICT');
+      const snapshot = editor.snapshot();
+      check(editor.isDirty() && guard.isDirty(form), 'changed draft is guarded');
+      editor.markSaved(snapshot);
+      check(!editor.isDirty(), 'save snapshot');
+      editor.setSelection({ mode: editor.getMode(), from: 0, to: 0 });
+      editor.insert('Added', { format: 'text' });
+      check(editor.getContent().includes('Added'), 'insertion');
+      editor.markSaved(snapshot);
+      check(editor.isDirty(), 'later draft survives in-flight save');
+      if (variant === 'quill') {
+        const before = editor.getContent();
+        await reject(() => editor.setContent('<section>unsafe</section>'), 'EDITOR_LOSSY_MODE_CHANGE');
+        await reject(() => editor.insert(source), 'EDITOR_LOSSY_MODE_CHANGE');
+        check(before === editor.getContent(), 'no lossy change');
+      } else {
+        await editor.setMode('codemirror');
+        editor.setContent(source);
+        if (variant === 'dual') await reject(() => editor.setMode('quill'), 'EDITOR_LOSSY_MODE_CHANGE');
+        check(editor.getContent() === source, 'exact code preservation');
+        if (variant === 'codemirror') {
+          await new Promise(resolve => setTimeout(resolve, 250));
+          const marker = root.querySelector('[data-jy-editor-reference-id]');
+          check(marker && marker.getAttribute('role') === 'link', 'scoped reference marker');
+          marker.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+          check(document.getElementById(marker.getAttribute('aria-controls'))?.textContent.includes('Test link'), 'reference popover');
+        }
+      }
+      form.dispatchEvent(new Event('submit', { cancelable: true }));
+      const values = new FormData(form).getAll('content');
+      check(values.length === 1 && values[0] === editor.getContent(), 'one submitted content value');
+      form.reset();
+      await new Promise(resolve => setTimeout(resolve, 30));
+      check(editor.getContent().includes('Hello') && !editor.getContent().includes('Added'), 'native reset');
+      editor.destroy();
+      check(!api.get(root) && !document.querySelector('.CodeMirror,.ql-editor,.jy-editor-reference-popover'), 'teardown');
+      await reject(() => editor.snapshot(), 'EDITOR_DESTROYED');
+      check(api.mount(root, options).getContent().includes('Hello'), 'remount');
+    }, variant);
+    assert.deepEqual(errors, []);
+    console.log(`PASS ${variant}: isolated engine, guarded editing, submission, reset and teardown`);
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}

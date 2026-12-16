@@ -107,7 +107,19 @@ if (!function_exists('content_editor_render_mount')) {
     function content_editor_render_mount(array $options): string {
         $id = is_string($options['id'] ?? null) ? trim($options['id']) : '';
         $name = is_string($options['name'] ?? null) ? trim($options['name']) : 'content';
-        $mode = is_string($options['initial_mode'] ?? null) ? $options['initial_mode'] : 'quill';
+        $modes = array_key_exists('modes', $options) ? $options['modes'] : ['quill', 'codemirror'];
+        if (!is_array($modes) || !array_is_list($modes) || !$modes || count($modes) > 2) {
+            throw new InvalidArgumentException('Editor modes must be a non-empty list.');
+        }
+        foreach ($modes as $engine) {
+            if (!in_array($engine, ['quill', 'codemirror'], true)) {
+                throw new InvalidArgumentException('Unsupported editor mode.');
+            }
+        }
+        if (count(array_unique($modes)) !== count($modes)) {
+            throw new InvalidArgumentException('Duplicate editor mode.');
+        }
+        $mode = $options['initial_mode'] ?? $modes[0];
         $direction = is_string($options['direction'] ?? null) ? $options['direction'] : 'ltr';
         if (preg_match('/\A[a-zA-Z][a-zA-Z0-9_-]{0,63}\z/', $id) !== 1) {
             throw new InvalidArgumentException('Editor mount ID is invalid.');
@@ -118,7 +130,7 @@ if (!function_exists('content_editor_render_mount')) {
                 throw new InvalidArgumentException('Editor field name is invalid.');
             }
         }
-        if (!in_array($mode, ['quill', 'codemirror'], true)) {
+        if (!in_array($mode, $modes, true)) {
             throw new InvalidArgumentException('Editor initial mode is invalid.');
         }
         if (!in_array($direction, ['ltr', 'rtl'], true)) {
@@ -130,26 +142,38 @@ if (!function_exists('content_editor_render_mount')) {
         $translate = static fn(string $value): string => function_exists('__') ? (string)__($value) : $value;
         $quillHidden = $mode === 'quill' ? '' : ' hidden';
         $codeHidden = $mode === 'codemirror' ? '' : ' hidden';
+        $codeOnly = $modes === ['codemirror'];
 
         ob_start();
         ?>
-        <div id="<?= $escape($id) ?>" class="jy-editor-mount" data-jyavani-editor-mount>
+        <div id="<?= $escape($id) ?>" class="jy-editor-mount" data-jyavani-editor-mount data-editor-engines="<?= implode(' ', $modes) ?>">
           <?php if ($label !== ''): ?><div class="field-label" data-editor-label><?= $escape($label) ?></div><?php endif; ?>
+          <?php if (count($modes) === 2): ?>
           <fieldset class="jy-editor-modes" data-editor-modes>
             <legend class="sr-only"><?= $escape($translate('Select Editor')) ?></legend>
             <label><input type="radio" name="<?= $escape($modeName) ?>" value="quill" data-editor-mode="quill"<?= $mode === 'quill' ? ' checked' : '' ?>> <?= $escape($translate('Quill (rich)')) ?></label>
             <label><input type="radio" name="<?= $escape($modeName) ?>" value="codemirror" data-editor-mode="codemirror"<?= $mode === 'codemirror' ? ' checked' : '' ?>> <?= $escape($translate('CodeMirror (HTML)')) ?></label>
           </fieldset>
           <p class="field-note jy-editor-complex-hint" data-editor-complex-hint hidden><?= $escape($translate('Complex HTML detected. CodeMirror preserves the source markup.')) ?></p>
+          <?php else: ?>
+          <input type="hidden" name="<?= $escape($modeName) ?>" value="<?= $mode ?>">
+          <?php endif; ?>
           <div class="jy-editor-actions" data-editor-actions hidden></div>
+          <?php if (!$codeOnly): ?>
           <textarea name="<?= $escape($name) ?>" data-editor-canonical hidden><?= $escape($value) ?></textarea>
+          <?php endif; ?>
+          <?php if (in_array('quill', $modes, true)): ?>
           <div class="adam-quill adam-quill--auto" data-editor-area="quill"<?= $quillHidden ?>>
             <div data-editor-toolbar></div>
             <div data-editor-quill dir="<?= $direction ?>"></div>
           </div>
-          <div class="jy-editor-code-wrap" data-editor-area="codemirror"<?= $codeHidden ?>>
-            <textarea data-editor-codemirror dir="ltr"><?= $escape($value) ?></textarea>
+          <?php endif; ?>
+          <?php if (in_array('codemirror', $modes, true)): ?>
+          <div class="<?= $codeOnly ? 'adam-cm-wrap' : 'jy-editor-code-wrap' ?>" data-editor-area="codemirror"<?= $codeHidden ?>>
+            <textarea data-editor-codemirror dir="ltr"<?php if ($codeOnly): ?> name="<?= $escape($name) ?>" data-editor-canonical class="inpud" rows="20"<?php endif; ?>>
+<?= $escape($value) ?></textarea>
           </div>
+          <?php endif; ?>
         </div>
         <?php
         return (string)ob_get_clean();

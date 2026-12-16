@@ -145,8 +145,8 @@ $check(str_contains($codemirror, 'function setReferences(config)')
     && str_contains($codemirror, 'refreshReferences: rebuildReferences')
     && str_contains($codemirror, 'cm.markText(')
     && str_contains($codemirror, 'marker.clear()')
-    && str_contains($codemirror, "cm.on('change', function(){")
-    && str_contains($codemirror, "clearReferenceMarks();\n        scheduleReferenceRefresh();")
+    && str_contains($codemirror, "cm.on('change', onChange)")
+    && str_contains($codemirror, "cm.off('change', onChange)")
     && str_contains($codemirror, 'referenceByteLength(key) > maxBytes')
     && str_contains($codemirror, 'function trimReferenceValue(value)')
     && str_contains($codemirror, '\\u0000\\u0009-\\u000B\\u000D\\u0020')
@@ -172,8 +172,8 @@ $check(str_contains($codemirror, "'F12': function(cm)")
     'editor references support intentional mouse and keyboard navigation in a new tab');
 $check(str_contains($codemirror, "'aria-label': accessibleDetails")
     && str_contains($codemirror, "'aria-haspopup': 'dialog'")
-    && str_contains($codemirror, "'aria-controls': 'jy-editor-reference-popover'")
-    && str_contains($codemirror, "referencePopover.id = 'jy-editor-reference-popover'"),
+    && str_contains($codemirror, "'aria-controls': popoverId")
+    && str_contains($codemirror, 'referencePopover.id = popoverId'),
     'reference markers expose their complete hover-card context to assistive technology');
 $check(str_contains($api, "form.addEventListener('submit', sync, true)")
     && str_contains($save, 'window.JyavaniEditor.current')

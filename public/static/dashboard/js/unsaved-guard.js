@@ -56,6 +56,9 @@
   function editorValue(form) {
     const canonical = form.querySelector('[name="content"]');
     if (!canonical) return '';
+    // Scoped mounts already synchronize their own named fields. Do not read a
+    // different form's global editor into this form's snapshot.
+    if (canonical.closest('[data-jyavani-editor-mount]')) return '';
     const selectedMode = form.querySelector('input[name="editor_mode"]:checked');
     if (selectedMode && selectedMode.value === 'quill') return quillValue();
     if (selectedMode && selectedMode.value === 'codemirror') return codeMirrorValue();
@@ -92,7 +95,7 @@
       const name = String(control.name || '');
       const type = String(control.type || '').toLowerCase();
       if (!name || control.disabled || control.hasAttribute('data-unsaved-guard-ignore') || ignoredNames.has(name)
-          || (name === 'content' && hasManagedContentEditor)
+          || (name === 'content' && hasManagedContentEditor && !control.closest('[data-jyavani-editor-mount]'))
           || type === 'submit' || type === 'button' || type === 'reset' || type === 'image') return;
       controlValues(control).forEach(function (value) {
         fields.push([name, value]);

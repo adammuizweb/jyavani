@@ -45,8 +45,24 @@ $check(str_contains($html, '&lt;p&gt;Safe &amp;amp; bounded&lt;/p&gt;')
     && !str_contains($html, '<p>Safe &amp; bounded</p>'),
     'mount shell escapes canonical content instead of trusting plugin HTML');
 
+foreach (['quill', 'codemirror'] as $mode) {
+    $single = content_editor_render_mount(['id' => 'single-' . $mode, 'modes' => [$mode], 'value' => '</textarea><script>']);
+    $other = $mode === 'quill' ? 'codemirror' : 'quill';
+    $check(str_contains($single, 'data-editor-area="' . $mode . '"')
+        && !str_contains($single, 'data-editor-area="' . $other . '"')
+        && !str_contains($single, 'type="radio"') && !str_contains($single, '<script>')
+        && substr_count($single, 'name="content"') === 1
+        && substr_count($single, 'data-editor-canonical') === 1,
+        "$mode alone has one canonical field, no switcher and no unused engine");
+}
+
 foreach ([
     ['id' => '../bad', 'name' => 'content'],
+    ['id' => 'valid', 'modes' => []],
+    ['id' => 'valid', 'modes' => ['quill', 'quill']],
+    ['id' => 'valid', 'modes' => ['other']],
+    ['id' => 'valid', 'modes' => 'codemirror'],
+    ['id' => 'valid', 'modes' => ['codemirror'], 'initial_mode' => 'quill'],
     ['id' => 'valid', 'name' => '../content'],
     ['id' => 'valid', 'name' => 'content', 'mode_name' => 'bad[]name'],
     ['id' => 'valid', 'name' => 'content', 'initial_mode' => 'builder'],

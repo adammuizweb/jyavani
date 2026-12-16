@@ -62,10 +62,15 @@ $check(str_contains($add, 'class="form-toolbar theme-content-actions"')
     && str_contains($dashboardCss, '.theme-content-actions__meta{')
     && !str_contains($edit, 'color:#555'),
     'theme add and edit keep save actions reachable in a themed sticky toolbar');
-$check(str_contains($edit, '<div class="adam-cm-wrap">')
-    && !str_contains($edit, 'border:1px solid #ddd')
-    && !str_contains($edit, '<div style="margin-top:.75rem;">'),
-    'theme content editor uses the shared themed CodeMirror shell without redundant spacing');
+require_once $root . '/cfg/helpers/editor_helpers.php';
+foreach (['add' => $add, 'edit' => $edit] as $operation => $source) {
+    $profile = content_editor_profile('theme', $operation);
+    $shell = content_editor_render_mount(['id' => $profile['prefix'] . '-editor', 'modes' => $profile['modes']]);
+    $check(str_contains($shell, 'class="adam-cm-wrap"') && !str_contains($shell, 'data-editor-quill')
+        && str_contains($source, 'content_editor_render_mount(') && str_contains($source, 'JyavaniEditor.mount(')
+        && !str_contains($source, 'getCMValue('),
+        "Theme $operation uses the scoped CodeMirror-only profile");
+}
 
 foreach ([
     'Core fallback',

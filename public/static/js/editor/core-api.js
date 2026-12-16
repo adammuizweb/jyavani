@@ -442,11 +442,19 @@
     if (!root || !root.matches('[data-jyavani-editor-mount]')) throw new TypeError('A Jyavani editor mount root is required.');
     if (mountedEditors.has(root)) return mountedEditors.get(root);
     options = options && typeof options === 'object' ? options : {};
-    if (typeof window.Quill !== 'function' || typeof window.CodeMirror !== 'function') {
+    // Shells rendered by older Core versions always have both engines.
+    var engines = (root.getAttribute('data-editor-engines') ?? 'quill codemirror').split(' ');
+    var hasQuill = engines.includes('quill');
+    var hasCode = engines.includes('codemirror');
+    var dual = hasQuill && hasCode;
+    if (engines.length !== Number(hasQuill) + Number(hasCode)) {
+      throw new TypeError('Invalid editor engine set.');
+    }
+    if ((hasQuill && typeof window.Quill !== 'function') || (hasCode && typeof window.CodeMirror?.fromTextArea !== 'function')) {
       throw new Error('Jyavani editor vendor engines are unavailable.');
     }
-    var policy = window.ADIWIRA && window.ADIWIRA.quill;
-    if (!policy || typeof policy.isHtmlComplex !== 'function' || typeof policy.stripComplexHtml !== 'function') {
+    var policy = hasQuill && window.ADIWIRA && window.ADIWIRA.quill;
+    if (hasQuill && (!policy || typeof policy.isHtmlComplex !== 'function' || typeof policy.stripComplexHtml !== 'function')) {
       throw new Error('Jyavani editor policy is unavailable.');
     }
 
@@ -458,7 +466,9 @@
     var hint = root.querySelector('[data-editor-complex-hint]');
     var actionContainer = root.querySelector('[data-editor-actions]');
     var modeInputs = Array.from(root.querySelectorAll('[data-editor-mode]'));
-    if (!canonical || !quillElement || !codeElement || !quillArea || !codeArea || modeInputs.length !== 2) {
+    if (!canonical || (hasQuill && (!quillElement || !quillArea)) || (hasCode && (!codeElement || !codeArea))
+        || modeInputs.length !== (dual ? 2 : 0)
+        || (dual && !engines.every(function (mode) { return modeInputs.some(function (input) { return input.value === mode; }); }))) {
       throw new Error('Jyavani editor mount markup is incomplete.');
     }
 
@@ -471,29 +481,60 @@
     var suppress = true;
     var destroyed = false;
     var lastQuillSelection = null;
-    var currentMode = (modeInputs.find(function (input) { return input.checked; }) || {}).value === 'codemirror' ? 'codemirror' : 'quill';
+    function lossyError() {
+      var error = new Error('Complex HTML cannot be represented safely in Quill.');
+      error.code = 'EDITOR_LOSSY_MODE_CHANGE';
+      return error;
+    }
+
+    function requiresCode(value) {
+      // DOM parsing treats PHP fragments as comments; Quill would silently drop them.
+      return /<\?(?:php\b|=)/i.test(value) || policy.isHtmlComplex(value);
+    }
+
+    function selectedMode(value) {
+      var selected = modeInputs.find(function (input) { return input.checked; });
+      var mode = selected ? selected.value : engines[0];
+      if (mode === 'quill' && requiresCode(value)) {
+        if (!hasCode) throw lossyError();
+        return 'codemirror';
+      }
+      return mode;
+    }
+
     var initialContent = String(canonical.value || '');
-    if (currentMode === 'quill' && policy.isHtmlComplex(initialContent)) currentMode = 'codemirror';
+    var currentMode = selectedMode(initialContent);
     var savedContent = initialContent;
     var savedMode = currentMode;
     var form = root.closest('form');
-    var toolbar = typeof policy.toolbarConfig === 'function' ? policy.toolbarConfig() : true;
-    var quill = new window.Quill(quillElement, {
-      theme: 'snow',
-      modules: { toolbar: toolbar },
-      placeholder: String(options.placeholder || window.QUILL_PLACEHOLDER || 'Write article content here...')
-    });
-    if (window.JyavaniQuillTable && typeof window.JyavaniQuillTable.configure === 'function') {
-      window.JyavaniQuillTable.configure(quill);
+    var quill = null;
+    var codeMirror = null;
+    var references = null;
+    if (hasQuill) {
+      var toolbar = typeof policy.toolbarConfig === 'function' ? policy.toolbarConfig() : true;
+      quill = new window.Quill(quillElement, {
+        theme: 'snow',
+        modules: { toolbar: toolbar },
+        placeholder: String(options.placeholder || window.QUILL_PLACEHOLDER || 'Write article content here...')
+      });
+      if (window.JyavaniQuillTable && typeof window.JyavaniQuillTable.configure === 'function') {
+        window.JyavaniQuillTable.configure(quill);
+      }
+      if (typeof policy.configureInstance === 'function') policy.configureInstance(quill);
     }
-    if (typeof policy.configureInstance === 'function') policy.configureInstance(quill);
-    var codeMirror = window.CodeMirror.fromTextArea(codeElement, {
-      mode: 'htmlmixed', lineNumbers: true, styleActiveLine: true, matchBrackets: true,
-      autoCloseBrackets: true, autoCloseTags: true, indentUnit: 2, lineWrapping: true,
-      viewportMargin: Infinity, theme: 'dracula', foldGutter: true,
-      gutters: ['CodeMirror-linenumbers', 'CodeMirror-foldgutter']
-    });
-    codeMirror.setSize('100%', String(options.codeHeight || '60vh'));
+    if (hasCode) {
+      codeMirror = window.CodeMirror.fromTextArea(codeElement, {
+        mode: options.codeMode === 'php' ? 'application/x-httpd-php' : 'htmlmixed',
+        lineNumbers: true, styleActiveLine: true, matchBrackets: true,
+        autoCloseBrackets: true, autoCloseTags: true, indentUnit: 2, lineWrapping: true,
+        viewportMargin: Infinity, theme: 'dracula', foldGutter: true,
+        gutters: ['CodeMirror-linenumbers', 'CodeMirror-foldgutter']
+      });
+      codeMirror.setSize('100%', String(options.codeHeight || '60vh'));
+      if (options.references?.providers?.length && window.ADIWIRA?.codemirror?.attachReferences) {
+        references = window.ADIWIRA.codemirror.attachReferences(codeMirror, options.references, root.id);
+      }
+    }
 
     function mountAssertActive() {
       if (!destroyed) return;
@@ -549,9 +590,9 @@
 
     function updateModeUi() {
       modeInputs.forEach(function (input) { input.checked = input.value === currentMode; });
-      quillArea.hidden = currentMode !== 'quill';
-      codeArea.hidden = currentMode !== 'codemirror';
-      if (hint) hint.hidden = !(currentMode === 'codemirror' && policy.isHtmlComplex(String(canonical.value || '')));
+      if (quillArea) quillArea.hidden = currentMode !== 'quill';
+      if (codeArea) codeArea.hidden = currentMode !== 'codemirror';
+      if (hint) hint.hidden = !(dual && currentMode === 'codemirror' && requiresCode(String(canonical.value || '')));
       if (currentMode === 'codemirror') setTimeout(function () { if (!destroyed) codeMirror.refresh(); }, 0);
     }
 
@@ -615,28 +656,25 @@
 
     function mountedSetMode(mode, modeOptions) {
       modeOptions = modeOptions || {};
-      if (mode !== 'quill' && mode !== 'codemirror') return Promise.reject(new Error('Unsupported editor mode.'));
+      if (destroyed) return Promise.reject(Object.assign(new Error('Editor mount has been destroyed.'), { code: 'EDITOR_DESTROYED' }));
+      if (!engines.includes(mode)) {
+        return Promise.reject(Object.assign(new Error('Unsupported editor mode.'), { code: 'EDITOR_MODE_UNAVAILABLE' }));
+      }
       if (mode === currentMode) return Promise.resolve(mountedHandle);
       var value = mountedContent();
-      if (mode === 'quill' && policy.isHtmlComplex(value)) {
+      if (mode === 'quill' && requiresCode(value)) {
         if (modeOptions.stripComplex === true) {
           value = policy.stripComplexHtml(value);
         } else if (typeof options.confirmLossy === 'function') {
           var confirmationRevision = revision;
           return Promise.resolve(options.confirmLossy({ editor: mountedHandle, content: value, context: Object.assign({}, mountContext) }))
             .then(function (confirmed) {
-              if (!confirmed) {
-                var denied = new Error('Complex HTML cannot be represented safely in Quill.');
-                denied.code = 'EDITOR_LOSSY_MODE_CHANGE';
-                throw denied;
-              }
+              if (!confirmed) throw lossyError();
               mountAssertRevision(confirmationRevision);
               return mountedSetMode(mode, { stripComplex: true });
             });
         } else {
-          var error = new Error('Complex HTML cannot be represented safely in Quill.');
-          error.code = 'EDITOR_LOSSY_MODE_CHANGE';
-          return Promise.reject(error);
+          return Promise.reject(lossyError());
         }
       }
       if (mode === 'quill') setQuillHtml(value);
@@ -653,11 +691,7 @@
       setOptions = setOptions || {};
       mountAssertRevision(setOptions.ifRevision);
       value = String(value == null ? '' : value);
-      if (currentMode === 'quill' && policy.isHtmlComplex(value)) {
-        var error = new Error('Complex HTML cannot be represented safely in Quill.');
-        error.code = 'EDITOR_LOSSY_MODE_CHANGE';
-        throw error;
-      }
+      if (currentMode === 'quill' && requiresCode(value)) throw lossyError();
       if (currentMode === 'quill') setQuillHtml(value);
       else setCodeHtml(value);
       canonical.value = value;
@@ -673,6 +707,9 @@
         var mismatch = new Error('Editor selection belongs to another mode.');
         mismatch.code = 'EDITOR_SELECTION_MODE_MISMATCH';
         throw mismatch;
+      }
+      if (currentMode === 'quill' && !hasCode && insertOptions.format !== 'text' && requiresCode(String(value || ''))) {
+        throw lossyError();
       }
       selection = selection || { mode: currentMode, from: mountedContent().length, to: mountedContent().length };
       var from = Math.max(0, Number(selection.from) || 0);
@@ -778,12 +815,9 @@
       setTimeout(function () {
         if (destroyed || event.defaultPrevented) return;
         var value = String(canonical.value || '');
-        var selected = modeInputs.find(function (input) { return input.checked; });
-        var nextMode = selected && selected.value === 'codemirror' ? 'codemirror' : 'quill';
-        if (nextMode === 'quill' && policy.isHtmlComplex(value)) nextMode = 'codemirror';
-        setCodeHtml(value);
-        if (nextMode === 'quill') setQuillHtml(value);
-        else setQuillHtml('');
+        var nextMode = selectedMode(value);
+        if (codeMirror) setCodeHtml(value);
+        if (quill) setQuillHtml(nextMode === 'quill' ? value : '');
         var modeChanged = currentMode !== nextMode;
         currentMode = nextMode;
         canonical.value = value;
@@ -797,6 +831,7 @@
     var mountedHandle = {
       context: function () { return Object.assign({}, mountContext); },
       getMode: function () { return currentMode; },
+      getModes: function () { return engines.slice(); },
       setMode: mountedSetMode,
       getContent: mountedContent,
       setContent: mountedSetContent,
@@ -806,13 +841,17 @@
       sync: mountedContent,
       focus: function () { mountAssertActive(); (currentMode === 'quill' ? quill : codeMirror).focus(); },
       isDirty: function () { return mountedContent() !== savedContent || currentMode !== savedMode; },
-      isComplex: function () { return policy.isHtmlComplex(mountedContent()); },
+      isComplex: function () {
+        var content = mountedContent();
+        // Without a rich-text policy never promise that a conversion is lossless.
+        return hasQuill ? requiresCode(content) : content !== '';
+      },
       getRevision: function () { return revision; },
       snapshot: function () { return { schema: 1, content: mountedContent(), mode: currentMode, revision: revision }; },
       markSaved: function (snapshot) {
         mountAssertActive();
-        if (!snapshot || snapshot.schema !== 1 || typeof snapshot.content !== 'string') return false;
-        savedContent = snapshot.content; savedMode = snapshot.mode === 'codemirror' ? 'codemirror' : 'quill';
+        if (!snapshot || snapshot.schema !== 1 || typeof snapshot.content !== 'string' || !engines.includes(snapshot.mode)) return false;
+        savedContent = snapshot.content; savedMode = snapshot.mode;
         mountEmit('saved', { snapshot: Object.assign({}, snapshot), dirty: mountedHandle.isDirty() });
         return true;
       },
@@ -842,29 +881,33 @@
           form.removeEventListener('submit', mountedContent, true);
           form.removeEventListener('reset', handleMountedFormReset);
         }
-        quill.off('selection-change', handleMountedSelectionChange);
-        quill.off('text-change', handleMountedTextChange);
-        if (typeof codeMirror.off === 'function') codeMirror.off('change', handleMountedCodeChange);
-        if (window.JyavaniQuillTable && typeof window.JyavaniQuillTable.destroy === 'function') {
-          window.JyavaniQuillTable.destroy(quill);
+        if (quill) {
+          quill.off('selection-change', handleMountedSelectionChange);
+          quill.off('text-change', handleMountedTextChange);
+          if (window.JyavaniQuillTable && typeof window.JyavaniQuillTable.destroy === 'function') {
+            window.JyavaniQuillTable.destroy(quill);
+          }
+          var toolbarModule = quill.getModule && quill.getModule('toolbar');
+          if (toolbarModule && toolbarModule.container && root.contains(toolbarModule.container)) toolbarModule.container.remove();
+          quill.disable();
+          quillElement.innerHTML = '';
+          quillElement.classList.remove('ql-container', 'ql-snow');
         }
-        var toolbarModule = quill.getModule && quill.getModule('toolbar');
-        if (toolbarModule && toolbarModule.container && root.contains(toolbarModule.container)) toolbarModule.container.remove();
-        try { quill.disable(); } catch (error) {}
-        try { codeMirror.toTextArea(); } catch (error) {}
-        quillElement.innerHTML = '';
-        quillElement.classList.remove('ql-container', 'ql-snow');
+        if (codeMirror) {
+          if (references) references.destroy();
+          codeMirror.off('change', handleMountedCodeChange);
+          codeMirror.toTextArea();
+        }
         if (actionContainer) { actionContainer.innerHTML = ''; actionContainer.hidden = true; }
         destroyed = true; mountedEditors.delete(root); root.removeAttribute('data-editor-mounted');
         mountListeners.clear(); mountActions.clear();
       }
     };
 
-    if (currentMode === 'quill') setQuillHtml(initialContent);
-    else {
-      setQuillHtml('');
-      if (codeMirror.getValue() !== initialContent) setCodeHtml(initialContent);
-    }
+    if (quill) setQuillHtml(currentMode === 'quill' ? initialContent : '');
+    if (codeMirror && codeMirror.getValue() !== initialContent) setCodeHtml(initialContent);
+    // Account for the editor's normalized representation (notably an empty Quill paragraph).
+    savedContent = mountedContent();
     suppress = false;
     updateModeUi();
     function handleMountedSelectionChange(range) {
@@ -885,10 +928,12 @@
       if (!input.checked || destroyed) return;
       mountedSetMode(input.value).catch(function (error) { updateModeUi(); mountEmit('error', { error: error }); });
     }
-    quill.on('selection-change', handleMountedSelectionChange);
-    quill.on('text-change', handleMountedTextChange);
-    codeMirror.on('change', handleMountedCodeChange);
-    mountToolbarHandlers();
+    if (quill) {
+      quill.on('selection-change', handleMountedSelectionChange);
+      quill.on('text-change', handleMountedTextChange);
+      mountToolbarHandlers();
+    }
+    if (codeMirror) codeMirror.on('change', handleMountedCodeChange);
     modeInputs.forEach(function (input) {
       input.addEventListener('change', handleMountedModeChange);
     });
@@ -909,7 +954,7 @@
 
   function setup() {
     var form = resolveForm();
-    if (!form || !canonicalField()) return false;
+    if (!form || !canonicalField() || canonicalField().closest('[data-jyavani-editor-mount]')) return false;
     bindEngines();
     var mode = getMode();
     if ((mode === 'quill' && !quillInstance()) || (mode === 'codemirror' && !codeMirrorInstance())) return false;
@@ -964,7 +1009,7 @@
 
   window.JyavaniEditor = {
     version: VERSION,
-    capabilities: { mount: true, scopedActions: true, snapshots: true, contextualAdapters: true },
+    capabilities: { mount: true, scopedActions: true, snapshots: true, contextualAdapters: true, singleEngine: true },
     ready: ready,
     current: function () { return handle; },
     mount: mountEditor,

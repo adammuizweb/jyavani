@@ -119,6 +119,16 @@ $check(plugin_manifest_contract_errors($ownerOnly) === [], 'Site Owner-only plug
 $editorDependency = $ownerOnly;
 $editorDependency['dependencies']['js'] = ['content-editor'];
 $check(plugin_manifest_contract_errors($editorDependency) === [], 'plugins may declare the reusable Core content editor dependency');
+$assets = plugin_core_js_dependency_assets();
+foreach (['quill' => 'codemirror', 'codemirror' => 'quill'] as $engine => $excluded) {
+    $key = 'content-editor-' . $engine;
+    $single = $ownerOnly;
+    $single['dependencies']['js'] = [$key];
+    $scripts = implode(' ', $assets[$key] ?? []);
+    $check(plugin_manifest_contract_errors($single) === [] && str_contains($scripts, '/editor/core-api.js')
+        && str_contains($scripts, "/edit/$engine.js") && !str_contains($scripts, "/edit/$excluded.js"),
+        "$key provides the selected adapter and mount API in isolation");
+}
 $unknownEditorDependency = $editorDependency;
 $unknownEditorDependency['dependencies']['js'] = ['content-editor-private'];
 $check(plugin_manifest_contract_errors($unknownEditorDependency) !== [], 'unknown Core JavaScript dependencies fail manifest validation');

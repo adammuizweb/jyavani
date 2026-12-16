@@ -180,6 +180,25 @@ CodeMirror surfaces may additionally publish bounded editor references through `
 
 Custom dashboard routes can declare the `content-editor` JavaScript dependency, render a scoped shell with `content_editor_render_mount()`, and call `JyavaniEditor.mount(root, options)`. The returned schema-2 handle uses the same Quill toolbar, table integration, CodeMirror configuration, complex-HTML policy, selections, and revision conflicts as Core. It additionally exposes scoped `registerButton()`, `on()`, `snapshot()`, `markSaved()`, `isComplex()`, and `destroy()` methods. Repeated mounts on the same root return the same handle.
 
+Choose `modes` when rendering the shell. Omit it for the existing dual editor.
+The first mode is the default unless `initial_mode` selects another listed mode.
+
+| PHP `modes` | Plugin `dependencies.js` entry | Behavior |
+| --- | --- | --- |
+| `['quill', 'codemirror']` | `content-editor` | Switchable; complex HTML opens in CodeMirror. |
+| `['quill']` | `content-editor-quill` | Rich text only; incompatible initial content fails with `EDITOR_LOSSY_MODE_CHANGE` before conversion. |
+| `['codemirror']` | `content-editor-codemirror` | Code only; the named textarea is the source of truth and remains usable without JavaScript. |
+
+Single-engine mounts only initialize the selected engine. The dashboard layout may
+still load both vendor libraries. Test `JyavaniEditor.capabilities.singleEngine` for
+support and use `editor.getModes()` on the returned handle. Switching to an absent
+mode rejects with `EDITOR_MODE_UNAVAILABLE`. A code-only mount does not require the
+Quill HTML policy and treats nonempty content as potentially complex. Use dual mode
+for arbitrary translated HTML that may need the code editor. For PHP fragments,
+Theme Content passes `codeMode: 'php'` with the CodeMirror clike and PHP modes loaded.
+The optional `references` configuration must come from `editor_reference_configuration()`
+after the caller has checked access. It is scoped to the mount and removed on destroy.
+
 ```php
 <?= content_editor_render_mount([
     'id' => 'plugin-editor',

@@ -226,10 +226,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     <?php }) ?>
 
     <div id="theme-add-content-label" class="field-label" data-required-editor-label><?=_e('Content (HTML / PHP fragment)')?> <span class="field-required" aria-hidden="true">*</span><span class="sr-only"> (<?=_e('Required')?>)</span></div>
-    <div class="adam-cm-wrap">
-      <textarea id="cm-textarea" style="width:100%;min-height:70vh;" aria-labelledby="theme-add-content-label" aria-required="true"><?= htmlspecialchars($content, ENT_QUOTES, 'UTF-8') ?></textarea>
-    </div>
-    <textarea id="content-textarea" name="content" style="display:none"><?= htmlspecialchars($content, ENT_QUOTES, 'UTF-8') ?></textarea>
+    <?= content_editor_render_mount(['id' => 'theme-add-editor', 'modes' => $profile['modes'], 'value' => $content]) ?>
   </form>
 </section>
 
@@ -240,15 +237,14 @@ if (!empty($errors) && function_exists('adiwira_bootstrap_toasts_script')) {
 }
 ?>
 
-<input type="hidden" id="editor-codemirror" checked>
-
 <script>
   window.ADIWIRA = window.ADIWIRA || {};
   window.ADIWIRA_FORM_ID = 'theme-add-form';
 </script>
 
 <script src="/static/js/edit/codemirror.js?v=<?= (int)(@filemtime(PUBLIC_PATH . '/static/js/edit/codemirror.js') ?: 0) ?>"></script>
-<script src="/static/js/edit/main-init.js"></script>
+<script src="/static/vendor/codemirror/mode/clike/clike.min.js"></script>
+<script src="/static/js/editor/core-api.js?v=<?= (int)filemtime(PUBLIC_PATH . '/static/js/editor/core-api.js') ?>"></script>
 <script src="/static/dashboard/js/content-schedule.js"></script>
 
 <script>
@@ -257,18 +253,10 @@ if (!empty($errors) && function_exists('adiwira_bootstrap_toasts_script')) {
   const btn = form ? form.querySelector('button[type="submit"]') : null;
   let saving = false;
 
-  function getCMValue(){
-    if (window.ADIWIRA && window.ADIWIRA.cm && typeof window.ADIWIRA.cm.getValue === 'function') {
-      return window.ADIWIRA.cm.getValue();
-    }
-    const cmHelper = window.ADIWIRA && window.ADIWIRA.codemirror;
-    if (cmHelper && typeof cmHelper.getInstance === 'function') {
-      const cm = cmHelper.getInstance();
-      if (cm && typeof cm.getValue === 'function') return cm.getValue();
-    }
-    const ta = document.getElementById('cm-textarea');
-    return ta ? ta.value : '';
-  }
+  window.JyavaniEditor.mount('#theme-add-editor', {
+    codeMode: 'php', codeHeight: '70vh',
+    context: { resourceType: 'theme', operation: 'add', formId: 'theme-add-form' }
+  });
 
   if (form) {
     form.addEventListener('submit', function(e){
@@ -280,8 +268,6 @@ if (!empty($errors) && function_exists('adiwira_bootstrap_toasts_script')) {
       saving = true;
       if (btn) btn.disabled = true;
 
-      const canonical = document.getElementById('content-textarea');
-      if (canonical) canonical.value = getCMValue();
     });
   }
 

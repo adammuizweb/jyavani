@@ -1,16 +1,16 @@
-// public/adiwira/static/js/edit/codemirror.js — init early, setValueSilent, visibility observer, safe canonical writes
+// The legacy primary editor and scoped mounts share the same reference adapter.
 (function(){
   window.ADIWIRA = window.ADIWIRA || {};
   if (window.ADIWIRA.codemirror) return;
-  let cm = null;
-  let cmSilent = false;
-  let observer = null;
+
+function attachReferences(cm, config, mountId){
+  const popoverId = (mountId ? mountId + '-' : '') + 'jy-editor-reference-popover';
+  const listeners = new AbortController();
   let referenceConfig = null;
   let referenceMarks = [];
   let referenceTimer = null;
   let referencePopover = null;
   let referenceHideTimer = null;
-  let referenceListenersBound = false;
 
   function safeReferenceUrl(value){
     if (!referenceConfig || typeof value !== 'string' || value === '') return '';
@@ -214,7 +214,7 @@
             'role': descriptor.url ? 'link' : 'note',
             'aria-label': accessibleDetails,
             'aria-haspopup': 'dialog',
-            'aria-controls': 'jy-editor-reference-popover'
+            'aria-controls': popoverId
           }
         });
         marker.jyEditorReference = descriptor;
@@ -244,7 +244,7 @@
   function ensureReferencePopover(){
     if (referencePopover) return referencePopover;
     referencePopover = document.createElement('div');
-    referencePopover.id = 'jy-editor-reference-popover';
+    referencePopover.id = popoverId;
     referencePopover.className = 'jy-editor-reference-popover';
     referencePopover.setAttribute('role', 'dialog');
     referencePopover.hidden = true;
@@ -320,9 +320,8 @@
   }
 
   function bindReferenceListeners(){
-    if (!cm || referenceListenersBound) return;
-    referenceListenersBound = true;
     const wrapper = cm.getWrapperElement();
+    const options = { signal: listeners.signal };
     const markerElement = function(target){
       return target && typeof target.closest === 'function'
         ? target.closest('[data-jy-editor-reference-id]')
@@ -333,28 +332,60 @@
       if (!element) return;
       showReferencePopover(referenceById(element.dataset.jyEditorReferenceId), element);
     };
-    wrapper.addEventListener('mouseover', showFromEvent);
-    wrapper.addEventListener('focusin', showFromEvent);
+    wrapper.addEventListener('mouseover', showFromEvent, options);
+    wrapper.addEventListener('focusin', showFromEvent, options);
     wrapper.addEventListener('mouseout', function(event){
       if (markerElement(event.target) && !markerElement(event.relatedTarget)) hideReferencePopover();
-    });
+    }, options);
     wrapper.addEventListener('focusout', function(event){
       if (markerElement(event.target)) hideReferencePopover();
-    });
+    }, options);
     wrapper.addEventListener('mousedown', function(event){
       const element = markerElement(event.target);
       if (!element || (!event.ctrlKey && !event.metaKey)) return;
       const descriptor = referenceById(element.dataset.jyEditorReferenceId);
       if (openReference(descriptor)) event.preventDefault();
-    });
+    }, options);
     wrapper.addEventListener('keydown', function(event){
       if (event.key !== 'Enter') return;
       const element = markerElement(event.target);
       const descriptor = element ? referenceById(element.dataset.jyEditorReferenceId) : null;
       if (openReference(descriptor)) event.preventDefault();
-    });
-    window.addEventListener('scroll', function(){ hideReferencePopover(true); }, true);
+    }, options);
+    window.addEventListener('scroll', function(){ hideReferencePopover(true); }, { capture: true, signal: listeners.signal });
   }
+
+  function onChange(){
+    clearReferenceMarks();
+    scheduleReferenceRefresh();
+  }
+  const shortcuts = {
+    'F12': function(cm) {
+      if (!openReference(referenceAtCursor(cm))) return window.CodeMirror.Pass;
+    }
+  };
+  bindReferenceListeners();
+  setReferences(config);
+  cm.on('change', onChange);
+  cm.addKeyMap(shortcuts);
+  return {
+    setReferences,
+    refreshReferences: rebuildReferences,
+    destroy(){
+      listeners.abort();
+      cm.off('change', onChange);
+      cm.removeKeyMap(shortcuts);
+      clearTimeout(referenceTimer);
+      clearReferenceMarks();
+      referencePopover?.remove();
+    }
+  };
+}
+
+  let cm = null;
+  let cmSilent = false;
+  let observer = null;
+  let references = null;
 
   function initCM(){
     if (cm) return;
@@ -406,12 +437,7 @@
           console.warn('[codemirror:onchange]', e);
         }
       });
-      cm.on('change', function(){
-        clearReferenceMarks();
-        scheduleReferenceRefresh();
-      });
-      bindReferenceListeners();
-      setReferences(window.ADIWIRA_EDITOR_REFERENCES || null);
+      references = attachReferences(cm, window.ADIWIRA_EDITOR_REFERENCES || null);
 
 try {
   cm.addKeyMap({
@@ -431,12 +457,7 @@ try {
 
     'Shift-Ctrl-Z': function(cm) { cm.redo(); },
     'Cmd-Shift-Z': function(cm) { cm.redo(); },
-    'Ctrl-Y': function(cm) { cm.redo(); },
-    'F12': function(cm) {
-      if (!openReference(referenceAtCursor(cm)) && window.CodeMirror && window.CodeMirror.Pass) {
-        return window.CodeMirror.Pass;
-      }
-    }
+    'Ctrl-Y': function(cm) { cm.redo(); }
   });
 } catch(e){}
     } catch(e){ console.warn('[initCM]', e); }
@@ -509,8 +530,9 @@ try {
     whenCMReady,
     getInstance: () => cm,
     setValueSilent,
-    setReferences,
-    refreshReferences: rebuildReferences,
+    attachReferences,
+    setReferences: config => references?.setReferences(config),
+    refreshReferences: () => references?.refreshReferences(),
     _internal: { observeVisibility }
   };
 })();

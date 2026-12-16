@@ -169,6 +169,17 @@ function plugin_core_js_dependency_assets(): array {
             '/static/js/edit/quill.js',
             '/static/js/editor/core-api.js',
         ],
+        'content-editor-quill' => [
+            '/static/js/add/modal-helpers.js',
+            '/static/js/add/media-selector.js',
+            '/static/js/add/file-selector.js',
+            '/static/js/edit/quill.js',
+            '/static/js/editor/core-api.js',
+        ],
+        'content-editor-codemirror' => [
+            '/static/js/edit/codemirror.js',
+            '/static/js/editor/core-api.js',
+        ],
     ];
     $publicPath = defined('PUBLIC_PATH') ? PUBLIC_PATH : dirname(__DIR__) . '/public';
     foreach ($assets as &$urls) {

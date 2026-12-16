@@ -173,18 +173,13 @@ if ($isReadOnly) {
 
     <div>
       <div id="theme-edit-content-label" class="field-label" data-required-editor-label><?=_e('Content (HTML / PHP fragment)')?> <span class="field-required" aria-hidden="true">*</span><span class="sr-only"> (<?=_e('Required')?>)</span></div>
-      <div class="adam-cm-wrap">
-        <textarea id="cm-textarea" style="width:100%;min-height:70vh;" aria-labelledby="theme-edit-content-label" aria-required="true"><?= htmlspecialchars($pref_content, ENT_QUOTES, 'UTF-8') ?></textarea>
-      </div>
-      <textarea id="content-textarea" name="content" style="display:none;"><?= htmlspecialchars($pref_content, ENT_QUOTES, 'UTF-8') ?></textarea>
+      <?= content_editor_render_mount(['id' => 'theme-edit-editor', 'modes' => $profile['modes'], 'value' => $pref_content]) ?>
       <?php if (($editorReferences['providers'] ?? []) !== []): ?>
         <p class="field-note jy-editor-reference-help"><?=_e('Hover over a reference for details. Ctrl/Cmd-click or press F12 to open its editor in a new tab.')?></p>
       <?php endif; ?>
     </div>
   </form>
 </section>
-
-<input type="hidden" id="editor-codemirror" checked>
 
 <script>
   window.ADIWIRA = window.ADIWIRA || {};
@@ -193,18 +188,22 @@ if ($isReadOnly) {
 </script>
 
 <script src="/static/js/edit/codemirror.js?v=<?= (int)(@filemtime(PUBLIC_PATH . '/static/js/edit/codemirror.js') ?: 0) ?>"></script>
-<script src="/static/js/edit/main-init.js"></script>
+<script src="/static/vendor/codemirror/mode/clike/clike.min.js"></script>
+<script src="/static/js/editor/core-api.js?v=<?= (int)filemtime(PUBLIC_PATH . '/static/js/editor/core-api.js') ?>"></script>
 <script src="/static/dashboard/js/content-schedule.js"></script>
 
 <script>
 (function(){
   const form = document.getElementById('theme-edit-form');
   const saveBtn = document.getElementById('btn-save');
-  const contentField = document.getElementById('content-textarea');
   const nonceField = document.getElementById('save_nonce');
   const updatedAtEl = document.getElementById('updated-at');
 
-  if (!form || !contentField) return;
+  if (!form) return;
+  const editor = window.JyavaniEditor.mount('#theme-edit-editor', {
+    codeMode: 'php', codeHeight: '70vh', references: window.ADIWIRA_EDITOR_REFERENCES,
+    context: { resourceType: 'theme', operation: 'edit', resourceId: <?= (int)$theme['id'] ?>, formId: 'theme-edit-form' }
+  });
 
   function notify(type, message, title){
     if (window.NewNotifToast && typeof window.NewNotifToast.show === 'function') {
@@ -221,25 +220,8 @@ if ($isReadOnly) {
     return Promise.resolve(window.confirm(opts.message || <?= json_encode(__('Continue this action?'), $jsFlags) ?>));
   }
 
-  function getCMValue(){
-    if (window.ADIWIRA && window.ADIWIRA.cm && typeof window.ADIWIRA.cm.getValue === 'function') {
-      return window.ADIWIRA.cm.getValue();
-    }
-    const cmHelper = window.ADIWIRA && window.ADIWIRA.codemirror;
-    if (cmHelper && typeof cmHelper.getInstance === 'function') {
-      const cm = cmHelper.getInstance();
-      if (cm && typeof cm.getValue === 'function') return cm.getValue();
-    }
-    const ta = document.getElementById('cm-textarea');
-    return ta ? ta.value : '';
-  }
-
-  function syncContent(){
-    contentField.value = getCMValue();
-  }
-
   async function submitAjax(){
-    syncContent();
+    const submitted = editor.snapshot();
     const unsavedGuard = window.ADIWIRA && window.ADIWIRA.unsavedGuard;
     const submittedSnapshot = unsavedGuard && typeof unsavedGuard.capture === 'function'
       ? unsavedGuard.capture(form)
@@ -287,6 +269,7 @@ if ($isReadOnly) {
       }
 
       const canonicalSlug = data.theme && data.theme.slug ? String(data.theme.slug) : null;
+      editor.markSaved(submitted);
       if (canonicalSlug && slugField && slugField.value === submittedSlug) {
         slugField.value = canonicalSlug;
       }
@@ -313,8 +296,6 @@ if ($isReadOnly) {
 
   form.addEventListener('submit', function(ev){
     ev.preventDefault();
-    syncContent();
-
     askWarning({
       title: <?= json_encode(__('Save changes')) ?>,
       message: <?= json_encode(__('Changes to this theme partial will be saved. Continue?'), $jsFlags) ?>,
