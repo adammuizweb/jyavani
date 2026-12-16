@@ -13,6 +13,8 @@ $check = static function (bool $condition, string $message) use (&$failures, &$c
 
 require_once $root . '/cfg/helpers/settings_helpers.php';
 require_once $root . '/cfg/helpers/editor_helpers.php';
+require_once $root . '/cfg/helpers/null_helpers.php';
+function __(string $text): string { return $text; }
 
 $check(content_sidebar_override_normalize('left') === 'left'
     && content_sidebar_override_normalize('right') === 'right'
@@ -36,32 +38,22 @@ unset($GLOBALS['__jy_settings_autoload_cache']);
 $check(content_sidebar_overrides_enabled($pdo) === true,
     'missing global Sidebar state retains the enabled compatibility default');
 
-$editors = [
-    'article add' => $read('dashboard/admin/posts/add.php'),
-    'article edit' => $read('dashboard/admin/posts/edit.php'),
-    'page add' => $read('dashboard/admin/pages/add.php'),
-    'page edit' => $read('dashboard/admin/pages/edit.php'),
-];
-foreach ($editors as $label => $source) {
-    $check(str_contains($source, 'content_sidebar_overrides_enabled($pdo)')
-        && str_contains($source, 'data-content-sidebar-override>')
-        && str_contains($source, 'name="sidebar_override" class="inp inp-w100"')
-        && str_contains($source, 'data-content-sidebar-override-preserved>'),
-        $label . ' hides the visual override while preserving its normalized value');
-}
-
-foreach (['article add', 'page add'] as $label) {
-    $source = $editors[$label];
-    $check(str_contains($source, "\$sidebarOverrideValue = content_sidebar_override_normalize(\$_POST['sidebar_override'] ?? '')")
-        && str_contains($source, "\$sidebarOverrideValue === 'right' ? 'selected' : '' ?>>")
-        && str_contains($source, "\$sidebarOverrideValue === 'left' ? 'selected' : '' ?>>")
-        && str_contains($source, "\$sidebarOverrideValue === 'hide' ? 'selected' : '' ?>>"),
-        $label . ' restores valid submitted choices with well-formed options');
-}
-
-foreach (['article edit', 'page edit'] as $label) {
-    $check(str_contains($editors[$label], "content_sidebar_override_normalize(\$_POST['sidebar_override'] ?? \$current_sidebar)"),
-        $label . ' preserves stored or rejected-request override state');
+$stored = ['sidebar' => 'right', 'meta_tags' => ['description' => 'Stored description']];
+$check(content_editor_metadata_values(json_encode($stored)) === ['sidebar_override' => 'right', 'meta_description' => 'Stored description']
+    && content_editor_metadata_values($stored, ['sidebar_override' => '', 'meta_description' => '']) === ['sidebar_override' => '', 'meta_description' => ''],
+    'stored fields survive absent controls and explicitly cleared values stay empty');
+foreach (['article', 'page'] as $type) {
+    foreach (['add', 'edit'] as $operation) {
+        $profile = content_editor_profile($type, $operation);
+        foreach (['right', 'left', 'hide', ''] as $choice) {
+            $values = content_editor_metadata_values($stored, ['sidebar_override' => $choice]);
+            $visible = content_editor_render_sidebar($profile, $values['sidebar_override'], true);
+            $hidden = content_editor_render_sidebar($profile, $values['sidebar_override'], false);
+            $check(substr_count($visible, ' selected') === 1 && str_contains($visible, 'value="' . $choice . '" selected>')
+                && !str_contains($hidden, '<select') && str_contains($hidden, 'type="hidden" name="sidebar_override" value="' . $choice . '"'),
+                "$type $operation retains '$choice' in both visual and hidden controls");
+        }
+    }
 }
 
 if ($failures !== []) {

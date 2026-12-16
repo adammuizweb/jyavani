@@ -1,42 +1,45 @@
-(function(){
-  const acc = document.getElementById('theme-meta-accordion');
-  if (!acc) return;
+(function () {
+  'use strict';
+  window.ADIWIRA = window.ADIWIRA || {};
+  const selector = '[data-adiwira-accordion], #theme-meta-accordion';
+  const mounted = new WeakSet();
 
-  const btn  = acc.querySelector('.adam-accordion-toggle');
-  const body = acc.querySelector('.adam-accordion-body');
+  function bind(root) {
+    if (mounted.has(root)) return;
+    const toggle = root.querySelector(':scope > button[aria-controls]');
+    const body = root.querySelector(':scope > .adam-accordion-body, :scope > .cat-accordion-body');
+    if (!toggle || !body || !body.id || toggle.getAttribute('aria-controls') !== body.id) return;
+    mounted.add(root);
+    const key = root.dataset.storageKey || (root.id === 'theme-meta-accordion' ? 'adiwira.theme.meta.open' : '');
 
-  // key unik per browser (bisa ditambah user_id kalau mau)
-  const STORAGE_KEY = 'adiwira.theme.meta.open';
-
-  function setState(isOpen, save = true) {
-    acc.dataset.open = isOpen ? '1' : '0';
-    body.hidden = !isOpen;
-    btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-
-    if (save) {
-      try {
-        localStorage.setItem(STORAGE_KEY, isOpen ? '1' : '0');
-      } catch(e){}
+    function setOpen(open) {
+      root.dataset.open = open ? '1' : '0';
+      body.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
     }
+
+    let open = root.dataset.open !== '0';
+    if (key) {
+      try {
+        const saved = localStorage.getItem(key);
+        if (saved === '0' || saved === '1') open = saved === '1';
+      } catch (_) { /* Storage is optional. */ }
+    }
+    setOpen(open);
+    toggle.addEventListener('click', function () {
+      setOpen(body.hidden);
+      if (key) {
+        try { localStorage.setItem(key, root.dataset.open); } catch (_) {}
+      }
+    });
+    // Expose invalid required fields before the browser tries to focus them.
+    body.addEventListener('invalid', function () { setOpen(true); }, true);
   }
 
-  // === INIT ===
-  let saved = null;
-  try {
-    saved = localStorage.getItem(STORAGE_KEY);
-  } catch(e){}
-
-  if (saved === '0') {
-    setState(false, false);
-  } else {
-    // default OPEN
-    setState(true, false);
+  function mountAccordions(scope = document) {
+    if (scope.matches && scope.matches(selector)) bind(scope);
+    scope.querySelectorAll(selector).forEach(bind);
   }
-
-  // === TOGGLE ===
-  btn.addEventListener('click', () => {
-    const isOpen = acc.dataset.open === '1';
-    setState(!isOpen);
-  });
-
+  window.ADIWIRA.mountAccordions = mountAccordions;
+  mountAccordions();
 })();

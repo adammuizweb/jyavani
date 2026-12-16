@@ -192,7 +192,7 @@ foreach ($pa['css'] ?? [] as $css_url) {
   <script src="/static/dashboard/js/index-list.js?v=<?= $indexListVer ?>" defer></script>
   <script src="/static/dashboard/js/aside.js" defer></script>
   <script src="/static/dashboard/js/panel.js" defer></script>
-  <script src="/static/dashboard/js/accordion.js" defer></script>
+  <script src="/static/dashboard/js/accordion.js?v=<?= (int)(@filemtime(PUBLIC_PATH . '/static/dashboard/js/accordion.js') ?: 0) ?>" defer></script>
   <script src="/static/dashboard/js/theme-toggle.js" defer></script>
   <script src="/static/dashboard/js/field-guidance.js" defer></script>
   <?php

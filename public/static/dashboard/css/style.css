@@ -3394,7 +3394,7 @@ html.theme-dark .adam-category:visited{ color: hsl(var(--cat-h) 85% 80%); }
 }
 
 .adam-accordion .chevron{ transition: transform .2s ease; }
-.adam-accordion[data-open="1"] .chevron{ transform: rotate(90deg); }
+.adam-accordion[data-open="1"] > .adam-accordion-toggle > .chevron{ transform: rotate(90deg); }
 
 /* ============================
    CODEMIRROR HELPERS (kept)
@@ -5741,6 +5741,10 @@ html.theme-dark .adam-modal .adam-button:hover { box-shadow: 0 8px 24px rgba(0,0
 }
 
 /* Thumbnail preview img */
+[data-editor-meta] .section-label, [data-content-sidebar-override] .section-label{ display:block; }
+[data-editor-meta] textarea.inp{ height:auto; resize:vertical; }
+[data-editor-thumbnail] [hidden]{ display:none!important; }
+[data-editor-thumbnail] .thumbnail-preview:empty{ margin:0; }
 .thumbnail-preview img{
   max-width:220px;
   max-height:140px;
@@ -8775,7 +8779,8 @@ body.profile-delete-modal-open{ overflow:hidden; }
   padding:.35rem 0 0;
   display:none;
 }
-.cat-accordion-body.is-open{ display:block; }
+.cat-accordion-body.is-open,
+.cat-accordion[data-adiwira-accordion][data-open="1"] > .cat-accordion-body:not([hidden]){ display:block; }
 
 /* ─── modal_img pic-actions rounded ─── */
 .mdlib-pic-actions{

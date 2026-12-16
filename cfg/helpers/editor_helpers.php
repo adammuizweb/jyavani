@@ -1,5 +1,5 @@
 <?php
-// /home/u528279701/jyavani-cfg/helpers/editor_helpers.php
+require_once __DIR__ . '/editor_form.php';
 
 /**
  * Normalisasi link di HTML:

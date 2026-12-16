@@ -952,5 +952,14 @@ function media_validate_featured_selection(PDO $pdo, mixed $id, ?string $url, in
     $row = media_load_live($pdo, $id, $forUpdate);
     if ($row === null || !media_user_can_read($pdo, $actorUserId, $row)) return null;
     $clientUrl = media_client_url($row, true);
-    return in_array(trim($url), array_filter([$clientUrl, trim((string)($row['url'] ?? ''))]), true) ? $id : null;
+    $url = trim($url);
+    if (in_array($url, array_filter([$clientUrl, trim((string)($row['url'] ?? ''))]), true)) return $id;
+
+    // The gallery expands local paths to absolute URLs. Bind that alternative
+    // to the configured origin AND the exact client path (including its query).
+    if ($clientUrl !== null && !str_starts_with($clientUrl, '//') && parse_url($clientUrl, PHP_URL_SCHEME) === null
+        && function_exists('app_site_origin') && $url === app_site_origin($pdo) . '/' . ltrim($clientUrl, '/')) {
+        return $id;
+    }
+    return null;
 }

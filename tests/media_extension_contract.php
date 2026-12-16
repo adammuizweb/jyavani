@@ -305,6 +305,16 @@ $check(media_user_can_read($auth, 10, ['id' => 1, 'user_id' => 10])
     && media_user_can_read($auth, 12, ['id' => 2, 'user_id' => 11])
     && array_map('intval', $readStmt->fetchAll(PDO::FETCH_COLUMN)) === [1],
     'media read permission enforces owner context consistently for details, rows, and counts');
+
+function app_site_origin(?PDO $pdo = null): string { return 'https://example.test'; }
+$auth->exec('ALTER TABLE media ADD COLUMN url TEXT');
+$auth->exec("UPDATE media SET url = '/static/img/example.jpg'");
+$check(media_validate_featured_selection($auth, '1', 'https://example.test/static/img/example.jpg', 10) === 1
+    && media_validate_featured_selection($auth, '1', '/static/img/example.jpg', 10) === 1
+    && media_validate_featured_selection($auth, '1', 'https://other.test/static/img/example.jpg', 10) === null
+    && media_validate_featured_selection($auth, '1', 'https://example.test/static/img/example.jpg?other', 10) === null
+    && media_validate_featured_selection($auth, '2', 'https://example.test/static/img/example.jpg', 10) === null,
+    'absolute gallery selections preserve only authorized media with the exact local URL');
 $check((int)(media_find_authorized_duplicate($auth, str_repeat('a', 64), 10)['id'] ?? 0) === 1
     && media_find_authorized_duplicate($auth, str_repeat('a', 64), 11)['id'] === 2
     && media_find_authorized_duplicate($auth, str_repeat('b', 64), 10) === null,
@@ -435,21 +445,23 @@ foreach (['PostController.php', 'SearchController.php', 'CategoryController.php'
 $check(str_contains((string)file_get_contents($root . '/cfg/helpers/cms_content.php'), 'media_normalize_featured_posts')
     && str_contains((string)file_get_contents($root . '/cfg/helpers/widget_helper.php'), 'media_normalize_featured_posts'),
     'shared theme collection and recent-post helpers normalize featured media centrally');
-$thumbnailScripts = (string)file_get_contents($root . '/public/static/js/add/thumbnail-handler.js')
-    . (string)file_get_contents($root . '/public/static/js/edit/thumbnail.js');
-$pickerForms = (string)file_get_contents($root . '/dashboard/admin/posts/add.php')
-    . (string)file_get_contents($root . '/dashboard/admin/posts/edit.php')
-    . (string)file_get_contents($root . '/dashboard/admin/pages/add.php')
-    . (string)file_get_contents($root . '/dashboard/admin/pages/edit.php');
-$check(!str_contains($thumbnailScripts, 'document.documentElement.lang')
-    && substr_count($thumbnailScripts, "getAttribute('data-content-locale')") === 2
-    && substr_count($pickerForms, 'data-content-locale="<?= htmlspecialchars(content_default_locale()') === 4,
-    'Core thumbnail pickers use the explicit source content locale rather than dashboard UI locale');
-$check(substr_count($thumbnailScripts, "form.getAttribute('id')") === 2
-    && !str_contains($thumbnailScripts, 'form.id.indexOf'),
-    'thumbnail pickers avoid named form controls shadowing the DOM form id property');
-
 if (!function_exists('__')) { function __(string $text): string { return $text; } }
+require_once $root . '/cfg/helpers/null_helpers.php';
+require_once $root . '/cfg/helpers/editor_helpers.php';
+foreach (['article' => 'post', 'page' => 'page'] as $type => $consumer) {
+    foreach (['add', 'edit'] as $operation) {
+        $profile = content_editor_profile($type, $operation);
+        $markup = content_editor_render_thumbnail($profile, ['thumbnail' => '/example.jpg?a=1&b=2', 'thumbnail_media_id' => '42'], false, 'de');
+        $check(str_contains($markup, 'data-content-locale="de"') && str_contains($markup, 'data-consumer="' . $consumer . '"')
+            && str_contains($markup, 'name="thumbnail_media_id" value="42"') && str_contains($markup, 'data-media-id="42"')
+            && str_contains($markup, 'src="/example.jpg?a=1&amp;b=2"') && !str_contains($markup, 'thumb-url-btn')
+            && str_contains($markup, 'type="hidden" id="thumbnail-input"'),
+            "$type $operation retains featured identity and locale with a gallery-only URL field");
+    }
+}
+$markup = content_editor_render_thumbnail(content_editor_profile('page', 'edit', 'example'), [], true, 'id');
+$check(str_contains($markup, 'aria-controls="example-thumbnail-input"') && str_contains($markup, 'id="example-thumbnail-input"')
+    && !str_contains($markup, '<img '), 'plugin prefixes scope URL controls without requesting an empty thumbnail');
 if (!function_exists('safe_strip_tags')) { function safe_strip_tags(string $html): string { return strip_tags($html); } }
 $posts = [[
     'id' => 20, 'title' => 'Visible title', 'slug' => 'visible', 'content' => '<p>Body</p>',

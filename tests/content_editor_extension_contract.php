@@ -2,6 +2,9 @@
 declare(strict_types=1);
 
 $root = dirname(__DIR__);
+require_once $root . '/cfg/helpers/hooks.php';
+require_once $root . '/cfg/helpers/editor_helpers.php';
+function __(string $text): string { return $text; }
 $forms = [
     'Article add' => (string)file_get_contents($root . '/dashboard/admin/posts/add.php'),
     'Article edit' => (string)file_get_contents($root . '/dashboard/admin/posts/edit.php'),
@@ -27,8 +30,7 @@ $check = static function (bool $condition, string $message) use (&$failures, &$c
 foreach ($forms as $label => $source) {
     $check(str_contains($source, 'data-content-editor')
         && str_contains($source, 'name="editor_mode"')
-        && str_contains($source, "'quill'")
-        && str_contains($source, "'codemirror'")
+        && str_contains($source, 'content_editor_mode_options(')
         && str_contains($source, 'id="content-textarea" data-editor-canonical')
         && str_contains($source, 'id="quill-area"')
         && str_contains($source, 'id="codemirror-area"')
@@ -93,9 +95,18 @@ $check(str_contains($mode, 'quillApi.isHtmlComplex')
     && !str_contains($mode, 'setTimeout(syncQuillToCM')
     && !str_contains($mode, 'setTimeout(syncCMToQuill'),
     'mode changes preserve formatted table cells while rejecting unsupported nested block structures');
+$article = content_editor_profile('article', 'add');
+$page = content_editor_profile('page', 'edit');
+$theme = content_editor_profile('theme', 'edit');
+$check(array_keys(content_editor_mode_options($article, [], '')[0]) === ['quill', 'codemirror']
+    && content_editor_mode_options($page, [], '', true)[1] === 'codemirror',
+    'standard editor modes support a code-first fallback for complex content');
+add_filter('editor_mode_options', static fn(array $modes, array $resource): array => $modes + ['custom' => 'Extension']);
 $check(str_contains($mode, "initialMode === 'quill' || initialMode === 'codemirror'")
-    && substr_count(implode('', $forms), 'array_key_exists($chosenMode, $editorModes)') === 4,
-    'extension-owned editor modes survive rejected form submissions');
+    && content_editor_mode_options($article, [], 'custom')[1] === 'custom'
+    && content_editor_mode_options($page, [], 'custom', true)[1] === 'custom'
+    && array_keys(content_editor_mode_options($theme, [], 'custom')[0]) === ['codemirror'],
+    'extension-owned editor modes survive rejected submissions and stay out of Theme Content');
 $clearHandlerStart = strpos($mode, "document.getElementById('__warn_clear').onclick");
 $clearHandlerEnd = strpos($mode, "\n  function applyEditorMode", $clearHandlerStart ?: 0);
 $clearHandler = substr($mode, $clearHandlerStart ?: 0, ($clearHandlerEnd ?: strlen($mode)) - ($clearHandlerStart ?: 0));

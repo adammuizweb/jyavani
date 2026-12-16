@@ -271,6 +271,10 @@ state or throw; thrown errors propagate so Core rolls back the whole transaction
 Listeners must not commit, roll back, or start another transaction, and must
 preserve Core's global-first lock order.
 
+Article and Page add/edit pre-commit actions include the final `created_at`
+and `updated_at` in `$input` (site-local SQL strings). Use these normalized
+values for companion rows rather than reading the request's date controls.
+
 After a stored Article status crosses from `draft` or `private` to `published`,
 or a new Article is created as `published`, Core emits one post-commit event:
 

@@ -156,6 +156,11 @@ function plugin_core_js_dependency_assets(): array {
         'modal-helpers' => ['/static/js/add/modal-helpers.js'],
         'media-selector' => ['/static/js/add/media-selector.js'],
         'file-selector' => ['/static/js/add/file-selector.js'],
+        'content-thumbnail' => [
+            '/static/js/add/modal-helpers.js',
+            '/static/js/add/media-selector.js',
+            '/static/js/edit/thumbnail.js',
+        ],
         'content-editor' => [
             '/static/js/add/modal-helpers.js',
             '/static/js/add/media-selector.js',

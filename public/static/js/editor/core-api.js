@@ -66,7 +66,7 @@
       resourceType: config.resourceType === 'page' ? 'page' : 'article',
       operation: config.operation === 'edit' ? 'edit' : 'add',
       resourceId: Number.isInteger(config.resourceId) && config.resourceId > 0 ? config.resourceId : null,
-      formId: form ? form.id : String(config.formId || ''),
+      formId: form ? form.getAttribute('id') || '' : String(config.formId || ''),
       canUpdate: config.canUpdate !== false,
       canUseUnfilteredHtml: config.canUseUnfilteredHtml === true,
       csrfToken: csrf ? String(csrf.value || '') : '',

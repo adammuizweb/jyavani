@@ -127,6 +127,51 @@ Keep-data uninstall retains migration history. Complete uninstall is available o
 
 ### Content Editor API
 
+Article, Page and Theme Content add/edit use the shared schema-1 form components in
+[`editor_form.php`](cfg/helpers/editor_form.php). Plugin routes can compose the same
+controls inside their own form. Choose a unique prefix per instance, pass only allowed
+statuses and render date controls only after checking the resource's date permission:
+
+```php
+$profile = content_editor_profile('article', 'edit', 'example-localized');
+$profile['title_required'] = false; // Allow incomplete drafts.
+echo content_editor_render_settings($profile, $translation);
+echo content_editor_render_mount(['id' => 'example-body', 'value' => $translation['content']]);
+echo content_editor_render_publish_row($profile, $translation['status'],
+    $canPublish ? ['draft', 'published'] : ['draft']);
+if ($canChangeDates) echo content_editor_render_dates($profile, $translation);
+```
+
+Profiles accept `article`, `page` or `theme` and `add` or `edit`. The optional third
+argument to `content_editor_render_settings` is a trusted callback which **echoes**
+additional escaped controls inside the settings panel. `content_editor_render_dates`
+accepts stored site-local SQL values and an optional array of submitted `datetime-local`
+strings. `content_editor_parse_date()` returns a SQL string or null; distinguish blank
+inputs from invalid ones before applying defaults. Components do not authorize or save
+data. Keep CSRF, permissions, transitions, validation and concurrency checks in the
+owning endpoint. The scoped body mount still uses its separate browser API below.
+
+Adiwira initializes `[data-adiwira-accordion]` panels with a direct toggle button
+whose `aria-controls` matches the direct `.adam-accordion-body` ID. Set `data-open="0"`
+to start closed and `data-storage-key` to opt into persistence. Call
+`ADIWIRA.mountAccordions(container)` after inserting new controls dynamically.
+
+Use `content_editor_render_meta($profile, $description)` for SEO text and
+`content_editor_render_sidebar($profile, $position, $enabled)` for sidebar overrides.
+`content_editor_metadata_values($storedMeta, $submitted)` accepts Core metadata as
+JSON or an array and returns `meta_description` and `sidebar_override`. An explicit
+blank clears the old value. The disabled sidebar control preserves the normalized
+position in a hidden field.
+
+For Article/Page featured images, declare the `content-thumbnail` JavaScript
+dependency and pass a unique third argument to `content_editor_profile()` in plugin
+forms. `content_editor_render_thumbnail($profile, $values, $allowUrl, $locale)` uses
+`thumbnail` and `thumbnail_media_id` in the containing form, and its optional `id`
+for the picker context. Supply the content locale, not the dashboard language.
+Use one featured image per form. `ADIWIRA.thumbnail.initThumbnail(container)` mounts
+dynamically inserted controls. The endpoint must validate media access, identity
+and URL policy independently of the rendered controls.
+
 Article and Page add/edit forms expose the same Quill/CodeMirror shell and the versioned `window.JyavaniEditor` browser API. Plugin assets can call `JyavaniEditor.ready()`, register an engine-neutral action with `registerButton()`, and use the returned handle for `getContent()`, `setContent()`, `getSelection()`, `setSelection()`, `insert()`, `getMode()`, `setMode()`, `sync()`, `isDirty()`, `focus()`, and `getRevision()`. A selection includes its editor mode and revision; asynchronous tools should pass that selection back as `range`, causing stale results to fail with `EDITOR_REVISION_CONFLICT` rather than overwrite newer edits.
 
 Core emits `jyavani:editor:ready`, `jyavani:editor:change`, and `jyavani:editor:modechange` DOM events and equivalent subscriptions through `JyavaniEditor.on()`. Server-rendered integrations may use `content_editor_before`, `content_editor_actions`, and `content_editor_after`; each receives the normalized schema-1 editor context, the resource array, and PDO. Generated content remains a draft-buffer mutation: normal Article/Page save authorization and HTML sanitization remain authoritative. Provider credentials, prompts, remote requests, usage records, and generated-content policy belong to plugins, not Core.

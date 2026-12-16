@@ -61,13 +61,6 @@ if (!adiwira_csrf_validate($csrf)) {
     save_error_response(['CSRF invalid'], ADMIN_BASE_PATH . '/?page=admin/pages/index', 419);
 }
 
-if (!function_exists('parse_dt_jkt')) {
-    function parse_dt_jkt(string $s): ?string {
-        $date = app_parse_site_datetime_local($s);
-        return $date ? app_mysql_datetime($date) : null;
-    }
-}
-
 $errors = [];
 $now = app_now_wall_mysql();
 
@@ -195,8 +188,8 @@ if (!empty($errors)) {
 $final_created = (string)($existing['created_at'] ?? $now);
 $final_updated = $now;
 
-$pc = $created_at_in !== '' ? parse_dt_jkt($created_at_in) : null;
-$pu = $updated_at_in !== '' ? parse_dt_jkt($updated_at_in) : null;
+$pc = $created_at_in !== '' ? content_editor_parse_date($created_at_in) : null;
+$pu = $updated_at_in !== '' ? content_editor_parse_date($updated_at_in) : null;
 if ($created_at_in !== '' && $pc === null) save_error_response([__('Invalid Created At format.')], $edit_return, 400);
 if ($updated_at_in !== '' && $pu === null) save_error_response([__('Invalid Updated At format.')], $edit_return, 400);
 if ($pc) $final_created = $pc;
@@ -348,6 +341,8 @@ try {
         'previous_created_by' => $lockedOwnerId,
         'created_by' => $final_creator,
         'updated_by' => $uid,
+        'created_at' => $effectiveCreatedAt,
+        'updated_at' => $final_updated,
     ]);
     audit_log_content_event(
         $pdo,

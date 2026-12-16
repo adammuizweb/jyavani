@@ -1,0 +1,252 @@
+<?php
+declare(strict_types=1);
+
+/** Presentation defaults only. The caller owns authorization, data and the form action. */
+function content_editor_profile(string $type, string $operation, ?string $prefix = null): array
+{
+    $heading = match ($type) {
+        'article' => 'Post Settings',
+        'page' => 'Page Settings',
+        'theme' => 'Theme Settings',
+        default => throw new InvalidArgumentException('Unknown editor profile.'),
+    };
+    if (!in_array($operation, ['add', 'edit'], true)) {
+        throw new InvalidArgumentException('Unknown editor operation.');
+    }
+    $useCoreIds = $prefix === null;
+    $prefix ??= ($type === 'article' ? 'post' : $type) . '-' . $operation;
+    if (preg_match('/\A[a-zA-Z][a-zA-Z0-9_-]{0,63}\z/', $prefix) !== 1) {
+        throw new InvalidArgumentException('Invalid editor prefix.');
+    }
+    return [
+        'schema' => 1,
+        'resource_type' => $type,
+        'operation' => $operation,
+        'prefix' => $prefix,
+        'use_core_ids' => $useCoreIds,
+        'settings_label' => $heading,
+        'modes' => $type === 'theme' ? ['codemirror'] : ['quill', 'codemirror'],
+    ];
+}
+
+/** Featured media controls. Keep the URL and media identity in the same form. */
+function content_editor_render_thumbnail(array $profile, array $values, bool $allowUrl, string $locale): string
+{
+    $consumer = match ($profile['resource_type']) {
+        'article' => 'post',
+        'page' => 'page',
+        default => throw new InvalidArgumentException('This editor does not support featured media.'),
+    };
+    $prefix = ($profile['use_core_ids'] ?? false) ? '' : content_editor_escape($profile['prefix']) . '-';
+    $url = is_string($values['thumbnail'] ?? null) ? trim($values['thumbnail']) : '';
+    $mediaId = filter_var($values['thumbnail_media_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $preview = $url !== '' && in_array(strtolower((string)parse_url($url, PHP_URL_SCHEME)), ['', 'http', 'https'], true);
+    ob_start();
+    ?>
+    <div class="mt-12" role="group" aria-labelledby="<?= $prefix ?>thumbnail-label" data-editor-thumbnail
+         data-consumer="<?= $consumer ?>" data-operation="<?= content_editor_escape($profile['operation']) ?>"
+         data-removed="<?= content_editor_escape(__('Media was deleted from the gallery.')) ?>"
+         data-unavailable="<?= content_editor_escape(__('Media selector not available yet.')) ?>">
+      <div id="<?= $prefix ?>thumbnail-label"><?= content_editor_escape(__('Thumbnail')) ?></div>
+      <div class="thumb-row">
+        <input type="<?= $allowUrl ? 'text' : 'hidden' ?>" id="<?= $prefix ?>thumbnail-input" name="thumbnail" value="<?= content_editor_escape($url) ?>"
+               <?php if ($allowUrl): ?>class="inpud" aria-label="<?= content_editor_escape(__('Thumbnail URL')) ?>" placeholder="<?= content_editor_escape(__('Thumbnail URL')) ?>" hidden<?php endif; ?>>
+        <input type="hidden" id="<?= $prefix ?>thumbnail-media-id-input" name="thumbnail_media_id" value="<?= $mediaId ?: '' ?>">
+        <button type="button" id="<?= $prefix ?>btn-open-media-for-thumb" class="thumb-gallery-btn" data-content-locale="<?= content_editor_escape($locale) ?>">
+          <?= svg_ico('image', '', ['width' => '14', 'height' => '14']) ?> <?= content_editor_escape(__('Gallery')) ?>
+        </button>
+        <?php if ($allowUrl): ?>
+        <button type="button" id="<?= $prefix ?>btn-toggle-url-input" class="thumb-url-btn" aria-expanded="false"
+                aria-controls="<?= $prefix ?>thumbnail-input" data-hide-label="<?= content_editor_escape(__('Hide URL input')) ?>"><?= content_editor_escape(__('Insert via URL')) ?></button>
+        <?php endif; ?>
+        <button type="button" id="<?= $prefix ?>thumbnail-clear" class="thumb-clear-btn" title="<?= content_editor_escape(__('Clear')) ?>" aria-label="<?= content_editor_escape(__('Clear')) ?>"<?= $url === '' ? ' hidden' : '' ?>>&times;</button>
+      </div>
+      <div id="<?= $prefix ?>thumbnail-preview" class="thumbnail-preview mt-12" aria-live="polite">
+        <?php if ($preview): ?><img src="<?= content_editor_escape($url) ?>" data-media-id="<?= $mediaId ?: '' ?>" alt=""><?php endif; ?>
+      </div>
+    </div>
+    <?php
+    return (string)ob_get_clean();
+}
+
+function content_editor_escape(string $value): string
+{
+    return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+/** Submitted empty fields deliberately clear stored values on a rejected form. */
+function content_editor_metadata_values(mixed $meta, array $submitted = []): array
+{
+    if (is_string($meta)) $meta = json_decode($meta, true);
+    if (!is_array($meta)) $meta = [];
+    $description = $submitted['meta_description'] ?? $meta['meta_tags']['description'] ?? '';
+    return [
+        'sidebar_override' => content_sidebar_override_normalize($submitted['sidebar_override'] ?? $meta['sidebar'] ?? ''),
+        'meta_description' => is_string($description) ? $description : '',
+    ];
+}
+
+function content_editor_render_sidebar(array $profile, string $value, bool $enabled): string
+{
+    $value = content_sidebar_override_normalize($value);
+    if (!$enabled) {
+        return '<input type="hidden" name="sidebar_override" value="' . $value . '" data-content-sidebar-override-preserved>';
+    }
+    $id = content_editor_escape($profile['prefix']) . '-sidebar';
+    $choices = ['' => __('Default (follow global hierarchy)'), 'right' => __('Right'), 'left' => __('Left'), 'hide' => __('Hide')];
+    ob_start();
+    ?>
+    <div class="section-divider" data-content-sidebar-override>
+      <label class="section-label" for="<?= $id ?>"><?= svg_ico('columns-2', '', ['width' => '16', 'height' => '16']) ?> <?= content_editor_escape(__('Sidebar Position')) ?></label>
+      <select id="<?= $id ?>" name="sidebar_override" class="inp inp-w100">
+        <?php foreach ($choices as $key => $label): ?>
+        <option value="<?= $key ?>"<?= $key === $value ? ' selected' : '' ?>><?= content_editor_escape($label) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </div>
+    <?php
+    return (string)ob_get_clean();
+}
+
+function content_editor_render_meta(array $profile, string $description): string
+{
+    $theme = $profile['resource_type'] === 'theme';
+    $id = content_editor_escape($profile['prefix']) . '-meta-description';
+    $placeholder = $theme ? __('Custom description for SEO & social share')
+        : __('Custom meta description for SEO & social share. Leave empty to auto-generate from content.');
+    ob_start();
+    ?>
+    <div class="<?= $theme ? 'mt-12' : 'section-divider' ?>" data-editor-meta>
+      <label class="section-label" for="<?= $id ?>">
+        <?php if (!$theme) echo svg_ico('search', '', ['width' => '16', 'height' => '16']); ?>
+        <?= content_editor_escape(__('Meta Description')) ?>
+      </label>
+      <textarea id="<?= $id ?>" name="meta_description" rows="<?= $theme ? 2 : 3 ?>" class="inp inp-w100" maxlength="320" placeholder="<?= content_editor_escape($placeholder) ?>"<?= $theme ? '' : ' aria-describedby="' . $id . '-note"' ?>><?= content_editor_escape($description) ?></textarea>
+      <?php if (!$theme): ?>
+      <div class="field-note" id="<?= $id ?>-note"><?= content_editor_escape(__('Recommended: 150-160 characters. Falls back to excerpt when empty.')) ?></div>
+      <?php endif; ?>
+    </div>
+    <?php
+    return (string)ob_get_clean();
+}
+
+/** Keep the legacy Article/Page mode filter and its extension-owned selection. */
+function content_editor_mode_options(array $profile, array $resource, string $requested, bool $complex = false): array
+{
+    $labels = ['quill' => __('Quill (rich)'), 'codemirror' => __('CodeMirror (HTML)')];
+    $defaults = array_intersect_key($labels, array_flip($profile['modes']));
+    if ($profile['resource_type'] === 'theme') return [['codemirror' => $labels['codemirror']], 'codemirror'];
+    $options = apply_filters('editor_mode_options', $defaults, $resource);
+    if (!is_array($options) || !$options) $options = $defaults;
+    if (array_key_exists($requested, $options)) return [$options, $requested];
+    if ($complex && isset($options['codemirror'])) return [$options, 'codemirror'];
+    return [$options, isset($options['quill']) ? 'quill' : (string)array_key_first($options)];
+}
+
+function content_editor_parse_date(string $input): ?string
+{
+    $date = app_parse_site_datetime_local($input);
+    return $date ? app_mysql_datetime($date) : null;
+}
+
+/** Stored values are site-local SQL dates; submitted controls are datetime-local strings. */
+function content_editor_render_dates(array $profile, array $stored, array $submitted = []): string
+{
+    $editing = $profile['operation'] === 'edit';
+    $labels = $editing
+        ? ['created_at' => __('Created At'), 'updated_at' => __('Updated At')]
+        : ['created_at' => __('Created At (optional)'), 'updated_at' => __('Updated At (optional)')];
+    $html = '';
+    foreach ($labels as $field => $label) {
+        $original = (string)($stored[$field] ?? '');
+        $value = $submitted[$field] ?? ($editing ? app_wall_mysql_to_datetime_local($original) : '');
+        $note = !$editing ? __('Leave empty to use the current site time.')
+            : ($field === 'created_at' ? __('Leave empty to keep the original value') . ' (' . $original . ').'
+                                      : __('Leave empty to use current time.'));
+        $html .= '<label style="display:block;margin-top:.6rem">' . content_editor_escape($label) . '<br>'
+            . '<input type="datetime-local" name="' . $field . '" value="' . content_editor_escape(is_string($value) ? $value : '') . '" class="inp">'
+            . '<span class="field-note">' . content_editor_escape($note) . '</span></label>';
+    }
+    return $html;
+}
+
+/** The optional callback renders trusted, resource-specific controls inside the accordion. */
+function content_editor_render_settings(array $profile, array $values, ?callable $extraFields = null): string
+{
+    $prefix = content_editor_escape($profile['prefix']);
+    $internal = $profile['resource_type'] === 'theme';
+    $slugHelp = $internal
+        ? __('An internal slug is a stable identifier for this theme partial. The public path below controls its web address.')
+        : __('A slug is the URL-friendly part of the web address. Leave it empty to generate one automatically from the title.');
+    $title = is_string($values['title'] ?? null) ? $values['title'] : '';
+    $slug = is_string($values['slug'] ?? null) ? $values['slug'] : '';
+    $required = ($profile['title_required'] ?? true) === true;
+    ob_start();
+    try {
+        ?>
+    <div class="adam-accordion" id="<?= $prefix ?>-settings" data-adiwira-accordion data-storage-key="adiwira.editor.<?= $prefix ?>.open" data-open="1">
+      <button type="button" class="adam-accordion-toggle" aria-expanded="true" aria-controls="<?= $prefix ?>-settings-body">
+        <?= svg_ico('cog', '', ['style' => 'width:16px;height:16px;vertical-align:middle;margin-right:4px']) ?> <?= content_editor_escape(__($profile['settings_label'])) ?>
+        <span class="chevron" aria-hidden="true">▸</span>
+      </button>
+      <div class="adam-accordion-body" id="<?= $prefix ?>-settings-body">
+        <label><?= content_editor_escape(__('Title')) ?><?php if ($required): ?> <span class="field-required" aria-hidden="true">*</span><span class="sr-only"> (<?= content_editor_escape(__('Required')) ?>)</span><?php endif; ?><br>
+          <input type="text" name="title" value="<?= content_editor_escape($title) ?>" class="inpud"<?= $required ? ' required aria-required="true"' : '' ?>>
+        </label>
+        <div class="field-heading field-heading--spaced">
+          <label for="<?= $prefix ?>-slug"><?= content_editor_escape($internal ? __('Internal slug (optional)') : __('Slug (optional)')) ?></label>
+          <span class="field-help">
+            <button type="button" class="field-help__trigger" aria-label="<?= content_editor_escape(__('What is a slug?')) ?>" aria-describedby="<?= $prefix ?>-slug-help" aria-controls="<?= $prefix ?>-slug-help" aria-expanded="false">?</button>
+            <span id="<?= $prefix ?>-slug-help" class="field-help__tooltip" role="tooltip"><?= content_editor_escape($slugHelp) ?></span>
+          </span>
+        </div>
+        <input type="text" id="<?= $prefix ?>-slug" name="slug" value="<?= content_editor_escape($slug) ?>" class="inpud">
+        <?php if ($extraFields !== null) $extraFields(); ?>
+      </div>
+    </div>
+        <?php
+        return (string)ob_get_contents();
+    } finally {
+        ob_end_clean();
+    }
+}
+
+/** Only offer caller-authorized statuses. Schedule eligibility is a separate site setting. */
+function content_editor_render_publish_row(
+    array $profile,
+    string $status,
+    array $statuses,
+    bool $schedulingEnabled = false,
+    string $scheduleAt = ''
+): string {
+    $labels = ['draft' => 'Draft', 'published' => 'Published', 'private' => 'Private', 'scheduled' => 'Scheduled'];
+    $available = [];
+    foreach ($statuses as $choice) {
+        if (!is_string($choice) || !isset($labels[$choice])) {
+            throw new InvalidArgumentException('Invalid editor status.');
+        }
+        if ($choice === 'scheduled' && (!$schedulingEnabled || ($profile['operation'] === 'edit' && $status === 'published'))) continue;
+        $available[$choice] = $labels[$choice];
+    }
+    if (!$available) throw new InvalidArgumentException('At least one editor status is required.');
+    $statusId = $profile['status_id'] ?? $profile['prefix'] . '-status';
+    ob_start();
+    ?>
+    <div class="content-publish-row mt-12">
+      <label><?= content_editor_escape(__('Status')) ?><br>
+        <select name="status" id="<?= content_editor_escape($statusId) ?>" class="inp">
+          <?php foreach ($available as $choice => $label): ?>
+          <option value="<?= $choice ?>"<?= $choice === $status ? ' selected' : '' ?>><?= content_editor_escape(__($label)) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </label>
+      <?php if (isset($available['scheduled'])): ?>
+      <label data-content-schedule hidden><?= content_editor_escape(__('Publish At')) ?> (<?= content_editor_escape(app_timezone_id()) ?>)<br>
+        <input type="datetime-local" name="schedule_at" value="<?= content_editor_escape($scheduleAt) ?>" class="inp">
+        <span class="field-note"><?= content_editor_escape(__('Required when status is Scheduled. The time must be in the future.')) ?></span>
+      </label>
+      <?php endif; ?>
+    </div>
+    <?php
+    return (string)ob_get_clean();
+}

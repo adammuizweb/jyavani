@@ -2,6 +2,10 @@
 declare(strict_types=1);
 
 $root = dirname(__DIR__);
+require_once $root . '/cfg/helpers/editor_helpers.php';
+require_once $root . '/cfg/helpers/time_helpers.php';
+function __(string $text): string { return $text; }
+function svg_ico(string $name): string { return '<svg></svg>'; }
 $failures = [];
 $checks = 0;
 $check = static function (bool $condition, string $message) use (&$failures, &$checks): void {
@@ -21,16 +25,24 @@ $forms = [
 
 foreach ($forms as $path => $prefix) {
     $source = (string)file_get_contents($root . '/' . $path);
-    $titlePosition = strpos($source, 'name="title"');
-    $titleMarkup = $titlePosition !== false ? substr($source, max(0, $titlePosition - 300), 700) : '';
-    $check($titlePosition !== false
-        && str_contains($titleMarkup, 'field-required')
-        && str_contains($titleMarkup, "_e('Required')")
-        && str_contains($titleMarkup, 'required')
-        && str_contains($titleMarkup, 'aria-required="true"'),
+    [$type, $operation] = explode('-', $prefix);
+    if ($type === 'post') $type = 'article';
+    $profile = content_editor_profile($type, $operation);
+    $settings = content_editor_render_settings($profile, ['title' => 'Example "title"', 'slug' => 'a<b'], static function () {
+        echo '<input name="extra">';
+    });
+    $check(str_contains($source, "content_editor_profile('$type', '$operation')")
+        && str_contains($source, 'content_editor_render_settings(')
+        && str_contains($settings, 'value="Example &quot;title&quot;"')
+        && str_contains($settings, 'value="a&lt;b"')
+        && str_contains($settings, 'name="extra"'), $prefix . ' uses escaped settings and preserves resource fields');
+    $check(str_contains($settings, 'name="title"')
+        && str_contains($settings, 'field-required')
+        && str_contains($settings, '(Required)')
+        && str_contains($settings, ' required aria-required="true"'),
         $prefix . ' marks Title as visually and semantically required');
 
-    $check(substr_count($source, 'class="field-required"') >= 2
+    $check(str_contains($source, 'class="field-required"')
         && str_contains($source, "_e('Content")
         && str_contains($source, "_e('Required')"),
         $prefix . ' marks Content as required');
@@ -38,25 +50,36 @@ foreach ($forms as $path => $prefix) {
     $tooltipId = $prefix . '-slug-help';
     $slugId = $prefix . '-slug';
     $tooltipText = str_starts_with($prefix, 'theme-')
-        ? "__('An internal slug is a stable identifier for this theme partial. The public path below controls its web address.')"
-        : "__('A slug is the URL-friendly part of the web address. Leave it empty to generate one automatically from the title.')";
-    $check(str_contains($source, '<label for="' . $slugId . '">')
-        && str_contains($source, 'id="' . $slugId . '"')
-        && str_contains($source, 'name="slug"')
-        && str_contains($source, 'class="field-help__trigger"')
-        && str_contains($source, 'aria-describedby="' . $tooltipId . '"')
-        && str_contains($source, 'aria-controls="' . $tooltipId . '"')
-        && str_contains($source, 'aria-expanded="false"')
-        && str_contains($source, 'id="' . $tooltipId . '"')
-        && str_contains($source, 'role="tooltip"')
-        && str_contains($source, "htmlspecialchars(__('What is a slug?'), ENT_QUOTES, 'UTF-8')")
-        && str_contains($source, $tooltipText),
+        ? 'An internal slug is a stable identifier for this theme partial. The public path below controls its web address.'
+        : 'A slug is the URL-friendly part of the web address. Leave it empty to generate one automatically from the title.';
+    $check(str_contains($settings, '<label for="' . $slugId . '">')
+        && str_contains($settings, 'id="' . $slugId . '"')
+        && str_contains($settings, 'name="slug"')
+        && str_contains($settings, 'class="field-help__trigger"')
+        && str_contains($settings, 'aria-describedby="' . $tooltipId . '"')
+        && str_contains($settings, 'aria-controls="' . $tooltipId . '"')
+        && str_contains($settings, 'aria-expanded="false"')
+        && str_contains($settings, 'id="' . $tooltipId . '"')
+        && str_contains($settings, 'role="tooltip"')
+        && str_contains($settings, 'aria-label="What is a slug?"')
+        && str_contains($settings, $tooltipText),
         $prefix . ' provides accessible novice-friendly slug help');
 
     $contentLabelId = $prefix . '-content-label';
     $check(str_contains($source, 'id="' . $contentLabelId . '" class="field-label" data-required-editor-label'),
         $prefix . ' identifies the required Content label for the active editor');
+    $check(str_contains($source, 'if ($canChangeDates) echo content_editor_render_dates(') === ($type !== 'theme'),
+        $prefix . ' keeps editable date fields limited to authorized Article/Page users');
 }
+
+$dates = content_editor_render_dates(content_editor_profile('article', 'edit'), [
+    'created_at' => '2040-02-01 09:30:15', 'updated_at' => '2040-02-02 10:00:00',
+], ['updated_at' => '']);
+$check(str_contains($dates, 'name="created_at" value="2040-02-01T09:30"')
+    && str_contains($dates, 'name="updated_at" value=""')
+    && content_editor_parse_date('2040-02-01T09:30') === '2040-02-01 09:30:00'
+    && content_editor_parse_date('2040-02-30T09:30') === null,
+    'date controls round-trip local time, preserve cleared fields and reject invalid dates');
 
 $usesSharedInput = static function (string $source, string $name): bool {
     $position = strpos($source, 'name="' . $name . '"');
@@ -70,22 +93,26 @@ foreach ([
 ] as $label => $path) {
     $source = (string)file_get_contents($root . '/' . $path);
     $check($usesSharedInput($source, 'created_by')
-        && $usesSharedInput($source, 'created_at')
-        && $usesSharedInput($source, 'updated_at')
-        && substr_count($source, 'class="field-note"') >= 3,
+        && $usesSharedInput($dates, 'created_at')
+        && $usesSharedInput($dates, 'updated_at')
+        && substr_count($dates, 'class="field-note"') === 2
+        && str_contains($source, 'class="field-note"'),
         $label . ' metadata controls and guidance use shared theme classes');
 }
 
 $pageAdd = (string)file_get_contents($root . '/dashboard/admin/pages/add.php');
-$check($usesSharedInput($pageAdd, 'created_at')
-    && $usesSharedInput($pageAdd, 'updated_at'),
+$newDates = content_editor_render_dates(content_editor_profile('page', 'add'), []);
+$check($usesSharedInput($newDates, 'created_at')
+    && $usesSharedInput($newDates, 'updated_at') && substr_count($newDates, 'value=""') === 2,
     'page-add date metadata controls use the shared theme class');
 
-foreach (['page-add' => $pageAdd, 'page-edit' => (string)file_get_contents($root . '/dashboard/admin/pages/edit.php')] as $label => $source) {
-    $check($usesSharedInput($source, 'sidebar_override')
-        && $usesSharedInput($source, 'meta_description')
-        && str_contains($source, 'class="field-note"'),
-        $label . ' sidebar and metadata fields use shared theme classes');
+foreach (['article', 'page', 'theme'] as $type) {
+    $profile = content_editor_profile($type, 'edit');
+    $markup = content_editor_render_meta($profile, '</textarea><b>Test</b>');
+    $check($usesSharedInput($markup, 'meta_description') && str_contains($markup, 'maxlength="320"')
+        && str_contains($markup, '&lt;/textarea&gt;') && !str_contains($markup, '<b>')
+        && str_contains($markup, 'class="field-note"') === ($type !== 'theme'),
+        "$type uses a bounded, escaped metadata control with profile-specific guidance");
 }
 
 $css = (string)file_get_contents($root . '/public/static/dashboard/css/style.css');

@@ -173,7 +173,7 @@ try {
     $metaDescription = trim((string)($_POST['meta_description'] ?? ''));
     if ($metaDescription !== '') {
         $themeMeta['meta_tags']['description'] = $metaDescription;
-    } else {
+    } elseif (array_key_exists('meta_description', $_POST)) {
         unset($themeMeta['meta_tags']['description']);
         if (empty($themeMeta['meta_tags'])) {
             unset($themeMeta['meta_tags']);

@@ -130,30 +130,10 @@ if ($isReadOnly) {
       </div>
     </div>
 
-    <div class="adam-accordion" id="theme-meta-accordion" data-open="1">
-      <button type="button"
-              class="adam-accordion-toggle"
-              aria-expanded="true"
-              aria-controls="theme-meta-body">
-        <?= svg_ico('cog', '', ['style' => 'width:16px;height:16px;vertical-align:middle;margin-right:4px']) ?> <?=_e('Theme Settings')?>
-        <span class="chevron">▸</span>
-      </button>
-
-      <div class="adam-accordion-body" id="theme-meta-body">
-        <label><?=_e('Title')?> <span class="field-required" aria-hidden="true">*</span><span class="sr-only"> (<?=_e('Required')?>)</span><br>
-          <input type="text" name="title"
-                 value="<?= htmlspecialchars($pref_title, ENT_QUOTES, 'UTF-8') ?>"
-                 class="inpud" required aria-required="true">
-        </label>
-
-        <div class="field-heading field-heading--spaced">
-          <label for="theme-edit-slug"><?=_e('Internal slug (optional)')?></label>
-          <span class="field-help"><button type="button" class="field-help__trigger" aria-label="<?= htmlspecialchars(__('What is a slug?'), ENT_QUOTES, 'UTF-8') ?>" aria-describedby="theme-edit-slug-help" aria-controls="theme-edit-slug-help" aria-expanded="false">?</button><span id="theme-edit-slug-help" class="field-help__tooltip" role="tooltip"><?= htmlspecialchars(__('An internal slug is a stable identifier for this theme partial. The public path below controls its web address.'), ENT_QUOTES, 'UTF-8') ?></span></span>
-        </div>
-        <input type="text" id="theme-edit-slug" name="slug"
-               value="<?= htmlspecialchars($pref_slug, ENT_QUOTES, 'UTF-8') ?>"
-               class="inpud">
-
+    <?php $profile = content_editor_profile('theme', 'edit'); ?>
+    <?= content_editor_render_settings($profile, ['title' => $pref_title, 'slug' => $pref_slug], static function () use (
+        $profile, $pdo, $theme, $pref_public_path, $pref_status, $enable_custom_meta, $isAdmin, $user_id
+    ) { ?>
         <div class="field-heading field-heading--spaced">
           <label for="theme-edit-public-path"><?=_e('Public path (optional)')?></label>
           <span class="field-help"><button type="button" class="field-help__trigger" aria-label="<?= htmlspecialchars(__('What is a public path?'), ENT_QUOTES, 'UTF-8') ?>" aria-describedby="theme-edit-public-path-help" aria-controls="theme-edit-public-path-help" aria-expanded="false">?</button><span id="theme-edit-public-path-help" class="field-help__tooltip" role="tooltip"><?= htmlspecialchars(__('A public path is the web address visitors use for this theme partial. Leave it empty for assignment-only partials.'), ENT_QUOTES, 'UTF-8') ?></span></span>
@@ -165,35 +145,12 @@ if ($isReadOnly) {
           <small class="adam-muted"><?=_e('Changing this path keeps the previous URL as a permanent redirect.')?></small>
         </label>
 
-        <?php if ($enable_custom_meta):
-        $current_meta_desc = '';
-        if (!empty($theme['meta'])) {
-            $pm = is_string($theme['meta']) ? json_decode($theme['meta'], true) : $theme['meta'];
-            if (is_array($pm) && isset($pm['meta_tags']['description'])) {
-                $current_meta_desc = $pm['meta_tags']['description'];
-            }
-        }
-        ?>
-        <label style="margin-top:.6rem;display:block">
-          <?=_e('Meta Description')?><br>
-          <textarea name="meta_description" rows="2" style="width:100%;padding:.4rem;border:1px solid var(--adam-border-2);border-radius:4px;background:var(--adam-card);color:var(--adam-text);font-size:13px;resize:vertical;box-sizing:border-box;margin-top:4px" maxlength="320" placeholder="<?=_e('Custom description for SEO & social share')?>"><?= htmlspecialchars($current_meta_desc, ENT_QUOTES, 'UTF-8') ?></textarea>
-        </label>
+        <?php if ($enable_custom_meta): ?>
+        <?= content_editor_render_meta($profile, content_editor_metadata_values($theme['meta'] ?? null)['meta_description']) ?>
         <?php endif; ?>
 
-        <div class="content-publish-row" style="margin-top:.6rem">
-          <label><?=_e('Status')?><br>
-            <select name="status" class="inp">
-              <option value="draft" <?= $pref_status === 'draft' ? 'selected' : '' ?>><?= _e('Draft') ?></option>
-              <option value="published" <?= $pref_status === 'published' ? 'selected' : '' ?>><?= _e('Published') ?></option>
-              <option value="private" <?= $pref_status === 'private' ? 'selected' : '' ?>><?= _e('Private') ?></option>
-              <?php if (content_scheduling_enabled($pdo) && $pref_status !== 'published'): ?><option value="scheduled" <?= $pref_status === 'scheduled' ? 'selected' : '' ?>><?= _e('Scheduled') ?></option><?php endif; ?>
-            </select>
-          </label>
-          <?php if (content_scheduling_enabled($pdo) && $pref_status !== 'published'): ?><label data-content-schedule hidden><?=_e('Publish At')?> (<?= htmlspecialchars(app_timezone_id(), ENT_QUOTES, 'UTF-8') ?>)<br>
-            <input type="datetime-local" name="schedule_at" value="<?= htmlspecialchars(content_schedule_datetime_local($theme['publish_at_utc'] ?? null), ENT_QUOTES, 'UTF-8') ?>" class="inp">
-            <span class="field-note"><?=_e('Required when status is Scheduled. The time must be in the future.')?></span>
-          </label><?php endif; ?>
-        </div>
+        <?= content_editor_render_publish_row($profile, $pref_status, content_schedule_statuses(),
+            content_scheduling_enabled($pdo), content_schedule_datetime_local($theme['publish_at_utc'] ?? null)) ?>
 
         <?php if ($isAdmin): ?>
         <label style="margin-top:.6rem;display:block">
@@ -210,8 +167,7 @@ if ($isReadOnly) {
           </select>
         </label>
         <?php endif; ?>
-      </div>
-    </div>
+    <?php }) ?>
 
     <?php do_action('theme_editor_before_content', $theme, $pdo); ?>
 

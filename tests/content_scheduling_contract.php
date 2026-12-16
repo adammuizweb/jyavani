@@ -16,6 +16,8 @@ if (!function_exists('settings_get')) {
 }
 require_once $root . '/cfg/helpers/content_publication.php';
 require_once $root . '/cfg/helpers/content_scheduler.php';
+require_once $root . '/cfg/helpers/editor_helpers.php';
+function __(string $text): string { return $text; }
 
 $failures = [];
 $checks = 0;
@@ -104,10 +106,27 @@ $check(str_contains($worker, "PHP_SAPI !== 'cli'")
     && str_contains($worker, 'plugin_load_active()')
     && str_contains($worker, 'content_scheduler_publish_due($pdo, $limit)'),
     'scheduler entrypoint is CLI-only, runs Core bootstrap, locks extension lifecycle, and delegates to the bounded worker');
-$check(substr_count($editors, 'name="schedule_at"') === 6
-    && substr_count($editors, "value=\"scheduled\"") === 6
-    && substr_count($editors, 'data-content-schedule hidden') === 6
-    && substr_count($editors, 'content_scheduling_enabled($pdo)') === 12
+foreach (['article', 'page', 'theme'] as $type) {
+    foreach (['add', 'edit'] as $op) {
+        $profile = content_editor_profile($type, $op);
+        $statuses = content_schedule_statuses();
+        $row = content_editor_render_publish_row($profile, 'scheduled', $statuses, true, '2099-01-02T03:04');
+        $check(str_contains($row, 'value="scheduled" selected') && str_contains($row, 'data-content-schedule hidden')
+            && str_contains($row, 'name="schedule_at" value="2099-01-02T03:04"') && str_contains($row, 'Asia/Jakarta'),
+            "$type $op selects the scheduled status with the site time and zone");
+        $disabled = content_editor_render_publish_row($profile, 'draft', $statuses, false);
+        $draft = content_editor_render_publish_row($profile, 'draft', ['draft'], true);
+        $check(!str_contains($disabled, 'value="scheduled"') && !str_contains($disabled, 'name="schedule_at"')
+            && substr_count($draft, '<option ') === 1 && str_contains($draft, 'value="draft" selected')
+            && !str_contains($draft, 'name="schedule_at"'), "$type $op respects site and resource restrictions");
+        $published = content_editor_render_publish_row($profile, 'published', $statuses, true);
+        $check(str_contains($published, 'value="scheduled"') === ($op === 'add')
+            && str_contains($published, 'name="schedule_at"') === ($op === 'add'),
+            "$type $op hides scheduling for an already published item");
+    }
+}
+$check(substr_count($editors, 'content_editor_render_publish_row(') === 6
+    && substr_count($editors, 'content_scheduling_enabled($pdo)') === 6
     && substr_count($editors, 'content_schedule_resolve_for_site(') === 6
     && str_contains($scheduleScript, "status.value === 'scheduled'")
     && str_contains($scheduleScript, 'input.disabled = !scheduled')
@@ -117,11 +136,8 @@ $check(substr_count($editors, 'name="schedule_at"') === 6
     && str_contains($dashboardCss, 'flex:0 0 auto;')
     && str_contains($dashboardCss, '.content-publish-row .inp{width:auto;'),
     'Article, Page, and Theme Content add/edit forms expose schedule status and site-local time input');
-$check(str_contains((string)file_get_contents($root . '/dashboard/admin/posts/edit.php'), "\$currentStatus !== 'published'")
-    && str_contains((string)file_get_contents($root . '/dashboard/admin/pages/edit.php'), "\$status !== 'published'")
-    && str_contains((string)file_get_contents($root . '/dashboard/admin/themes/edit.php'), "\$pref_status !== 'published'")
-    && substr_count($editors, 'content_schedule_transition_error(') >= 6,
-    'published editors hide Scheduled and all save paths reject a forged direct transition');
+$check(substr_count($editors, 'content_schedule_transition_error(') >= 6,
+    'all save paths reject a forged direct transition');
 
 if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $sqlite = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);

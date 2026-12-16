@@ -188,13 +188,6 @@ if (!function_exists('sanitize_author_html')) {
     }
 }
 
-if (!function_exists('parse_dt_jkt')) {
-    function parse_dt_jkt(string $s): ?string {
-        $date = app_parse_site_datetime_local($s);
-        return $date ? app_mysql_datetime($date) : null;
-    }
-}
-
 $errors = [];
 $now = app_now_wall_mysql();
 
@@ -301,14 +294,14 @@ $pc = null;
 $pu = null;
 
 if ($created_at_in !== '') {
-    $pc = parse_dt_jkt($created_at_in);
+    $pc = content_editor_parse_date($created_at_in);
     if ($pc === null) {
         save_error_response(['Format Created At tidak valid.'], $edit_return, 400);
     }
 }
 
 if ($updated_at_in !== '') {
-    $pu = parse_dt_jkt($updated_at_in);
+    $pu = content_editor_parse_date($updated_at_in);
     if ($pu === null) {
         save_error_response(['Format Updated At tidak valid.'], $edit_return, 400);
     }
