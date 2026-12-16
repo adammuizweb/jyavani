@@ -432,6 +432,7 @@ try {
         picker_id: <?= json_encode($mediaPickerId) ?>
       };
 
+      if (!document.dispatchEvent(new CustomEvent('jyavani:media:pick', { cancelable: true, detail }))) return;
       broadcast('media:insert', detail);
       broadcast('file:insert', detail);
 

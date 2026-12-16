@@ -31,6 +31,7 @@
     if (mounted.has(root)) return mounted.get(root);
     const form = root.closest('form');
     const gallery = root.querySelector('.thumb-gallery-btn, #btn-open-media-for-thumb');
+    const edit = root.querySelector('[data-edit-thumbnail]');
     const input = root.querySelector('[name="thumbnail"]');
     const mediaId = root.querySelector('[name="thumbnail_media_id"]');
     const preview = root.querySelector('.thumbnail-preview, #thumbnail-preview');
@@ -59,6 +60,7 @@
       }
       if (gallery.id === 'btn-open-media-for-thumb') window[stateKey] = url ? selected : null;
       clear.hidden = !url;
+      if (edit) edit.hidden = !(window.JyavaniMediaPlacement && form.querySelector('[data-featured-placement]') && url && mediaId.value);
       clear.style.removeProperty('display');
     }
 
@@ -96,11 +98,12 @@
       }, options);
     }
 
-    gallery.addEventListener('click', async () => {
+    async function choose(editing) {
       const request = ++revision;
       try {
         const result = await window.openMediaSelector({
           form,
+          edit: editing ? { id: Number(mediaId.value) } : null,
           context: {
             surface: 'admin.content.editor', consumer, field: 'featured',
             resource_id: form.querySelector('input[name="id"]')?.value || null,
@@ -110,14 +113,20 @@
         if (!result || request !== revision || !root.isConnected) return;
         const media = window.normalizeMedia(result);
         if (media?.url && imageUrl(media.url.trim())) {
-          select({ ...media, url: media.url.trim() });
+          if (editing && Number(media.id) !== Number(mediaId.value)) return;
+          if (!editing) select({ ...media, url: media.url.trim() });
           form.dispatchEvent(new CustomEvent('jyavani:media:featured', { bubbles: true, detail: media }));
         }
       } catch (error) {
         if (request !== revision) return;
         console.error('Thumbnail selector error', error);
-        if (root.dataset.unavailable) preview.textContent = root.dataset.unavailable;
+        if (root.dataset.unavailable) window.NewNotifToast?.show({ type: 'error', message: root.dataset.unavailable });
       }
+    }
+    gallery.addEventListener('click', () => choose(false), options);
+    edit?.addEventListener('click', () => choose(true), options);
+    preview.addEventListener('click', event => {
+      if (edit && !edit.hidden && event.target.matches('img')) choose(true);
     }, options);
 
     form.addEventListener('reset', event => queueMicrotask(() => {

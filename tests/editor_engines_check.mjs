@@ -36,6 +36,7 @@ try {
       }
       await script('js/edit/codemirror.js');
     }
+    await script('components/media-placement/media-placement.js');
     await script('js/editor/core-api.js');
     await script('dashboard/js/unsaved-guard.js');
     await page.evaluate(async variant => {
@@ -61,7 +62,7 @@ try {
           syntax: 'widget', shortcode: 'sample', attribute: 'name', value_pattern: '^[a-z]+$',
           entries: { entry: { title: 'Test link', url: '/admin/?page=example' } }
         }] }
-      } : {};
+      } : { mediaContext: { surface: 'admin.content.editor', consumer: 'post', field: 'content' } };
       const editor = api.mount(root, options);
       check(editor === api.mount(root) && !editor.isDirty(), 'idempotent clean mount');
       check(!!root.querySelector('.CodeMirror') === (variant !== 'quill'), 'CodeMirror instance count');
@@ -91,6 +92,28 @@ try {
         const images = [...root.querySelectorAll('.ql-editor img')];
         check(images.length === 2 && ['a','b'].every((key,i) => images[i].alt === key && images[i].dataset.mediaId === '42'
           && images[i].dataset.mediaUsage === key.repeat(32) && images[i].dataset.mediaSlug === key), 'distinct image placements sharing a URL survive mode changes');
+        let pending;
+        window.openMediaSelector = ({ edit }) => new Promise(resolve => { pending = { edit, resolve }; });
+        images[1].click();
+        check(pending.edit.key === 'b'.repeat(32), 'click targets the occurrence, not the first matching URL');
+        pending.resolve({ ...pending.edit, alt: 'Second', placement: { key: pending.edit.key, slug: 'second' } });
+        await Promise.resolve();
+        const edited = [...root.querySelectorAll('.ql-editor img')];
+        check(edited[0].alt === 'a' && edited[1].alt === 'Second', 'a sibling image remains independent');
+        await editor.setMode('codemirror');
+        editor.setContent(`<section><!-- ${image('b')} -->${image('a')}</section>`);
+        const position = editor.getContent().lastIndexOf('data-media-id');
+        editor.setSelection({ mode: 'codemirror', from: position, to: position });
+        const editButton = root.querySelector('.jy-placement-code-edit');
+        check(!editButton.hidden, 'image action at the code cursor');
+        editButton.click();
+        check(pending.edit.key === 'a'.repeat(32), 'code action skips commented markup');
+        window.NewNotifToast = { show() {} };
+        editor.setContent('<p>New draft</p>');
+        pending.resolve({ remove: true });
+        await Promise.resolve();
+        check(editor.getContent() === '<p>New draft</p>', 'a stale image edit cannot replace a newer draft');
+        await editor.setMode('quill');
       }
       const start = editor.getRevision();
       editor.setContent('<p>Changed</p>');

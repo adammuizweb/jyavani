@@ -15,6 +15,7 @@
   var boundQuill = null;
   var boundCodeMirror = null;
   var boundForm = null;
+  var primaryPlacement = null;
   var boundModeInputs = new WeakSet();
   var readyAnnounced = false;
   var announcedMode = null;
@@ -361,6 +362,18 @@
         if (!mutating) notifyChange(change && change.origin === '+input' ? 'user' : 'api');
       });
     }
+    if (handle) bindPrimaryPlacement();
+  }
+
+  function bindPrimaryPlacement() {
+    const form = resolveForm();
+    if (!window.JyavaniMediaPlacement || !form || !context().canUpdate) return;
+    if (primaryPlacement && primaryPlacement.form === form && primaryPlacement.quill === boundQuill && primaryPlacement.cm === boundCodeMirror) return;
+    primaryPlacement?.destroy?.();
+    const picker = { surface: 'admin.content.editor', field: 'content', resource_id: context().resourceId,
+      consumer: context().resourceType === 'page' ? 'page' : 'post' };
+    primaryPlacement = { form, quill: boundQuill, cm: boundCodeMirror,
+      destroy: window.JyavaniMediaPlacement.bindEditor(handle, form, picker, boundQuill, boundCodeMirror) };
   }
 
   function renderActions() {
@@ -982,6 +995,7 @@
       },
       destroy: function () {
         if (destroyed) return;
+        unbindPlacement?.();
         mountedContent();
         editorBar?.destroy();
         modeInputs.forEach(function (input) { input.removeEventListener('change', handleMountedModeChange); });
@@ -1012,6 +1026,8 @@
       }
     };
 
+    const unbindPlacement = mountContext.canUpdate !== false && options.mediaContext
+      ? window.JyavaniMediaPlacement?.bindEditor(mountedHandle, form, options.mediaContext, quill, codeMirror, options.mediaUrl) : null;
     if (quill) setQuillHtml(currentMode === 'quill' ? initialContent : '');
     if (codeMirror && codeMirror.getValue() !== initialContent) setCodeHtml(initialContent);
     // Account for the editor's normalized representation (notably an empty Quill paragraph).
@@ -1086,6 +1102,7 @@
     }
     if (form !== boundForm) {
       boundForm = form;
+      bindPrimaryPlacement();
       form.addEventListener('submit', sync, true);
     }
     form.querySelectorAll('input[name="editor_mode"]').forEach(function (input) {

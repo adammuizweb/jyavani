@@ -589,7 +589,7 @@ if (!empty($errors) && function_exists('adiwira_bootstrap_toasts_script')) {
 </script>
 
 <script src="/static/js/add/modal-helpers.js"></script>
-<script src="/static/js/add/media-selector.js"></script>
+<script src="/static/js/add/media-selector.js?v=<?= (int)filemtime(PUBLIC_PATH . '/static/js/add/media-selector.js') ?>"></script>
 <script src="/static/js/add/file-selector.js"></script>
 <script>window.QUILL_PLACEHOLDER = <?= json_encode(__('Write article content here...')) ?>;</script>
 <script src="/static/js/edit/codemirror.js?v=<?= (int)(@filemtime(PUBLIC_PATH . '/static/js/edit/codemirror.js') ?: 0) ?>"></script>

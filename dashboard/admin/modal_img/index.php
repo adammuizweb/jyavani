@@ -15,6 +15,19 @@ if (function_exists('adiwira_is_navigate_request') && adiwira_is_navigate_reques
 $embedded = isset($_GET['embedded']) && (($_GET['embedded'] === '1') || ($_GET['embedded'] === 'true'));
 $mediaContext = media_picker_context_from_request($_GET, ['surface' => 'admin.media.modal']);
 $mediaPickerId = media_picker_id_from_request($_GET);
+$placement = $mediaPickerId !== null && ($_GET['media_placement'] ?? '') === '1'
+    && $mediaContext['selection_mode'] === 'review'
+    && in_array($mediaContext['field'], ['content', 'featured'], true);
+$editMedia = null;
+if ($placement && isset($_GET['media_edit_id'])) {
+    $id = filter_var($_GET['media_edit_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $row = $id ? media_load_live($pdo, $id) : null;
+    if (!$row || !media_user_can_read($pdo, (int)$uid, $row) || media_client_url($row, false) === null) {
+        http_response_code(404);
+        exit;
+    }
+    $editMedia = media_filter_data($pdo, $row, $mediaContext, false);
+}
 
 $csrfToken = '';
 try { if (function_exists('csrf_token')) $csrfToken = (string)csrf_token(); } catch (Throwable $e) { $csrfToken = ''; }
@@ -39,6 +52,8 @@ if (!$embedded):
 <body class="ad-body">
 <?php endif; ?>
 
+<?php if ($placement) include __DIR__ . '/placement.php'; ?>
+<?php if ($editMedia === null): ?>
 <div id="mdlib-root" data-media-context="<?= htmlspecialchars(json_encode($mediaContext, JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8') ?>">
   <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
 
@@ -334,6 +349,7 @@ document.addEventListener('click', function(ev){
 })();
 </script>
 
+<?php endif; ?>
 <?php if (!$embedded): ?>
 </body>
 </html>

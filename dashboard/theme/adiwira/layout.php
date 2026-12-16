@@ -108,7 +108,9 @@ if ($faviconUrl !== ''): ?>
   $editorEngines = content_editor_page_engines($dashboardPage, $dashboardAssets['js'] ?? [],
       $routePlugin !== null && !isset($routeManifest['dependencies']['editor_routes']));
   if (in_array('quill', $editorEngines, true)):
-?>
+  ?>
+  <link rel="stylesheet" href="/static/components/media-placement/media-placement.css?v=<?= (int)@filemtime(PUBLIC_PATH . '/static/components/media-placement/media-placement.css') ?>">
+  <script src="/static/components/media-placement/media-placement.js?v=<?= (int)@filemtime(PUBLIC_PATH . '/static/components/media-placement/media-placement.js') ?>"></script>
   <!-- quill -->
   <link href="/static/vendor/quill/quill.snow.css" rel="stylesheet">
   <script src="/static/vendor/quill/quill.min.js"></script>
@@ -285,6 +287,9 @@ window.newNotifToastI18n = <?= json_encode([
     'close' => __('Close notification'),
 ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 window.jyavaniEditorI18n = <?= json_encode([
+    'editImage' => __('Edit image'),
+    'imageConflict' => __('Content changed. Reopen the image options.'),
+    'imageUnavailable' => __('Media not found'),
     'switchRich' => __('Switch to Quill'),
     'lossy' => __('Quill cannot preserve all of this markup. Switch and remove unsupported markup?'),
     'info' => __('Information'),

@@ -437,8 +437,9 @@ function media_upload_has_persistent_fields(array $input): bool
 
 function media_picker_placement_only(array $context, PDO $pdo): bool
 {
-    return ($context['selection_mode'] ?? '') === 'review'
-        && apply_filters('media_picker_placement_only', false, $context, $pdo) === true;
+    if (($context['selection_mode'] ?? '') !== 'review') return false;
+    if (($context['surface'] ?? '') === 'admin.content.editor' && ($context['field'] ?? '') === 'content') return true;
+    return apply_filters('media_picker_placement_only', false, $context, $pdo) === true;
 }
 
 function media_load_live(PDO $pdo, int $id, bool $forUpdate = false): ?array

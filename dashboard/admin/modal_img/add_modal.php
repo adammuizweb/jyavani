@@ -334,7 +334,7 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
           const choice = draft ? { ...media, uploadDraft: draft } : media;
           const advance = autoReview && single && dropzone.isConnected && media.visibility === 'public'
             && media.storage_disk === 'public' && media.access_scope === 'public';
-          if (!advance) showThumb(media.url || data.url || '', choice);
+          if (!advance || <?= json_encode(!empty($placement)) ?>) showThumb(media.url || data.url || '', choice);
 
           if (data.duplicate && !placementOnly) {
             uiToast('info', <?= json_encode(__('Existing media found')) ?>, data.message || <?= json_encode(__('This image already exists. You can reuse the existing media.')) ?>, 4000);
@@ -491,6 +491,7 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
 
   function useMedia(media) {
     const detail = Object.assign({}, media || {}, { context: <?= json_encode($mediaContext, JSON_UNESCAPED_SLASHES) ?> });
+    if (!document.dispatchEvent(new CustomEvent('jyavani:media:pick', { cancelable: true, detail: { ...detail, picker_id: mediaPickerId } }))) return;
     broadcast('media:insert', detail);
     try {
       if (window.parent && window.parent !== window && typeof window.parent.adamModalClose === 'function') window.parent.adamModalClose();

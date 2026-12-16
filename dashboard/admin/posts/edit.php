@@ -321,7 +321,7 @@ $chosenMode = (string)($_POST['editor_mode'] ?? '');
 
 <!-- pakai helper modal + selector yang sudah terbukti jalan di halaman add -->
 <script src="/static/js/add/modal-helpers.js"></script>
-<script src="/static/js/add/media-selector.js"></script>
+<script src="/static/js/add/media-selector.js?v=<?= (int)filemtime(PUBLIC_PATH . '/static/js/add/media-selector.js') ?>"></script>
 <script src="/static/js/add/file-selector.js"></script>
 
 <!-- editor spesifik edit tetap -->

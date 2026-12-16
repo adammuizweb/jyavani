@@ -75,6 +75,7 @@ function content_editor_render_thumbnail(array $profile, array $values, bool $al
          data-unavailable="<?= content_editor_escape(__('Media selector not available yet.')) ?>">
       <div id="<?= $prefix ?>thumbnail-label"><?= content_editor_escape(__('Thumbnail')) ?></div>
       <div class="thumb-row">
+        <button type="button" class="btn jy-placement-featured" data-edit-thumbnail hidden><?= content_editor_escape(__('Edit image')) ?></button>
         <input type="<?= $allowUrl ? 'text' : 'hidden' ?>" id="<?= $prefix ?>thumbnail-input" name="thumbnail" value="<?= content_editor_escape($url) ?>"
                <?php if ($allowUrl): ?>class="inpud" aria-label="<?= content_editor_escape(__('Thumbnail URL')) ?>" placeholder="<?= content_editor_escape(__('Thumbnail URL')) ?>" hidden<?php endif; ?>>
         <input type="hidden" id="<?= $prefix ?>thumbnail-media-id-input" name="thumbnail_media_id" value="<?= $mediaId ?: '' ?>">
