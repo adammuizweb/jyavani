@@ -107,10 +107,12 @@ if ($faviconUrl !== ''): ?>
   $routeManifest = $routePlugin && function_exists('plugin_manifest') ? plugin_manifest($routePlugin['plugin']) : null;
   $editorEngines = content_editor_page_engines($dashboardPage, $dashboardAssets['js'] ?? [],
       $routePlugin !== null && !isset($routeManifest['dependencies']['editor_routes']));
-  if (in_array('quill', $editorEngines, true)):
+  if ($editorEngines):
   ?>
   <link rel="stylesheet" href="/static/components/media-placement/media-placement.css?v=<?= (int)@filemtime(PUBLIC_PATH . '/static/components/media-placement/media-placement.css') ?>">
   <script src="/static/components/media-placement/media-placement.js?v=<?= (int)@filemtime(PUBLIC_PATH . '/static/components/media-placement/media-placement.js') ?>"></script>
+<?php endif; ?>
+<?php if (in_array('quill', $editorEngines, true)): ?>
   <!-- quill -->
   <link href="/static/vendor/quill/quill.snow.css" rel="stylesheet">
   <script src="/static/vendor/quill/quill.min.js"></script>
@@ -290,6 +292,7 @@ window.newNotifToastI18n = <?= json_encode([
 window.jyavaniEditorI18n = <?= json_encode([
     'editImage' => __('Edit image'),
     'contentImages' => __('Images in this content'),
+    'noContentImages' => __('Images will appear here when you insert them.'),
     'copiedUrl' => __('URL copied successfully.'),
     'imageConflict' => __('Content changed. Reopen the image options.'),
     'imageUnavailable' => __('Media not found'),
@@ -334,6 +337,9 @@ window.adiwiraUnsavedI18n = <?= json_encode([
 
 <?php
 foreach ($dashboardAssets['js'] ?? [] as $js_url) {
+    if ($js_url === '/static/js/editor/core-api.js') {
+        $js_url .= '?v=' . (int)filemtime(PUBLIC_PATH . $js_url);
+    }
     echo '<script src="' . htmlspecialchars($js_url, ENT_QUOTES, 'UTF-8') . '"></script>' . PHP_EOL;
 }
 ?>

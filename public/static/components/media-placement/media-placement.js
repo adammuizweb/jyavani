@@ -102,7 +102,7 @@
       const template = document.createElement('template');
       template.innerHTML = match[0];
       const image = template.content.querySelector(editable);
-      if (!image) continue;
+      if (!image?.getAttribute('src')?.trim()) continue;
       const start = match.index;
       const end = start + match[0].length;
       const caption = html.slice(end).match(/^\s*<figcaption>([^<]*)<\/figcaption>/i);
@@ -150,7 +150,7 @@
     return { start, end, text };
   }
 
-  function bindEditor(editor, form, context, quill, cm, url) {
+  function bindEditor(editor, form, context, quill, cm, url, root) {
     if (!form || !editor || !context || context.field !== 'content' || !['post','page'].includes(context.consumer)) return;
     const events = new AbortController();
     const options = { signal: events.signal };
@@ -188,52 +188,80 @@
         if (!event.target.matches(editable) || editor.getMode() !== 'quill' || !quill.isEnabled()) return;
         event.preventDefault();
         const html = editor.getContent();
-        const index = Array.from(quill.root.querySelectorAll(editable)).indexOf(event.target);
+        const index = Array.from(quill.root.querySelectorAll(editable)).filter(img => img.getAttribute('src').trim()).indexOf(event.target);
         const range = Array.from(images(html))[index];
         if (range && range.image.dataset.mediaId === event.target.dataset.mediaId && range.image.getAttribute('src') === event.target.getAttribute('src')) editImage(range, html);
       }, { ...options, capture: true });
     }
     // A second, keyboard-accessible entry point for long drafts and tiny images.
     // Keep controls outside the editable HTML and resolve each occurrence afresh.
-    const workspace = (quill?.root || cm?.getWrapperElement())?.closest('[data-primary-editor], [data-jyavani-editor-mount]');
+    const workspace = root || (quill?.root || cm?.getWrapperElement())?.closest('[data-primary-editor], [data-jyavani-editor-mount]');
     const menu = document.createElement('details');
     menu.className = 'jy-placement-list';
     const summary = document.createElement('summary');
+    summary.setAttribute('aria-live', 'polite');
     const list = document.createElement('div');
     menu.append(summary, list);
     workspace?.append(menu);
-    let refreshTimer;
+    let frame = 0;
+    let previousCount = null;
+    let listedHtml = null;
+    let items = [];
     function refreshList() {
-      if (!menu.isConnected) return;
+      if (events.signal.aborted) return;
       const mode = editor.getMode();
-      const html = mode === 'quill' || mode === 'codemirror' ? editor.getContent() : '';
-      const items = Array.from(images(html));
-      menu.hidden = !items.length;
-      summary.textContent = `${labels().contentImages} (${items.length})`;
-      list.replaceChildren();
+      menu.hidden = mode !== 'quill' && mode !== 'codemirror';
+      if (menu.hidden) return;
+      const html = editor.getContent();
+      if (html !== listedHtml) {
+        items = Array.from(images(html));
+        listedHtml = html;
+      }
+      if (items.length !== previousCount) {
+        summary.textContent = `${labels().contentImages} (${items.length})`;
+        if (previousCount === 0 && items.length) menu.open = true;
+        previousCount = items.length;
+      }
+      if (!items.length) {
+        if (!list.querySelector('small')) {
+          const empty = document.createElement('small');
+          empty.textContent = labels().noContentImages;
+          list.replaceChildren(empty);
+        }
+        return;
+      }
+      list.querySelector('small')?.remove();
+      while (list.childElementCount > items.length) list.lastElementChild.remove();
       if (!menu.open) return;
       items.forEach((range, index) => {
         const img = range.image;
-        const action = document.createElement('button');
-        action.type = 'button';
-        action.className = 'btn';
+        let action = list.children[index];
+        if (!action) {
+          action = document.createElement('button');
+          action.type = 'button';
+          action.className = 'btn';
+          action.onclick = () => {
+            if (listedHtml !== editor.getContent()) return refreshList();
+            editImage(items[index], listedHtml);
+          };
+          list.appendChild(action);
+        }
         const name = img.alt || img.title || img.getAttribute('src').split(/[?#]/)[0].split('/').filter(Boolean).pop() || '';
-        action.textContent = `${labels().editImage} ${index + 1} · ${name}`;
-        action.onclick = () => {
-          if (html !== editor.getContent()) return refreshList();
-          editImage(range, html);
-        };
-        list.append(action);
+        const text = `${labels().editImage} ${index + 1} · ${name}`;
+        if (action.textContent !== text) action.textContent = text;
       });
     }
-    function scheduleRefresh(event) {
-      if (event.detail?.editor !== editor) return;
-      clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(refreshList, 150);
+    // Read after the engine finishes applying the edit, even when an adapter
+    // stops DOM event propagation. Keep one pending refresh per editor.
+    function scheduleRefresh() {
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; refreshList(); });
     }
     menu.addEventListener('toggle', refreshList, options);
-    document.addEventListener('jyavani:editor:change', scheduleRefresh, options);
-    document.addEventListener('jyavani:editor:modechange', scheduleRefresh, options);
+    const offChange = editor.on('change', scheduleRefresh);
+    const offMode = editor.on('modechange', scheduleRefresh);
+    form.addEventListener('reset', () => setTimeout(() => {
+      if (!events.signal.aborted) scheduleRefresh();
+    }, 0), options);
     refreshList();
     let clearCode = () => {};
     if (cm) {
@@ -284,7 +312,9 @@
     }
     return () => {
       events.abort();
-      clearTimeout(refreshTimer);
+      offChange();
+      offMode();
+      cancelAnimationFrame(frame);
       menu.remove();
       quill?.root.classList.remove('jy-placement-enabled');
       clearCode();

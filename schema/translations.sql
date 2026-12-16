@@ -5423,6 +5423,8 @@ INSERT IGNORE INTO `ui_translations` (`scope`, `source`, `value`, `locale`) VALU
 ('default', 'Edit image', 'Bild bearbeiten', 'de'),
 ('default', 'Images in this content', 'Gambar dalam konten', 'id'),
 ('default', 'Images in this content', 'Bilder in diesem Inhalt', 'de'),
+('default', 'Images will appear here when you insert them.', 'Gambar yang kamu sisipkan akan muncul di sini.', 'id'),
+('default', 'Images will appear here when you insert them.', 'Eingefügte Bilder erscheinen hier.', 'de'),
 ('default', 'Changes apply only to this image in this content.', 'Perubahan hanya berlaku untuk gambar ini di konten ini.', 'id'),
 ('default', 'Changes apply only to this image in this content.', 'Änderungen gelten nur für dieses Bild in diesem Inhalt.', 'de'),
 ('default', 'Image details', 'Detail Gambar', 'id'),

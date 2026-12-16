@@ -62,7 +62,7 @@ try {
           syntax: 'widget', shortcode: 'sample', attribute: 'name', value_pattern: '^[a-z]+$',
           entries: { entry: { title: 'Test link', url: '/admin/?page=example' } }
         }] }
-      } : { mediaContext: { surface: 'admin.content.editor', consumer: 'post', field: 'content' } };
+      } : { mediaContext: { surface: 'admin.content.translation', consumer: 'post', field: 'content', content_locale: 'id' } };
       const editor = api.mount(root, options);
       check(editor === api.mount(root) && !editor.isDirty(), 'idempotent clean mount');
       check(!!root.querySelector('.CodeMirror') === (variant !== 'quill'), 'CodeMirror instance count');
@@ -85,8 +85,15 @@ try {
         await editor.setMode('quill');
         check(editor.getContent().includes('Hello'), 'code to rich');
         const image = key => `<img src="/shared.jpg" alt="${key}" data-media-id="42" data-media-usage="${key.repeat(32)}" data-media-slug="${key}">`;
+        const menu = root.querySelector('.jy-placement-list');
+        const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+        check(!menu.hidden && menu.querySelector('summary').textContent.endsWith('(0)'), 'empty translation shows the image list');
         editor.setContent(`<p>${image('a')}</p>`);
+        await frame();
+        check(menu.open && menu.querySelectorAll('button').length === 1, 'first insertion opens the list without reloading');
         editor.insert(image('b'), { range: { mode:'quill', from:1, to:1 } });
+        await frame();
+        check(menu.querySelectorAll('button').length === 2, 'a second occurrence appears before switching modes or saving');
         await editor.setMode('codemirror');
         await editor.setMode('quill');
         const images = [...root.querySelectorAll('.ql-editor img')];
@@ -109,9 +116,8 @@ try {
         const recovered = root.querySelector('.ql-editor img');
         check(recovered.dataset.mediaId === '72' && recovered.dataset.mediaSlug === 'books' && recovered.alt === 'Book'
           && root.querySelectorAll('.ql-editor img')[1].alt === 'a', 'confirmed legacy placement gains identity without changing another image');
-        const menu = root.querySelector('.jy-placement-list');
         menu.open = true;
-        await new Promise(resolve => setTimeout(resolve, 25));
+        await frame();
         check(menu.querySelectorAll('button').length === 2, 'image list contains the two current placements');
         menu.querySelectorAll('button')[1].click();
         check(pending.edit.key === 'a'.repeat(32), 'list selects a specific placement');
@@ -129,7 +135,8 @@ try {
         window.NewNotifToast = { show() {} };
         editor.setContent('<p>New draft</p>');
         pending.resolve({ remove: true });
-        await Promise.resolve();
+        await frame();
+        check(!menu.hidden && !menu.querySelector('button') && menu.querySelector('summary').textContent.endsWith('(0)'), 'removing the last image clears the count and actions');
         check(editor.getContent() === '<p>New draft</p>', 'a stale image edit cannot replace a newer draft');
         await editor.setMode('quill');
       }

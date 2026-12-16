@@ -136,6 +136,9 @@ require_once $root . '/cfg/helpers/time_helpers.php';
 function __(string $text): string { return $text; }
 foreach ($completeChoiceSurfaces as $label => $path) {
     $source = (string)file_get_contents($root . '/' . $path);
+    if (str_contains($source, 'media_detail_library_fields(')) {
+        $source .= file_get_contents($root . '/cfg/helpers/media_detail.php');
+    }
     // The mode inputs and date choices live in shared renderers, not the page templates.
     if (preg_match('~^dashboard/admin/(posts|pages)/(add|edit)\.php$~', $path, $parts)) {
         $profile = content_editor_profile($parts[1] === 'pages' ? 'page' : 'article', $parts[2]);

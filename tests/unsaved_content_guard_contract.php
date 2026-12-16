@@ -290,9 +290,10 @@ $mediaModal = (string)file_get_contents($root . '/dashboard/admin/modal_img/sing
 $fileModal = (string)file_get_contents($root . '/dashboard/admin/modal_file/single_modal.php');
 $fileSingle = (string)file_get_contents($root . '/dashboard/admin/file/single.php');
 $modalHelpers = (string)file_get_contents($root . '/public/static/js/add/modal-helpers.js');
-$check(str_contains($mediaIndex, 'guard.capture(form)') && str_contains($mediaIndex, 'guard.markSaved(submittedSnapshot, null, form)')
+$mediaSave = (string)file_get_contents($root . '/public/static/components/media-detail/media-detail.js');
+$check(str_contains($mediaIndex, 'JyavaniMediaDetail.save(') && str_contains($mediaModal, 'JyavaniMediaDetail.save(')
+    && str_contains($mediaSave, 'guard?.capture(form)') && str_contains($mediaSave, 'guard?.markSaved(submittedSnapshot, null, form)')
     && str_contains($fileIndex, 'guard.capture(form)') && str_contains($fileIndex, 'guard.markSaved(submittedSnapshot, null, form)')
-    && str_contains($mediaModal, 'guard.capture(form)') && str_contains($mediaModal, 'guard.markSaved(submittedSnapshot, null, form)')
     && str_contains($fileModal, 'guard.capture(form)') && str_contains($fileModal, 'guard.markSaved(submittedSnapshot, null, form)')
     && str_contains($fileSingle, 'guard.capture(form)') && str_contains($fileSingle, 'guard.markSaved(submittedSnapshot, null, form)'),
     'Media and File single AJAX saves rebase the submitted form while preserving newer edits');

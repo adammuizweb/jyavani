@@ -12,17 +12,11 @@ if (!defined('DASHBOARD_CONTEXT') && !defined('ADAM_THEME')) {
     }
 }
 
-if (!isset($pdo)) {
-    require_once __DIR__ . '/../_guard.php';
-}
-
-if (!isset($uid) || !isset($role)) {
-    [$uid, $role] = adiwira_require_editorial($pdo, false);
-}
+[$uid, $role] = adiwira_require_editorial($pdo, false);
 
 $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 if ($id <= 0) {
-    echo '<div>Invalid ID</div>';
+    echo '<div>' . e(__('Invalid ID')) . '</div>';
     exit;
 }
 
@@ -34,103 +28,34 @@ if (!$r) {
     exit;
 }
 
-if (!function_exists('mdlib_has_column')) {
-    function mdlib_has_column(PDO $pdo, string $column): bool
-    {
-        try {
-            $st = $pdo->prepare("SELECT {$column} FROM media LIMIT 0");
-            $st->execute();
-            return true;
-        } catch (Throwable $e) {
-            return false;
-        }
-    }
-}
-$hasVisibility = mdlib_has_column($pdo, 'visibility');
-
-$proto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-$host  = $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? '');
-$baseUrl = rtrim($proto . '://' . $host, '/');
-
-$rawUrl = (string)($r['url'] ?? '');
-$visibility = $hasVisibility ? (strtolower((string)($r['visibility'] ?? 'public')) ?: 'public') : 'public';
-$storageDisk = $hasVisibility ? (strtolower((string)($r['storage_disk'] ?? 'public')) ?: 'public') : 'public';
-$accessScope = $hasVisibility ? (strtolower((string)($r['access_scope'] ?? 'public')) ?: 'public') : 'public';
-$isDownloadable = $hasVisibility ? (int)($r['is_downloadable'] ?? 1) : 1;
-$showAccessScope = !($visibility === 'public' && $accessScope === 'public');
-
+require_once dirname(__DIR__, 3) . '/cfg/helpers/media_detail.php';
 $mediaContext = media_picker_context_from_request($_GET, ['surface' => 'admin.media.modal.detail']);
 $mediaPickerId = media_picker_id_from_request($_GET);
 $reviewMode = $mediaContext['selection_mode'] === 'review';
 $mediaData = media_filter_data($pdo, $r, $mediaContext, true);
 $clientUrl = (string)($mediaData['url'] ?? '');
-$url = $clientUrl;
+$url = media_detail_absolute_url($clientUrl, $pdo);
 $detailActionContext = asset_detail_action_context('media', 'admin.media.modal.detail', $r, $clientUrl, (int)$uid);
 $detailActions = asset_detail_actions_render($pdo, $detailActionContext);
 
-if ($url !== '' && str_starts_with($url, '//')) {
-    $url = $proto . ':' . $url;
-} elseif ($url !== '' && !preg_match('#^https?://#i', $url)) {
-    if (substr($url, 0, 1) === '/') $url = $baseUrl . $url;
-    else $url = $baseUrl . '/' . ltrim($url, '/');
-}
 $copyUrl = $url;
 
-$csrfToken = '';
-try {
-    if (function_exists('csrf_token')) {
-        $csrfToken = (string) csrf_token();
-    }
-} catch (Throwable $e) {
-    $csrfToken = '';
-}
-
-$linkUrlValue = (string)($r['link_url'] ?? '');
-$linkTargetValue = (string)($r['link_target'] ?? '');
-
-if (!function_exists('modalimg_human_filesize')) {
-    function modalimg_human_filesize($bytes, $decimals = 1) {
-        $bytes = (int) $bytes;
-        if ($bytes <= 0) return '0 B';
-        $units = ['B','KB','MB','GB','TB'];
-        $i = floor(log(max(1, $bytes), 1024));
-        $i = min($i, count($units) - 1);
-        return sprintf("%.{$decimals}f %s", $bytes / pow(1024, $i), $units[$i]);
-    }
-}
+$csrfToken = csrf_token();
 ?>
 <div class="mdlib-media-wrap asset-detail asset-detail--modal">
   <div class="mdlib-media-left">
-    <div class="mdlib-img-frame" title="<?= htmlspecialchars((string)($r['filename'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
-      <img src="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars((string)($mediaData['alt'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
-    </div>
-
-    <div class="mdlib-meta-row">
-      <div><strong><?=_e('Filename:')?></strong> <?= htmlspecialchars((string)($r['filename'] ?? ''), ENT_QUOTES, 'UTF-8') ?></div>
-      <div><strong><?=_e('MIME:')?></strong> <?= htmlspecialchars((string)($r['mime'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></div>
-      <div><strong><?=_e('Size:')?></strong> <?= htmlspecialchars(modalimg_human_filesize((int)($r['size'] ?? 0)), ENT_QUOTES, 'UTF-8') ?></div>
-      <?php if (!empty($r['width']) || !empty($r['height'])): ?>
-        <div><strong><?=_e('Dim:')?></strong> <?= (int)$r['width'] ?> × <?= (int)$r['height'] ?></div>
-      <?php endif; ?>
-      <?php if ($hasVisibility): ?>
-        <div><strong><?=_e('Visibility:')?></strong> <?= htmlspecialchars(strtoupper($visibility), ENT_QUOTES, 'UTF-8') ?></div>
-        <?php if ($showAccessScope): ?>
-          <div><strong><?=_e('Scope:')?></strong> <?= htmlspecialchars(content_access_scope_label($accessScope), ENT_QUOTES, 'UTF-8') ?></div>
-        <?php endif; ?>
-      <?php endif; ?>
-      <div class="mdlib-meta-time"><?=_e('Uploaded:')?> <?= htmlspecialchars((string)($r['created_at'] ?? ''), ENT_QUOTES, 'UTF-8') ?></div>
-    </div>
+    <?php media_detail_preview($r, $mediaData, true); ?>
   </div>
 
   <div class="mdlib-media-right">
-    <form id="mdlib-media-edit-form" data-unsaved-guard>
+    <form id="mdlib-media-edit-form" data-media-detail="library" data-media-id="<?= (int)$r['id'] ?>" data-unsaved-guard>
       <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
       <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
       <?php foreach ($mediaContext as $key => $value): if ($key === 'schema' || $value === null) continue; ?>
         <input type="hidden" name="media_<?= htmlspecialchars($key, ENT_QUOTES, 'UTF-8') ?>" value="<?= htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8') ?>">
       <?php endforeach; ?>
 
-      <div class="asset-detail-kicker"><?=_e('Media')?> / <?=_e('Details')?></div>
+      <div class="asset-detail-kicker"><?=_e('Media Library')?> / <?=_e('Details')?></div>
       <div class="asset-detail-title"><?= htmlspecialchars((string)($mediaData['title'] ?: $r['filename']), ENT_QUOTES, 'UTF-8') ?></div>
       <div class="asset-detail-subtitle"><?= htmlspecialchars((string)($r['filename'] ?? ''), ENT_QUOTES, 'UTF-8') ?></div>
       <div class="asset-detail-actions">
@@ -146,79 +71,20 @@ if (!function_exists('modalimg_human_filesize')) {
 
       <div class="asset-detail-form">
 
-      <div class="mdlib-field">
-        <label for="mdlib-field-title"><?=_e('Title')?></label>
-        <input id="mdlib-field-title" type="text" name="title" value="<?= htmlspecialchars((string)($r['title'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
-      </div>
-      <div class="mdlib-field">
-        <label for="mdlib-field-alt"><?=_e('Alt')?></label>
-        <input id="mdlib-field-alt" type="text" name="alt" value="<?= htmlspecialchars((string)($r['alt'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
-      </div>
+        <?php media_detail_library_fields($r, true); ?>
 
-      <div class="mdlib-field">
-        <label for="mdlib-field-caption"><?=_e('Caption')?></label>
-        <textarea id="mdlib-field-caption" name="caption"><?= htmlspecialchars((string)($r['caption'] ?? ''), ENT_QUOTES, 'UTF-8') ?></textarea>
-      </div>
-
-      <div class="mdlib-field">
-        <label for="mdlib-field-credit"><?=_e('Credit')?></label>
-        <input id="mdlib-field-credit" type="text" name="credit" value="<?= htmlspecialchars((string)($r['credit'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="<?=_e('Photographer Name — Source / License')?>">
-      </div>
-
-      <div class="mdlib-field">
-        <label for="mdlib-field-target-url"><?=_e('Target URL')?></label>
-        <input id="mdlib-field-target-url" type="text" name="target_url" value="<?= htmlspecialchars($linkUrlValue, ENT_QUOTES, 'UTF-8') ?>" placeholder="https://example.com/page">
-      </div>
-
-      <div class="mdlib-field">
-        <label for="mdlib-field-target-attr"><?=_e('Open behavior')?></label>
-        <select id="mdlib-field-target-attr" class="mdlib-select" name="target_attribute">
-          <option value="" <?= $linkTargetValue === '' ? 'selected' : '' ?>><?=_e('Default')?></option>
-          <option value="_self" <?= $linkTargetValue === '_self' ? 'selected' : '' ?>><?=_e('Open in same tab (_self)')?></option>
-          <option value="_blank" <?= $linkTargetValue === '_blank' ? 'selected' : '' ?>><?=_e('Open in new tab (_blank)')?></option>
-          <option value="_parent" <?= $linkTargetValue === '_parent' ? 'selected' : '' ?>><?=_e('_parent')?></option>
-          <option value="_top" <?= $linkTargetValue === '_top' ? 'selected' : '' ?>><?=_e('_top')?></option>
-        </select>
-      </div>
-
-      <?php if ($hasVisibility): ?>
-      <div class="mdlib-field">
-        <?php if ($visibility === 'public'): ?>
-          <div class="field-heading">
-            <span id="mdlib-media-public-scope-label" class="asset-scope-label"><?=_e('Access Scope')?></span>
-            <span class="field-help"><button type="button" class="field-help__trigger" aria-label="<?= htmlspecialchars(__('Access Scope'), ENT_QUOTES, 'UTF-8') ?>" aria-describedby="mdlib-media-public-scope-help" aria-controls="mdlib-media-public-scope-help" aria-expanded="false">?</button><span id="mdlib-media-public-scope-help" class="field-help__tooltip" role="tooltip"><?= htmlspecialchars(__('Public media always has public access scope. For private, re-upload in Private mode.'), ENT_QUOTES, 'UTF-8') ?></span></span>
+        <div class="mdlib-field">
+          <label for="mdlib-media-url"><?=_e('File URL (read-only)')?></label>
+          <div class="mdlib-urlrow">
+            <input type="text" data-media-url id="mdlib-media-url" class="mdlib-url" readonly value="<?= htmlspecialchars($copyUrl, ENT_QUOTES, 'UTF-8') ?>">
+            <button type="button" class="mdlib-btn-copy" data-action="copy-url"><?=_e('Copy')?></button>
           </div>
-          <input type="hidden" name="access_scope" value="public">
-          <div class="asset-scope-readonly" role="textbox" aria-readonly="true" aria-labelledby="mdlib-media-public-scope-label" aria-describedby="mdlib-media-public-scope-help"><?=_e('Public')?></div>
-        <?php else: ?>
-          <label for="mdlib-field-access-scope"><?=_e('Access Scope')?></label>
-          <select id="mdlib-field-access-scope" class="mdlib-select" name="access_scope">
-            <option value="editorial" <?= in_array($accessScope, ['editorial','employee','both','public'], true) ? 'selected' : '' ?>><?=_e('Content Team')?></option>
-            <option value="admin" <?= $accessScope === 'admin' ? 'selected' : '' ?>><?=_e('Administrator')?></option>
-          </select>
-        <?php endif; ?>
-      </div>
-
-      <div class="mdlib-field">
-        <label class="mdlib-checkline">
-          <input type="checkbox" class="adam-choice" name="is_downloadable" value="1" <?= $isDownloadable ? 'checked' : '' ?>>
-          <?=_e('Downloadable')?>
-        </label>
-      </div>
-      <?php endif; ?>
-
-      <div class="mdlib-field">
-        <label><?=_e('File URL (read-only)')?></label>
-        <div class="mdlib-urlrow">
-          <input type="text" id="mdlib-media-url" class="mdlib-url" readonly value="<?= htmlspecialchars($copyUrl, ENT_QUOTES, 'UTF-8') ?>">
-          <button type="button" class="mdlib-btn-copy" data-action="copy-url"><?=_e('Copy')?></button>
         </div>
-      </div>
       </div>
       <?php do_action('media_admin_detail_after_fields', $r, $mediaData, $mediaContext, $pdo); ?>
       <?php if ($reviewMode): ?></details><?php endif; ?>
 
-      <input type="hidden" name="url" value="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>">
+      <input type="hidden" data-unsaved-guard-ignore name="url" value="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>">
 
       <div class="mdlib-actions">
         <button type="button" class="mdlib-btn" id="mdlib-back-btn"><?=_e('← Back to Gallery')?></button>
@@ -229,6 +95,7 @@ if (!function_exists('modalimg_human_filesize')) {
   </div>
 </div>
 
+<script src="/static/components/media-detail/media-detail.js?v=<?= (int)filemtime(PUBLIC_PATH . '/static/components/media-detail/media-detail.js') ?>"></script>
 <script>
 (function(){
   const reviewMode = <?= json_encode($reviewMode) ?>;
@@ -308,50 +175,18 @@ if (!function_exists('modalimg_human_filesize')) {
     });
     if (!ok) return;
 
-    const btn = this;
-    const form = document.getElementById('mdlib-media-edit-form');
-    if (!form) return;
-    const guard = window.ADIWIRA && window.ADIWIRA.unsavedGuard;
-    const submittedSnapshot = guard && typeof guard.capture === 'function' ? guard.capture(form) : null;
-
-    btn.disabled = true;
-
-    const fd = new FormData(form);
-
-    fetch('<?= ADMIN_BASE_PATH ?>/admin/media/save.php', {
-      method: 'POST',
-      credentials: 'include',
-      body: fd
-    })
-      .then(res => res.text().then(t => {
-        let j = null;
-        try { j = t ? JSON.parse(t) : null; } catch(e){}
-        return { ok: res.ok, json: j, text: t, status: res.status };
-      }))
-      .then(resp => {
-        if (!resp.ok || (resp.json && resp.json.ok === false)) {
-          const msg = resp.json && resp.json.error
-            ? resp.json.error
-            : ('HTTP ' + resp.status + ' — ' + (resp.text || ''));
-          throw new Error(msg);
-        }
-
-        const j = resp.json || {};
-        if (guard && typeof guard.markSaved === 'function') guard.markSaved(submittedSnapshot, null, form);
-        uiToast('success', 'Gallery', <?= json_encode(__('Media updated successfully.')) ?>, 2500);
-        broadcast('media:updated', j);
-        if (reviewMode) {
-          const selected = j.media || Object.assign({}, currentMedia, j.updated || {});
-          broadcast('media:insert', Object.assign({}, selected, { context: j.context || mediaContext }));
-        }
-      })
-      .catch(err => {
-        console.error('Save error', err);
-        uiToast('error', 'Gallery', <?= json_encode(__('Save error:')) ?> + ' ' + (err.message || <?= json_encode(__('Failed')) ?>), 6000);
-      })
-      .finally(() => {
-        btn.disabled = false;
-      });
+    try {
+      const j = await window.JyavaniMediaDetail.save(this, '<?= ADMIN_BASE_PATH ?>/admin/media/save.php');
+      if (!j) return;
+      uiToast('success', <?= json_encode(__('Gallery')) ?>, <?= json_encode(__('Media updated successfully.')) ?>, 2500);
+      broadcast('media:updated', j);
+      if (reviewMode && this.isConnected) {
+        const selected = j.media || Object.assign({}, currentMedia, j.updated || {});
+        broadcast('media:insert', Object.assign({}, selected, { context: j.context || mediaContext }));
+      }
+    } catch (error) {
+      uiToast('error', <?= json_encode(__('Gallery')) ?>, <?= json_encode(__('Save error:')) ?> + ' ' + error.message, 6000);
+    }
   });
 
   document.getElementById('mdlib-media-delete-btn')?.addEventListener('click', async function(){
@@ -480,7 +315,7 @@ if (!function_exists('modalimg_human_filesize')) {
     });
   });
 
-  document.querySelector('[data-action="copy-url"]')?.addEventListener('click', function(ev){
+  document.querySelector('#mdlib-media-edit-form [data-action="copy-url"]')?.addEventListener('click', function(ev){
     ev.preventDefault();
 
     const urlEl = document.getElementById('mdlib-media-url');

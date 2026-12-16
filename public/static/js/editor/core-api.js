@@ -373,7 +373,7 @@
     const picker = { surface: 'admin.content.editor', field: 'content', resource_id: context().resourceId,
       consumer: context().resourceType === 'page' ? 'page' : 'post' };
     primaryPlacement = { form, quill: boundQuill, cm: boundCodeMirror,
-      destroy: window.JyavaniMediaPlacement.bindEditor(handle, form, picker, boundQuill, boundCodeMirror) };
+      destroy: window.JyavaniMediaPlacement.bindEditor(handle, form, picker, boundQuill, boundCodeMirror, null, form.querySelector('[data-primary-editor]')) };
   }
 
   function renderActions() {
@@ -1033,7 +1033,7 @@
     suppress = false;
     updateModeUi();
     const unbindPlacement = mountContext.canUpdate !== false && options.mediaContext
-      ? window.JyavaniMediaPlacement?.bindEditor(mountedHandle, form, options.mediaContext, quill, codeMirror, options.mediaUrl) : null;
+      ? window.JyavaniMediaPlacement?.bindEditor(mountedHandle, form, options.mediaContext, quill, codeMirror, options.mediaUrl, root) : null;
     function handleMountedSelectionChange(range) {
       if (!destroyed && range) lastQuillSelection = range;
     }
@@ -1090,6 +1090,7 @@
         getMode: getMode,
         setMode: setMode,
         getContent: getContent,
+        on: on,
         setContent: setContent,
         getSelection: getSelection,
         setSelection: setSelection,

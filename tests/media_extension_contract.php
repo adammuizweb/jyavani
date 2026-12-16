@@ -341,6 +341,7 @@ $check((int)(media_find_authorized_duplicate($auth, str_repeat('a', 64), 10)['id
 
 $detail = (string)file_get_contents($root . '/dashboard/admin/media/single.php');
 $modalDetail = (string)file_get_contents($root . '/dashboard/admin/modal_img/single_modal.php');
+$detailComponent = (string)file_get_contents($root . '/cfg/helpers/media_detail.php');
 $modalIndex = (string)file_get_contents($root . '/dashboard/admin/modal_img/index.php');
 $modalList = (string)file_get_contents($root . '/dashboard/admin/modal_img/list_modal.php');
 $fullUpload = (string)file_get_contents($root . '/dashboard/admin/media/add.php');
@@ -359,21 +360,14 @@ $check(substr_count($detail . $modalDetail, "do_action('media_admin_detail_befor
 $check(substr_count($detail . $modalDetail, "asset_detail_action_context('media'") === 2
     && substr_count($detail . $modalDetail, 'asset_detail_actions_render($pdo, $detailActionContext)') === 2,
     'both Media detail surfaces expose the validated asset action contract');
-$check(substr_count($detail . $modalDetail . $fullList . $modalList,
-    "\$showAccessScope = !(\$visibility === 'public' && \$accessScope === 'public')") === 4
+$check(substr_count($detailComponent . $fullList . $modalList,
+    "\$showAccessScope = !(\$visibility === 'public' && \$accessScope === 'public')") === 3
+    && substr_count($detail . $modalDetail, 'media_detail_preview($r, $mediaData,') === 2
     && str_contains($modalUpload, "const showAccessScope = !(visibility === 'public' && scope === 'public')")
     && str_contains($modalUpload, "\${showAccessScope ? '<span class=\"mdlib-pill\">'"),
     'Media list, detail, and upload-result surfaces suppress only the redundant public access-scope label');
-$check(substr_count($detail . $modalDetail, 'class="asset-scope-readonly"') === 2
-    && substr_count($detail . $modalDetail, 'class="field-help__tooltip" role="tooltip"') === 2
-    && substr_count($detail . $modalDetail, 'name="access_scope" value="public"') === 2
-    && substr_count($detail . $modalDetail, 'role="textbox" aria-readonly="true"') === 2
-    && substr_count($detail . $modalDetail, "aria-label=\"<?= htmlspecialchars(__('Access Scope')") === 2
-    && !str_contains($detail . $modalDetail, "\$visibility === 'public' ? 'disabled' : ''")
-    && substr_count($detail . $modalDetail, '<option value="public"') === 0,
-    'public Media scope is read-only with accessible guidance while private scope exposes only persistable choices');
-$check(preg_match('/asset-detail-kicker.*media_admin_detail_before_fields.*(?:asset-detail-form|field-title)/s', $detail) === 1
-    && preg_match('/asset-detail-kicker.*media_admin_detail_before_fields.*asset-detail-form/s', $modalDetail) === 1,
+$check(preg_match('/asset-detail-kicker.*media_admin_detail_before_fields.*media_detail_library_fields.*media_admin_detail_after_fields/s', $detail) === 1
+    && preg_match('/asset-detail-kicker.*media_admin_detail_before_fields.*media_detail_library_fields.*media_admin_detail_after_fields/s', $modalDetail) === 1,
     'both detail surfaces place extension fields below the Core Media Details header');
 $check(str_contains($detail, 'media_picker_context_from_request($_GET')
     && str_contains($detail, 'name="media_<?= htmlspecialchars($key')
@@ -396,7 +390,7 @@ $check(str_contains($fullList, "e(\$mediaData['title'] ?? '')")
     && str_contains($fullList, "e(\$mediaData['alt'] ?? '')")
     && str_contains($fullList, "e(\$mediaData['caption'] ?? '')")
     && str_contains($detail, "\$mediaData['title'] ?? ''")
-    && str_contains($detail, "\$mediaData['alt'] ?? ''"),
+    && str_contains($detailComponent, "e(\$data['alt'])"),
     'Media List and detail presentation consume the locale-aware safe media projection');
 $check(substr_count($fullUpload . $modalUpload, '<div data-media-extension-fields>') === 2
     && substr_count($fullUpload . $modalUpload, 'appendMediaExtensionFields(fd)') === 4
@@ -467,6 +461,31 @@ $check(str_contains((string)file_get_contents($root . '/cfg/helpers/cms_content.
     'shared theme collection and recent-post helpers normalize featured media centrally');
 if (!function_exists('__')) { function __(string $text): string { return $text; } }
 require_once $root . '/cfg/helpers/null_helpers.php';
+require_once $root . '/cfg/helpers/media_detail.php';
+foreach ([false, true] as $picker) {
+    $prefix = $picker ? 'mdlib-' : '';
+    ob_start();
+    media_detail_library_fields(['visibility'=>'public', 'title'=>'"Example"', 'target_url'=>'https://example.test/read', 'target_attribute'=>'_blank'], $picker);
+    $publicForm = ob_get_clean();
+    ob_start();
+    media_detail_library_fields(['visibility'=>'private', 'access_scope'=>'admin', 'link_url'=>'https://example.test/legacy', 'link_target'=>'_parent'], $picker);
+    $privateForm = ob_get_clean();
+    $check(str_contains($publicForm, 'class="asset-scope-readonly" role="textbox" aria-readonly="true"')
+        && str_contains($publicForm, 'class="field-help__tooltip" role="tooltip"')
+        && str_contains($publicForm, 'aria-label="Access Scope" aria-describedby="'.$prefix.'media-public-scope-help"')
+        && str_contains($publicForm, 'type="hidden" name="access_scope" value="public"')
+        && !str_contains($privateForm, 'value="public"') && str_contains($privateForm, 'value="admin" selected')
+        && str_contains($privateForm, 'value="editorial"'), $prefix.'public scope is read-only and private scope exposes only persistable choices');
+    $check(str_contains($publicForm, 'value="&quot;Example&quot;"') && str_contains($publicForm, 'id="'.$prefix.'field-caption"')
+        && str_contains($publicForm, 'value="https://example.test/read"') && str_contains($publicForm, 'value="_blank" selected')
+        && str_contains($privateForm, 'value="https://example.test/legacy"') && str_contains($privateForm, 'value="_parent" selected'),
+        $prefix.'library editor escapes metadata and preserves both supported link schemas');
+}
+ob_start();
+media_detail_metadata();
+$draftForm = ob_get_clean();
+$check(substr_count($draftForm, 'data-media-field=') === 3 && !str_contains($draftForm, 'name="credit"')
+    && !str_contains($draftForm, 'target_url') && !str_contains($draftForm, 'access_scope'), 'draft metadata excludes library controls');
 require_once $root . '/cfg/helpers/editor_helpers.php';
 foreach (['article' => 'post', 'page' => 'page'] as $type => $consumer) {
     foreach (['add', 'edit'] as $operation) {
@@ -525,7 +544,7 @@ $check(str_contains($modalUpload, 'if (!reviewMode) useMedia(media)')
     && str_contains($modalUpload, "const detailButton = reviewMode ?")
     && !str_contains($modalList, 'if (!$placementOnly): ?><button class="mdlib-btn-detail"')
     && str_contains($modalUpload, "box.querySelector('.mdlib-btn-detail')?.addEventListener")
-    && str_contains($modalDetail, 'if (reviewMode)')
+    && str_contains($modalDetail, 'if (reviewMode && this.isConnected)')
     && str_contains($modalDetail, 'j.media || Object.assign({}, currentMedia')
     && str_contains($modalDetail, "broadcast('media:insert'") && str_contains($modalList, "\$reviewMode ? _e('Use')"),
     'review mode keeps uploads open for explicit use or detail editing and detail save inserts refreshed media');

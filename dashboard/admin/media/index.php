@@ -68,6 +68,7 @@ if (!empty($page_toasts) && function_exists('adiwira_bootstrap_toasts_script')) 
 }
 ?>
 
+<script src="/static/components/media-detail/media-detail.js?v=<?= (int)filemtime(PUBLIC_PATH . '/static/components/media-detail/media-detail.js') ?>"></script>
 <script>
 (function(){
   const tabs = document.querySelectorAll('.tab-btn');
@@ -342,45 +343,13 @@ if (!empty($page_toasts) && function_exists('adiwira_bootstrap_toasts_script')) 
       });
       if (!ok) return;
 
-      const btn = target;
-      const form = btn.closest('form');
-      if (!form) return;
-      const guard = window.ADIWIRA && window.ADIWIRA.unsavedGuard;
-      const submittedSnapshot = guard && typeof guard.capture === 'function' ? guard.capture(form) : null;
-
-      btn.disabled = true;
-      const fd = new FormData(form);
-      const csrf = getCsrfToken();
-      if (csrf && !fd.get('csrf_token')) fd.append('csrf_token', csrf);
-
       try {
-        const res = await fetch('<?= ADMIN_BASE_PATH ?>/admin/media/save.php', {
-          method: 'POST',
-          credentials: 'include',
-          body: fd
-        });
-
-        const { txt, j } = await readJsonSafe(res);
-
-        if (!res.ok) {
-          const msg = (j?.errors && Array.isArray(j.errors) && j.errors.length)
-            ? j.errors.join('\n')
-            : (j?.error || txt || ('HTTP ' + res.status));
-          uiToast('error', '<?=__('Media')?>', msg);
-          return;
-        }
-
-        if (j && j.ok) {
-          if (guard && typeof guard.markSaved === 'function') guard.markSaved(submittedSnapshot, null, form);
-          uiToast('success', '<?=__('Media')?>', '<?=__('Media updated successfully.')?>');
-          document.dispatchEvent(new CustomEvent('media:updated', { detail: j }));
-        } else {
-          uiToast('error', '<?=__('Media')?>', j?.error || txt || '<?=__('Something happened.')?>');
-        }
+        const j = await window.JyavaniMediaDetail.save(target, '<?= ADMIN_BASE_PATH ?>/admin/media/save.php');
+        if (!j) return;
+        uiToast('success', '<?=__('Media')?>', '<?=__('Media updated successfully.')?>');
+        document.dispatchEvent(new CustomEvent('media:updated', { detail: j }));
       } catch (err) {
-        uiToast('error', '<?=__('Media')?>', '<?=__('Network error:')?> ' + (err.message || err));
-      } finally {
-        btn.disabled = false;
+        uiToast('error', <?= json_encode(__('Media')) ?>, <?= json_encode(__('Save error:')) ?> + ' ' + err.message);
       }
       return;
     }
@@ -439,7 +408,7 @@ if (!empty($page_toasts) && function_exists('adiwira_bootstrap_toasts_script')) 
     }
 
     const copyBtn = (target && target.closest) ? target.closest('[data-action="copy-url"], .copy-btn') : null;
-    if (copyBtn) {
+    if (copyBtn && copyBtn.closest('#media-edit-form')) {
       ev.preventDefault();
 
       const scope = copyBtn.closest('form') || copyBtn.closest('.media-single-wrap') || document;

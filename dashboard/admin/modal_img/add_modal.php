@@ -242,7 +242,7 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
   function handleFiles(files) {
     if (!files || files.length === 0) return;
     const images = Array.from(files).filter(f => /^image\//.test(f.type));
-    images.forEach((file, i) => uploadFile(file, images.length === 1, i === 0));
+    images.forEach(file => uploadFile(file, images.length === 1));
   }
 
   function addProgressRow(filename, modeLabel) {
@@ -257,14 +257,10 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
     return { row, bar };
   }
 
-  function uploadFile(file, single, first) {
+  function uploadFile(file, single) {
     const visibility = getVisibilityChoice();
     const modeLabel = visibility === 'private' ? 'PRIVATE' : 'PUBLIC';
     const { row, bar } = addProgressRow(file.name, modeLabel);
-    // This optional draft belongs to the picker, never to shared asset data.
-    // Capture it per request; multiple uploads can finish out of order.
-    const slugInput = placementOnly && first && dropzone.closest('.mdlib-uploader')?.querySelector('[data-media-placement-slug]');
-    const draft = placementOnly ? { name: file.name, slug: slugInput?.value || '' } : null;
 
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
@@ -331,7 +327,9 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
           };
 
           bar.style.width = '100%';
-          const choice = draft ? { ...media, uploadDraft: draft } : media;
+          const choice = placementOnly
+            ? { ...media, uploadDraft: { name: file.name, duplicate: data.duplicate === true } }
+            : media;
           const advance = autoReview && single && dropzone.isConnected && media.visibility === 'public'
             && media.storage_disk === 'public' && media.access_scope === 'public';
           if (!advance || <?= json_encode(!empty($placement)) ?>) showThumb(media.url || data.url || '', choice);
