@@ -383,7 +383,7 @@ try {
     $savedDates = content_editor_resolve_dates($overrides, $lockedPost);
     ['created_at' => $effectiveCreatedAt, 'updated_at' => $final_updated] = $savedDates;
     $thumbnailMediaId = array_key_exists('thumbnail_media_id', $_POST)
-        ? media_validate_featured_selection($pdo, $thumbnailMediaIdInput, $thumbnail, $uid, true)
+        ? content_editor_validate_thumbnail($pdo, $uid, $lockedPost, $thumbnail, $thumbnailMediaIdInput, ($_POST['thumbnail_recovered'] ?? '') === '1')
         : ((string)($lockedPost['thumbnail'] ?? '') === (string)$thumbnail ? (int)($lockedPost['thumbnail_media_id'] ?? 0) ?: null : null);
 
     $upd = $pdo->prepare("\n        UPDATE posts\n        SET title      = :title,\n            slug       = :slug,\n            content    = :content,\n            youtube    = :youtube,\n            thumbnail  = :thumbnail,\n            thumbnail_media_id = :thumbnail_media_id,\n            status_revision = status_revision + IF(status <> :revision_status OR NOT (publish_at_utc <=> :revision_publish_at_utc), 1, 0),\n            status     = :status,\n            publish_at_utc = :publish_at_utc,\n            meta       = :meta,\n            created_by = :created_by,\n            created_at = :created_at,\n            updated_at = :updated_at,\n            updated_by = :updated_by\n        WHERE id = :id\n          AND type = 'article'\n          AND is_deleted = 0\n        LIMIT 1\n    ");

@@ -282,7 +282,7 @@ try {
     $savedDates = content_editor_resolve_dates($overrides, $lockedPage);
     ['created_at' => $effectiveCreatedAt, 'updated_at' => $final_updated] = $savedDates;
     $thumbnailMediaId = array_key_exists('thumbnail_media_id', $_POST)
-        ? media_validate_featured_selection($pdo, $thumbnailMediaIdInput, $thumbnail, $uid, true)
+        ? content_editor_validate_thumbnail($pdo, $uid, $lockedPage, $thumbnail, $thumbnailMediaIdInput, ($_POST['thumbnail_recovered'] ?? '') === '1')
         : ((string)($lockedPage['thumbnail'] ?? '') === (string)$thumbnail ? (int)($lockedPage['thumbnail_media_id'] ?? 0) ?: null : null);
     $upd = $pdo->prepare("
         UPDATE posts

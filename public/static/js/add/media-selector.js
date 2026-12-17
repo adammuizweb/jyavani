@@ -24,7 +24,7 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
 
   function openMediaSelector(opts) {
     opts = opts || {};
-    let url = opts.url || ADMIN_PATH + '/admin/modal_img/index.php?embedded=1';
+    let url = opts.url || ADMIN_PATH + (opts.edit ? '/admin/modal_img/single_modal.php?embedded=1' : '/admin/modal_img/index.php?embedded=1');
     const context = opts.context && typeof opts.context === 'object' ? { ...opts.context } : null;
     const request = { context, review: null, placement: null, edit: opts.edit || null };
     if (context && opts.form) opts.form.dispatchEvent(new CustomEvent('jyavani:media:prepare', { bubbles: true, detail: request }));

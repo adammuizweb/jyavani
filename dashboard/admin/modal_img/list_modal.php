@@ -191,8 +191,8 @@ try {
               </div>
             </div>
             <div class="mdlib-pic-actions">
-              <button class="mdlib-btn-detail" type="button" data-id="<?= $id ?>"><?= _e('Detail') ?></button>
-              <button class="mdlib-btn-insert" type="button" data-id="<?= $id ?>" data-url="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>"><?= $reviewMode ? _e('Use') : _e('Insert') ?></button>
+              <?php if (!$placementOnly): ?><button class="mdlib-btn-detail" type="button" data-id="<?= $id ?>"><?= _e('Detail') ?></button><?php endif; ?>
+              <button class="mdlib-btn-insert" type="button" data-id="<?= $id ?>" data-url="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>"><?= $placementOnly ? _e('Select') : ($reviewMode ? _e('Use') : _e('Insert')) ?></button>
             </div>
           </div>
         <?php endforeach; ?>
@@ -261,8 +261,8 @@ try {
   var galleryBackup = '';
 
   function uiToast(type, title, message, duration){
-    if (typeof window.modalImgToast === 'function') {
-      window.modalImgToast(type, title, message, duration);
+    if (window.NewNotifToast?.show) {
+      window.NewNotifToast.show({type, title, message, duration});
       return;
     }
     alert(message || title || <?= json_encode(__('Something happened.')) ?>);
@@ -364,9 +364,6 @@ try {
     if (detailBtn) {
       ev.preventDefault();
       ev.stopPropagation();
-    }
-    // Placement pickers keep the gallery mounted, including its search and page.
-    if (detailBtn && !(<?= json_encode($placementOnly) ?> && document.querySelector('form[data-media-placement]'))) {
 
       var id = detailBtn.getAttribute('data-id');
       if (!id) {
@@ -375,6 +372,8 @@ try {
       }
 
       var url = <?= json_encode(ADMIN_BASE_PATH . '/admin/modal_img/single_modal.php?embedded=1&' . $mediaContextQuery . '&id=') ?> + encodeURIComponent(id);
+      const picker = root.closest('#mdlib-root');
+      if (picker?.showDetail && window.injectHtmlWithScriptsTo) return picker.showDetail(url);
 
       try {
         if (window.parent && window.parent !== window && typeof window.parent.adamModalOpen === 'function') {
@@ -394,7 +393,8 @@ try {
       return;
     }
 
-    var insertBtn = detailBtn || (target.closest && target.closest('.mdlib-btn-insert'));
+    var insertBtn = target.closest && target.closest('.mdlib-btn-insert');
+    if (!insertBtn && <?= json_encode($placementOnly) ?>) insertBtn = target.closest('.mdlib-pic')?.querySelector('.mdlib-btn-insert');
     if (insertBtn) {
       ev.preventDefault();
 
@@ -431,7 +431,6 @@ try {
         size: size,
         width: Number(thumb.dataset.width),
         height: Number(thumb.dataset.height),
-        showDetails: Boolean(detailBtn),
         visibility: visibility,
         storage_disk: storageDisk,
         access_scope: accessScope,
@@ -442,7 +441,6 @@ try {
       };
 
       if (!document.dispatchEvent(new CustomEvent('jyavani:media:pick', { cancelable: true, detail }))) return;
-      if (detailBtn) return;
       broadcast('media:insert', detail);
       broadcast('file:insert', detail);
 

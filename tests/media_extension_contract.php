@@ -354,24 +354,28 @@ $schema = (string)file_get_contents($root . '/schema/default.sql');
 $migration = (string)file_get_contents($root . '/schema/migrations/023-post-featured-media.sql');
 $hashMigration = (string)file_get_contents($root . '/schema/migrations/024-media-content-hash.sql');
 $selector = (string)file_get_contents($root . '/public/static/js/add/media-selector.js');
-$check(substr_count($detail . $modalDetail, "do_action('media_admin_detail_before_fields'") === 2
-    && substr_count($detail . $modalDetail, "do_action('media_admin_detail_after_fields'") === 2,
-    'both mandatory detail surfaces expose matching form hooks');
-$check(substr_count($detail . $modalDetail, "asset_detail_action_context('media'") === 2
-    && substr_count($detail . $modalDetail, 'asset_detail_actions_render($pdo, $detailActionContext)') === 2,
+$check(str_contains($detail, "require __DIR__ . '/../modal_img/single_modal.php'")
+    && str_contains($modalIndex, "require __DIR__ . '/single_modal.php'")
+    && !str_contains($detail . $modalIndex, 'jy-image-heading')
+    && substr_count($modalDetail, "do_action('media_placement_fields'") === 1
+    && substr_count($modalDetail, "do_action('media_admin_detail_before_fields'") === 1
+    && substr_count($modalDetail, "do_action('media_admin_detail_after_fields'") === 1,
+    'the single detail template exposes plugin hooks for shared and draft fields');
+$check(str_contains($modalDetail, "'admin.media.detail' : 'admin.media.modal.detail'")
+    && str_contains($modalDetail, "asset_detail_action_context('media'")
+    && str_contains($modalDetail, 'asset_detail_actions_render($pdo, $detailActionContext)'),
     'both Media detail surfaces expose the validated asset action contract');
 $check(substr_count($detailComponent . $fullList . $modalList,
     "\$showAccessScope = !(\$visibility === 'public' && \$accessScope === 'public')") === 3
-    && substr_count($detail . $modalDetail, 'media_detail_preview($r, $mediaData,') === 2
+    && str_contains($modalDetail, 'media_detail_preview($row, $data,')
     && str_contains($modalUpload, "const showAccessScope = !(visibility === 'public' && scope === 'public')")
     && str_contains($modalUpload, "\${showAccessScope ? '<span class=\"mdlib-pill\">'"),
     'Media list, detail, and upload-result surfaces suppress only the redundant public access-scope label');
-$check(preg_match('/asset-detail-kicker.*media_admin_detail_before_fields.*media_detail_library_fields.*media_admin_detail_after_fields/s', $detail) === 1
-    && preg_match('/asset-detail-kicker.*media_admin_detail_before_fields.*media_detail_library_fields.*media_admin_detail_after_fields/s', $modalDetail) === 1,
+$check(preg_match('/asset-detail-title.*media_admin_detail_before_fields.*media_detail_library_fields.*media_admin_detail_after_fields/s', $modalDetail) === 1,
     'both detail surfaces place extension fields below the Core Media Details header');
-$check(str_contains($detail, 'media_picker_context_from_request($_GET')
-    && str_contains($detail, 'name="media_<?= htmlspecialchars($key')
-    && str_contains($detail, 'content_default_locale()'),
+$check(str_contains($modalDetail, 'media_picker_context_from_request($_GET')
+    && str_contains($modalDetail, 'name="media_<?= e($key)')
+    && str_contains($modalDetail, 'content_default_locale()'),
     'full detail validates request context and preserves it through metadata save');
 $check(str_contains($fullList, "apply_filters('media_admin_list_context'")
     && str_contains($fullList, "do_action('media_admin_list_filters'")
@@ -389,7 +393,7 @@ $check(str_contains($fullList, "'surface' => 'admin.media.list'")
 $check(str_contains($fullList, "e(\$mediaData['title'] ?? '')")
     && str_contains($fullList, "e(\$mediaData['alt'] ?? '')")
     && str_contains($fullList, "e(\$mediaData['caption'] ?? '')")
-    && str_contains($detail, "\$mediaData['title'] ?? ''")
+    && str_contains($modalDetail, "e(\$data['title'] ?:")
     && str_contains($detailComponent, "e(\$data['alt'])"),
     'Media List and detail presentation consume the locale-aware safe media projection');
 $check(substr_count($fullUpload . $modalUpload, '<div data-media-extension-fields>') === 2
@@ -399,12 +403,12 @@ $check(substr_count($fullUpload . $modalUpload, '<div data-media-extension-field
     'both upload surfaces serialize bounded namespaced controls without Core-key overwrite');
 $check(preg_match('/<div class="mdlib-uploader-left">.*<div data-media-extension-fields>.*<div class="mdlib-uploader-right">/s', $modalUpload) === 1,
     'modal upload extension fields stay inside the configuration column without creating a phantom grid cell');
-$check(str_contains($modalIndex, 'media_picker_query($mediaContext, $mediaPickerId)') && str_contains($modalList, 'context: <?= json_encode($mediaContext')
+$check(str_contains($modalDetail, 'media_picker_query($mediaContext, $mediaPickerId)') && str_contains($modalList, 'context: <?= json_encode($mediaContext')
     && str_contains($modalList, "broadcast('media:insert', detail)"), 'modal routes preserve context in the insert payload');
 $check(!str_contains($modalDetail, "parse_url((string)(\$r['url']")
-    && str_contains($modalDetail, '$copyUrl = $url;')
-    && str_contains($modalDetail, 'id="mdlib-media-url" class="mdlib-url" readonly value="<?= htmlspecialchars($copyUrl')
-    && str_contains($modalDetail, 'name="url" value="<?= htmlspecialchars($url'),
+    && str_contains($modalDetail, 'media_detail_absolute_url((string)$data[\'url\'], $pdo)')
+    && str_contains($detailComponent, 'data-media-url type="text" readonly value="<?= e($url)')
+    && !str_contains($modalDetail, "\$row['url']"),
     'modal detail exposes the complete projected URL without republishing a protected row raw URL');
 $check(str_contains($schema, '`thumbnail_media_id`') && str_contains($migration, 'ADD COLUMN `thumbnail_media_id`')
     && str_contains($migration, 'fk_posts_thumbnail_media') && str_contains($migration, 'ON DELETE SET NULL')
@@ -428,10 +432,14 @@ $check($preprocessCall !== false && $finalHash !== false && $hashLock !== false 
     && $stageMove < $preprocessCall && $preprocessCall < $finalHash && $finalHash < $hashLock && $hashLock < $duplicateLookup
     && str_contains($upload, "'duplicate' => true") && str_contains($upload, "'content_hash' => \$contentHash")
     && str_contains($upload, "theme_operation_acquire(['media-content-' . \$contentHash]")
-    && str_contains($upload, "\$duplicateVisibility !== \$visibility")
+    && str_contains($upload, "compact('visibility', 'storage_disk', 'access_scope', 'is_downloadable')")
     && str_contains($upload, "\$mediaContext['selection_mode'] !== 'review'")
     && str_contains($upload, 'media_upload_has_persistent_fields($extensionInput)'),
     'upload preprocesses private staged bytes before final hashing and authorized duplicate lookup');
+$check(str_contains($upload, "\$duplicatePolicy !== 'copy'") && str_contains($upload, "\$duplicatePolicy !== 'reuse'")
+    && substr_count($fullUpload . $modalUpload, "fd.append('duplicate_policy', policy)") === 2
+    && substr_count($fullUpload . $modalUpload, "copy.checked ? 'copy' : 'reuse'") === 2,
+    'explicit copy is opt-in for each upload batch in both hosts');
 $check(str_contains($save, '$refreshed = media_load_live($pdo, $id)')
     && str_contains($save, 'media_mutation_response(') && str_contains($save, "'update', \$refreshed, \$mediaContext")
     && str_contains($save, "'updated' => ["), 'media save returns refreshed projected media through the generic mutation response filter');
@@ -447,7 +455,8 @@ $check($initialUploadAuth !== false && $stageMove !== false && $initialUploadAut
     && $preflight !== false && $publish !== false && $preflight < $publish
     && str_contains($upload, 'media_upload_private_workspace') && str_contains($upload, '@chmod($stagePath, 0600)'),
     'upload authorization precedes private byte staging and transactional preflight precedes atomic publication');
-$check(str_contains($detail, 'media_user_can_read') && str_contains($modalDetail, 'media_user_can_read')
+$check(!str_contains($detail, 'media_load_live') && str_contains($modalDetail, 'media_user_can_read')
+    && str_contains($modalDetail, 'adiwira_require_editorial') && str_contains($modalDetail, 'media_resolve_inline_path')
     && str_contains($fullList, "authorization_owner_scope_condition(\$pdo, \$uid, 'core.media.read'")
     && str_contains($modalList, "authorization_owner_scope_condition(\$pdo, (int)\$uid, 'core.media.read'"),
     'all media detail and list surfaces use dynamic read authorization');
@@ -487,6 +496,53 @@ $draftForm = ob_get_clean();
 $check(substr_count($draftForm, 'data-media-field=') === 3 && !str_contains($draftForm, 'name="credit"')
     && !str_contains($draftForm, 'target_url') && !str_contains($draftForm, 'access_scope'), 'draft metadata excludes library controls');
 require_once $root . '/cfg/helpers/editor_helpers.php';
+$legacyPath = '/static/img/contract/image.png';
+$legacyUrl = app_site_origin($auth) . $legacyPath;
+$stored = ['thumbnail' => $legacyUrl, 'thumbnail_media_id' => null];
+$auth->exec("ALTER TABLE media ADD COLUMN storage_path TEXT");
+$auth->exec("ALTER TABLE media ADD COLUMN visibility TEXT DEFAULT 'public'");
+$auth->exec("ALTER TABLE media ADD COLUMN storage_disk TEXT DEFAULT 'public'");
+$auth->exec("ALTER TABLE media ADD COLUMN access_scope TEXT DEFAULT 'public'");
+$auth->exec('ALTER TABLE media ADD COLUMN is_downloadable INTEGER DEFAULT 1');
+$auth->exec('UPDATE media SET is_downloadable=0 WHERE id=1');
+$access = ['visibility'=>'public', 'storage_disk'=>'public', 'access_scope'=>'public', 'is_downloadable'=>1];
+$check(media_find_authorized_duplicate($auth, str_repeat('a', 64), 12, false, $access)['id'] === 2
+    && media_find_authorized_duplicate($auth, str_repeat('a', 64), 10, false, $access) === null,
+    'reuse skips earlier incompatible copies and never crosses read permission');
+foreach (['storage_disk'=>'private', 'visibility'=>'private', 'access_scope'=>'admin'] as $key=>$value) {
+    $check(media_find_authorized_duplicate($auth, str_repeat('a', 64), 12, false, [$key=>$value]+$access) === null,
+        'reuse rejects a different ' . $key);
+}
+$auth->exec("UPDATE media SET url='$legacyPath',storage_path='contract/image.png' WHERE id=1");
+$candidate = content_editor_thumbnail_values($auth, 10, $stored, []);
+$check($candidate['thumbnail_candidate'] === 1 && $candidate['thumbnail_media_id'] === null
+    && content_editor_validate_thumbnail($auth, 10, $stored, $legacyUrl, '', false) === null
+    && content_editor_validate_thumbnail($auth, 10, $stored, $legacyUrl, '1', true) === 1,
+    'opening or saving text does not bind a legacy thumbnail; applying its edit does');
+$check(media_legacy_thumbnail_id($auth, $legacyPath, 10) === 1
+    && media_legacy_thumbnail_id($auth, $legacyUrl, 11) === null
+    && media_legacy_thumbnail_id($auth, 'https://example.test.invalid'.$legacyPath, 10) === null
+    && media_legacy_thumbnail_id($auth, '//example.test'.$legacyPath, 10) === null
+    && media_legacy_thumbnail_id($auth, $legacyUrl.'?size=1', 10) === null
+    && media_legacy_thumbnail_id($auth, $legacyPath.'#image', 10) === null
+    && content_editor_thumbnail_values($auth, 10, $stored, ['thumbnail'=>''])['thumbnail_candidate'] === null
+    && content_editor_thumbnail_values($auth, 10, array_replace($stored, ['thumbnail_media_id'=>999]), [])['thumbnail_candidate'] === null,
+    'thumbnail discovery checks origin, permission and identity and never replaces an explicit link');
+$auth->exec("UPDATE media SET url='$legacyUrl',storage_path='contract/image.png' WHERE id=2");
+$changed = false;
+try { content_editor_validate_thumbnail($auth, 10, $stored, $legacyUrl, '1', true); }
+catch (ContentEditorValidationException $e) { $changed = true; }
+$check($changed && media_legacy_thumbnail_id($auth, $legacyPath, 10) === null
+    && content_editor_validate_thumbnail($auth, 10, $stored, $legacyUrl, '1', false) === 1,
+    'a new competing owner blocks automatic association but explicit Gallery selection still works');
+$auth->exec('UPDATE media SET is_deleted=1 WHERE id=1');
+$check(media_legacy_thumbnail_id($auth, $legacyPath, 12) === 2
+    && media_validate_featured_selection($auth, 2, $legacyPath, 12) === 2,
+    'an absolute library URL also matches a root-relative thumbnail after save');
+$auth->exec("UPDATE media SET access_scope='editorial' WHERE id=2");
+$check(media_legacy_thumbnail_id($auth, $legacyPath, 12) === null, 'protected thumbnails are not inferred');
+$auth->exec("UPDATE media SET access_scope='public',storage_path='missing.png' WHERE id=2");
+$check(media_legacy_thumbnail_id($auth, $legacyPath, 12) === null, 'missing or mismatched thumbnail files are not inferred');
 foreach (['article' => 'post', 'page' => 'page'] as $type => $consumer) {
     foreach (['add', 'edit'] as $operation) {
         $profile = content_editor_profile($type, $operation);
@@ -535,32 +591,31 @@ $check(str_contains($listHtml, 'alt=""') && !str_contains($listHtml, 'alt="Visib
     && str_contains($pageHtml, 'alt="Localized page alt"') && str_contains($pageHtml, 'Localized page caption'),
     'default list and page rendering preserve decorative alt, localized metadata, and suppression');
 
-$modalScripts = $modalList . $modalIndex . (string)file_get_contents($root . '/public/static/js/add/media-selector.js');
-$check(str_contains($modalList, 'data-extensions=') && substr_count($modalScripts, 'extensions') >= 6
-    && str_contains($modalList, 'JSON.parse') && str_contains($modalIndex, 'JSON.parse'),
+$check(str_contains($modalList, 'data-extensions=') && str_contains($selector, 'Array.isArray(m.extensions)')
+    && str_contains($modalList, 'JSON.parse') && str_contains($modalList, 'extensions: extensions'),
     'modal gallery and normalized insert payloads carry safe media extensions');
 $check(str_contains($modalUpload, 'if (!reviewMode) useMedia(media)')
     && str_contains($modalUpload, 'mdlib-btn-use') && str_contains($modalUpload, 'mdlib-btn-detail')
-    && str_contains($modalUpload, "const detailButton = reviewMode ?")
-    && !str_contains($modalList, 'if (!$placementOnly): ?><button class="mdlib-btn-detail"')
+    && str_contains($modalUpload, 'reviewMode && !placementOnly')
+    && str_contains($modalList, 'if (!$placementOnly): ?><button class="mdlib-btn-detail"')
     && str_contains($modalUpload, "box.querySelector('.mdlib-btn-detail')?.addEventListener")
-    && str_contains($modalDetail, 'if (reviewMode && this.isConnected)')
-    && str_contains($modalDetail, 'j.media || Object.assign({}, currentMedia')
-    && str_contains($modalDetail, "broadcast('media:insert'") && str_contains($modalList, "\$reviewMode ? _e('Use')"),
-    'review mode keeps uploads open for explicit use or detail editing and detail save inserts refreshed media');
-$check(str_contains($modalDetail, "\$reviewMode ? _e('Save and use')")
-    && !str_contains($modalDetail, 'mdlib-media-use-btn')
+    && str_contains($modalDetail, "CustomEvent('media:insert'") && str_contains($modalList, "\$reviewMode ? _e('Use')"),
+    'placement pickers use a single selection action and other consumers retain explicit use and detail');
+$check(str_contains($modalDetail, "__('Use image')") && str_contains($modalDetail, "__('Apply changes')")
+    && !str_contains($modalDetail, 'Save and use')
     && str_contains($modalList, 'media_admin_list_badges('),
-    'review details use one unambiguous save-and-use action and media cards expose extension badges');
+    'review actions distinguish editing an occurrence from selecting an image and preserve extension badges');
 $check(str_contains($modalUpload, 'const allowEdit = <?= json_encode($allowEdit) ?>')
     && str_contains($modalUpload, 'const allowDelete = <?= json_encode($allowDelete) ?>')
     && str_contains($modalUpload, 'allowEdit ?') && str_contains($modalUpload, 'allowDelete ?')
     && str_contains($modalUpload, 'mdlib-btn-delete')
-    && preg_match('/if \(!\$reviewMode\): \?><button[^>]+id="mdlib-media-delete-btn"/s', $modalDetail) === 1,
+    && preg_match('/if \(\$library\): \?>\s*<button[^>]+id="media-save-btn".*?id="media-delete-btn"/s', $modalDetail)
+    && !str_contains($modalDetail, 'admin/media/save.php'),
     'picker upload and review-detail surfaces keep media management actions opt-in');
 $pickerMessageSources = $modalUpload . $modalList . $modalDetail . $modalIndex;
 $check(!preg_match('/postMessage\([^\n]+,\s*[\'\"]\*[\'\"]\)/', $pickerMessageSources)
-    && substr_count($pickerMessageSources, 'window.location.origin') >= 4
+    && preg_match_all('/postMessage\([^\n]+, window.location.origin\)/', $pickerMessageSources) === substr_count($pickerMessageSources, 'postMessage(')
+    && substr_count($pickerMessageSources, 'postMessage(') >= 3
     && str_contains($selector, 'ev.origin !== window.location.origin')
     && str_contains($selector, 'ev.data.picker_id !== pickerId')
     && str_contains($selector, 'frame.contentWindow === ev.source'),

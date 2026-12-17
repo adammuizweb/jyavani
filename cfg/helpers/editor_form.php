@@ -55,6 +55,34 @@ function content_editor_profile(string $type, string $operation, ?string $prefix
     ];
 }
 
+/** Only persisted, URL-only thumbnails are candidates for implicit discovery. */
+function content_editor_thumbnail_values(PDO $pdo, int $actorId, array $post, array $submitted): array
+{
+    $url = $submitted['thumbnail'] ?? $post['thumbnail'] ?? '';
+    $url = is_string($url) ? trim($url) : '';
+    $id = $submitted['thumbnail_media_id'] ?? $post['thumbnail_media_id'] ?? null;
+    $candidate = null;
+    if (!$id && empty($post['thumbnail_media_id']) && $url !== '' && $url === ($post['thumbnail'] ?? null)) {
+        $candidate = media_legacy_thumbnail_id($pdo, $url, $actorId);
+    }
+    return ['thumbnail' => $url, 'thumbnail_media_id' => $id, 'thumbnail_candidate' => $candidate];
+}
+
+/** Called with the post and actor locked. Never switch a recovered ID to a different file. */
+function content_editor_validate_thumbnail(PDO $pdo, int $actorId, array $stored, ?string $url, mixed $id, bool $recovered): ?int
+{
+    if ($recovered) {
+        $matched = $url !== null && $url === ($stored['thumbnail'] ?? null)
+            ? media_legacy_thumbnail_id($pdo, $url, $actorId, true) : null;
+        if ($matched === null || (!is_string($id) && !is_int($id)) || (string)$matched !== (string)$id
+            || (!empty($stored['thumbnail_media_id']) && (int)$stored['thumbnail_media_id'] !== $matched)) {
+            throw new ContentEditorValidationException(__('The thumbnail changed. Reload the editor and select the image again.'));
+        }
+        return $matched;
+    }
+    return media_validate_featured_selection($pdo, $id, $url, $actorId, true);
+}
+
 /** Featured media controls. Keep the URL and media identity in the same form. */
 function content_editor_render_thumbnail(array $profile, array $values, bool $allowUrl, string $locale): string
 {
@@ -66,6 +94,8 @@ function content_editor_render_thumbnail(array $profile, array $values, bool $al
     $prefix = ($profile['use_core_ids'] ?? false) ? '' : content_editor_escape($profile['prefix']) . '-';
     $url = is_string($values['thumbnail'] ?? null) ? trim($values['thumbnail']) : '';
     $mediaId = filter_var($values['thumbnail_media_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $candidate = $profile['operation'] === 'edit' && !$mediaId
+        ? filter_var($values['thumbnail_candidate'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : null;
     $preview = $url !== '' && in_array(strtolower((string)parse_url($url, PHP_URL_SCHEME)), ['', 'http', 'https'], true);
     ob_start();
     ?>
@@ -76,6 +106,9 @@ function content_editor_render_thumbnail(array $profile, array $values, bool $al
       <div id="<?= $prefix ?>thumbnail-label"><?= content_editor_escape(__('Thumbnail')) ?></div>
       <div class="thumb-row">
         <button type="button" class="btn jy-placement-featured" data-edit-thumbnail hidden><?= content_editor_escape(__('Edit image')) ?></button>
+        <?php if ($candidate): ?>
+          <input type="hidden" name="thumbnail_recovered" data-thumbnail-candidate="<?= $candidate ?>" value="">
+        <?php endif; ?>
         <input type="<?= $allowUrl ? 'text' : 'hidden' ?>" id="<?= $prefix ?>thumbnail-input" name="thumbnail" value="<?= content_editor_escape($url) ?>"
                <?php if ($allowUrl): ?>class="inpud" aria-label="<?= content_editor_escape(__('Thumbnail URL')) ?>" placeholder="<?= content_editor_escape(__('Thumbnail URL')) ?>" hidden<?php endif; ?>>
         <input type="hidden" id="<?= $prefix ?>thumbnail-media-id-input" name="thumbnail_media_id" value="<?= $mediaId ?: '' ?>">

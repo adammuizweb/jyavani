@@ -442,6 +442,43 @@ function media_picker_placement_only(array $context, PDO $pdo): bool
     return apply_filters('media_picker_placement_only', false, $context, $pdo) === true;
 }
 
+/** Match both stored forms of a local file URL, before filtering by actor. */
+function media_unique_local_image(PDO $pdo, string $url): ?array
+{
+    if ($url === '' || strlen($url) > 512 || !function_exists('app_site_origin')) return null;
+    $origin = rtrim(app_site_origin($pdo), '/');
+    $path = str_starts_with($url, $origin . '/') ? substr($url, strlen($origin)) : $url;
+    if (!str_starts_with($path, '/static/img/') || preg_match('~[\\\\?#\x00-\x1f\x7f]|(?:^|/)\.{1,2}(?:/|$)~', $path)) return null;
+
+    $urls = [$path, $origin . $path];
+    $stmt = $pdo->prepare('SELECT * FROM media WHERE url IN (?, ?) AND is_deleted = 0 LIMIT 2');
+    $stmt->execute($urls);
+    $matches = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    if (count($matches) !== 1 || !in_array($matches[0]['url'], $urls, true)) return null;
+    return media_client_url($matches[0], false) !== null ? $matches[0] : null;
+}
+
+/** A preview candidate only. Keep the saved URL and ID untouched until the user applies an edit. */
+function media_legacy_thumbnail_id(PDO $pdo, string $url, int $actorId, bool $forUpdate = false): ?int
+{
+    if ($actorId <= 0) return null;
+    $row = media_unique_local_image($pdo, $url);
+    if (!$row) return null;
+    if ($forUpdate) {
+        $locked = media_load_live($pdo, (int)$row['id'], true);
+        if (!$locked || $locked['url'] !== $row['url']) return null;
+        $row = $locked;
+    }
+    if (!media_user_can_read($pdo, $actorId, $row) || !media_thumbnail_file_matches($row, $url)) return null;
+    return (int)$row['id'];
+}
+
+function media_thumbnail_file_matches(array $row, string $url): bool
+{
+    return parse_url($url, PHP_URL_PATH) === '/static/img/' . ($row['storage_path'] ?? '')
+        && media_public_file_descriptor($row) !== null;
+}
+
 /** Resolve a legacy local image only on edit. Never fetch a URL or guess by filename. */
 function media_resolve_inline_path(PDO $pdo, string $path, int $actorId, array $context): ?array
 {
@@ -451,12 +488,8 @@ function media_resolve_inline_path(PDO $pdo, string $path, int $actorId, array $
 
     $source = $path;
     if (str_starts_with($path, '/static/img/')) {
-        $urls = [$path, rtrim(app_site_origin($pdo), '/') . $path];
-        $stmt = $pdo->prepare('SELECT * FROM media WHERE url IN (?, ?) AND is_deleted = 0 LIMIT 2');
-        $stmt->execute($urls);
-        $matches = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        if (count($matches) !== 1 || !in_array($matches[0]['url'], $urls, true)) return null;
-        $row = $matches[0];
+        $row = media_unique_local_image($pdo, $path);
+        if (!$row) return null;
         $source = $row['url'];
     } else {
         $id = apply_filters('media_placement_path_id', null, $path, $context, $pdo);
@@ -832,7 +865,7 @@ function media_mutation_response(PDO $pdo, string $operation, array $row, array 
     return strlen($json) <= 65536 ? $filtered : $base;
 }
 
-function media_find_authorized_duplicate(PDO $pdo, string $contentHash, int $actorUserId, bool $forUpdate = false): ?array
+function media_find_authorized_duplicate(PDO $pdo, string $contentHash, int $actorUserId, bool $forUpdate = false, ?array $access = null): ?array
 {
     if (preg_match('/\A[a-f0-9]{64}\z/D', $contentHash) !== 1 || $actorUserId <= 0) return null;
     $lock = $forUpdate && $pdo->inTransaction() && in_array((string)$pdo->getAttribute(PDO::ATTR_DRIVER_NAME), ['mysql', 'pgsql'], true)
@@ -840,7 +873,12 @@ function media_find_authorized_duplicate(PDO $pdo, string $contentHash, int $act
     $stmt = $pdo->prepare('SELECT * FROM media WHERE content_hash = :content_hash AND is_deleted = 0 ORDER BY id ASC' . $lock);
     $stmt->execute([':content_hash' => $contentHash]);
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-        if (is_array($row) && media_user_can_read($pdo, $actorUserId, $row)) return $row;
+        // A different access policy on an earlier copy must not hide a later match.
+        if ($access !== null && (strtolower((string)($row['visibility'] ?? 'public')) !== $access['visibility']
+            || strtolower((string)($row['storage_disk'] ?? 'public')) !== $access['storage_disk']
+            || strtolower((string)($row['access_scope'] ?? 'public')) !== $access['access_scope']
+            || (int)($row['is_downloadable'] ?? 1) !== $access['is_downloadable'])) continue;
+        if (media_user_can_read($pdo, $actorUserId, $row)) return $row;
     }
     return null;
 }
@@ -1004,8 +1042,9 @@ function media_validate_featured_selection(PDO $pdo, mixed $id, ?string $url, in
     $url = trim($url);
     if (in_array($url, array_filter([$clientUrl, trim((string)($row['url'] ?? ''))]), true)) return $id;
 
-    // The gallery expands local paths to absolute URLs. Bind that alternative
-    // to the configured origin AND the exact client path (including its query).
+    // The gallery and older articles can store opposite forms of the same URL.
+    if (str_starts_with($url, '/static/img/') && function_exists('app_site_origin') && $clientUrl === app_site_origin($pdo) . $url
+        && media_thumbnail_file_matches($row, $url)) return $id;
     if ($clientUrl !== null && !str_starts_with($clientUrl, '//') && parse_url($clientUrl, PHP_URL_SCHEME) === null
         && function_exists('app_site_origin') && $url === app_site_origin($pdo) . '/' . ltrim($clientUrl, '/')) {
         return $id;

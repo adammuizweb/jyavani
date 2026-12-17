@@ -337,7 +337,7 @@ window.adiwiraUnsavedI18n = <?= json_encode([
 
 <?php
 foreach ($dashboardAssets['js'] ?? [] as $js_url) {
-    if ($js_url === '/static/js/editor/core-api.js') {
+    if (in_array($js_url, ['/static/js/editor/core-api.js', '/static/js/edit/quill.js'], true)) {
         $js_url .= '?v=' . (int)filemtime(PUBLIC_PATH . $js_url);
     }
     echo '<script src="' . htmlspecialchars($js_url, ENT_QUOTES, 'UTF-8') . '"></script>' . PHP_EOL;

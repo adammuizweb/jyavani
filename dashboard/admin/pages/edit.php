@@ -136,8 +136,7 @@ $slug       = (string)$val('slug', $post['slug'] ?? '');
 $content    = cms_strip_html_xml_preamble((string)$val('content', $post['content'] ?? ''));
 $content = $canUseUnfilteredHtml ? $content : cms_sanitize_restricted_html($content);
 $status     = (string)$val('status', $post['status'] ?? 'draft');
-$thumbnail  = (string)$val('thumbnail', $post['thumbnail'] ?? '');
-$thumbnailMediaId = (int)$val('thumbnail_media_id', $post['thumbnail_media_id'] ?? 0);
+$thumbnailValues = content_editor_thumbnail_values($pdo, $me, $post, $_POST);
 $created_by = (int)$val('created_by', $post['created_by'] ?? 0);
 
 // mode editor default
@@ -164,10 +163,9 @@ if ($chosenMode === '') {
 
     <?php $profile = content_editor_profile('page', 'edit'); ?>
     <?= content_editor_render_settings($profile, compact('title', 'slug'), static function () use (
-        $profile, $canUseUnfilteredHtml, $thumbnail, $thumbnailMediaId
+        $profile, $canUseUnfilteredHtml, $thumbnailValues
     ) {
-        echo content_editor_render_thumbnail($profile, ['thumbnail' => $thumbnail, 'thumbnail_media_id' => $thumbnailMediaId],
-            $canUseUnfilteredHtml, content_default_locale());
+        echo content_editor_render_thumbnail($profile, $thumbnailValues, $canUseUnfilteredHtml, content_default_locale());
     }) ?>
 
     <?php

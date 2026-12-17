@@ -10,26 +10,28 @@ function media_detail_absolute_url(string $url, PDO $pdo): string
     return rtrim($origin, '/') . '/' . ltrim($url, '/');
 }
 
-function media_detail_preview(array $row, array $data, bool $modal): void
+function media_detail_preview(array $row, array $data, bool $draft): void
 {
+    $data += ['filename'=>'', 'mime'=>'', 'size'=>0, 'width'=>0, 'height'=>0, 'visibility'=>'public', 'access_scope'=>'public', 'alt'=>''];
     $size = max(0, (int)$data['size']);
     $unit = $size ? min(4, (int)floor(log($size, 1024))) : 0;
     $facts = [
-        [__('Filename'), $data['filename']], [__('MIME'), $data['mime']],
-        [__('Size'), sprintf('%.2f %s', $size / (1024 ** $unit), ['B', 'KB', 'MB', 'GB', 'TB'][$unit])],
+        'filename' => [__('Filename'), $data['filename']], 'mime' => [__('MIME'), $data['mime']],
+        'size' => [__('Size'), sprintf('%.2f %s', $size / (1024 ** $unit), ['B', 'KB', 'MB', 'GB', 'TB'][$unit])],
     ];
-    if ($data['width'] && $data['height']) $facts[] = [__('Dimensions'), $data['width'] . ' × ' . $data['height'] . ' px'];
-    $facts[] = [__('Uploaded'), $row['created_at'] ?? ''];
+    if ($draft || ($data['width'] && $data['height'])) $facts['dimensions'] = [__('Dimensions'), $data['width'] . ' × ' . $data['height'] . ' px'];
+    if (!empty($row['created_at'])) $facts['uploaded'] = [__('Uploaded'), $row['created_at']];
+    if ($draft) $facts['credit'] = [__('Credit'), $data['credit'] ?? ''];
     $visibility = $data['visibility'];
     $accessScope = $data['access_scope'];
     $showAccessScope = !($visibility === 'public' && $accessScope === 'public');
     ?>
-    <div class="<?= $modal ? 'mdlib-img-frame' : 'img-frame' ?>" title="<?= e($data['filename']) ?>">
-      <img data-media-preview src="<?= e($data['url']) ?>" alt="<?= e($data['alt']) ?>">
+    <div class="img-frame" title="<?= e($data['filename']) ?>">
+      <img data-media-preview <?= $draft ? 'data-placement-preview' : 'src="'.e($data['url']).'"' ?> alt="<?= e($data['alt']) ?>">
     </div>
     <div class="media-meta">
-      <?php foreach ($facts as [$label, $value]): ?>
-        <div class="media-meta-row"><span class="media-meta-label"><?= e($label) ?></span><span class="media-meta-value"><?= e($value) ?></span></div>
+      <?php foreach ($facts as $key => [$label, $value]): ?>
+        <div class="media-meta-row"><span class="media-meta-label"><?= e($label) ?></span><span class="media-meta-value" data-file-fact="<?= $key ?>"><?= e($value) ?></span></div>
       <?php endforeach; ?>
       <?php if (isset($row['visibility'])): ?>
         <div class="media-meta-badges">
@@ -38,6 +40,26 @@ function media_detail_preview(array $row, array $data, bool $modal): void
           <?php if (!$data['is_downloadable']): ?><span class="badge badge--danger"><?= e(__('NO DOWNLOAD')) ?></span><?php endif; ?>
         </div>
       <?php endif; ?>
+    </div>
+    <?php
+}
+
+function media_detail_is_placement(array $request, array $context, ?string $picker): bool
+{
+    return $picker !== null && ($request['media_placement'] ?? '') === '1'
+        && $context['selection_mode'] === 'review'
+        && in_array($context['field'], ['content', 'featured'], true);
+}
+
+function media_detail_file(string $urlId, string $url): void
+{
+    ?>
+    <div class="media-url-section">
+      <div class="media-section-title" id="<?= $urlId ?>-label"><?= e(__('File URL')) ?></div>
+      <div class="media-url-row">
+        <input class="media-url-path" id="<?= $urlId ?>" aria-labelledby="<?= $urlId ?>-label" data-file-url data-media-url type="text" readonly value="<?= e($url) ?>">
+        <button type="button" class="copy-btn" data-file-copy data-action="copy-url"><?= e(__('Copy')) ?></button>
+      </div>
     </div>
     <?php
 }
@@ -64,7 +86,7 @@ function media_detail_metadata(?array $row = null, bool $modal = false): void
     }
 }
 
-function media_detail_library_fields(array $row, bool $modal): void
+function media_detail_library_fields(array $row, bool $modal = false): void
 {
     $prefix = $modal ? 'mdlib-' : '';
     $target = $row['link_target'] ?? $row['target_attribute'] ?? '';
@@ -83,7 +105,7 @@ function media_detail_library_fields(array $row, bool $modal): void
         <?php endforeach; ?>
       </select>
     </div>
-    <?php if (!isset($row['visibility'])) return; ?>
+    <?php if (isset($row['visibility'])): ?>
     <div class="mdlib-field">
       <?php if ($row['visibility'] === 'public'): ?>
         <div class="field-heading">
@@ -107,5 +129,6 @@ function media_detail_library_fields(array $row, bool $modal): void
       <input type="checkbox" class="adam-choice" name="is_downloadable" value="1"<?= ($row['is_downloadable'] ?? 1) ? ' checked' : '' ?>>
       <?= e(__('Allow download')) ?>
     </label>
+    <?php endif; ?>
     <?php
 }

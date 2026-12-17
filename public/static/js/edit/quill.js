@@ -14,7 +14,7 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
   ]);
   const quillAttributes = {
     a: new Set(['href', 'target', 'rel']),
-    img: new Set(['src', 'alt', 'title', 'width', 'height', 'data-caption', 'data-media-id', 'data-media-usage', 'data-media-slug', 'data-media-removed']),
+    img: new Set(['src', 'alt', 'title', 'width', 'height', 'data-caption', 'data-media-id', 'data-media-usage', 'data-media-slug', 'data-media-removed', 'data-media-overrides']),
     ol: new Set(['data-checked']),
     ul: new Set(['data-checked']),
     li: new Set(['data-checked']),
@@ -206,7 +206,7 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
       scope: Parchment.Scope.INLINE_ATTRIBUTE
     });
 
-    const placementAttributes = ['title', 'data-caption', 'data-media-id', 'data-media-usage', 'data-media-slug'];
+    const placementAttributes = ['title', 'data-caption', 'data-media-id', 'data-media-usage', 'data-media-slug', 'data-media-overrides'];
     class PreservedImage extends BaseImage {
       static formats(node) {
         const formats = super.formats(node);
@@ -739,6 +739,7 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
               + (m.placement ? ' alt="' + escapeXml(m.alt) + '"' : (alt ? ' alt="' + escapeXml(alt) + '"' : ''))
               + (Number(m.id) > 0 ? ' data-media-id="' + Number(m.id) + '"' : '')
               + (m.placement?.key ? ' data-media-usage="' + escapeXml(m.placement.key) + '"' : '')
+              + (Number.isInteger(m.placement?.overrides) ? ' data-media-overrides="' + m.placement.overrides + '"' : '')
               + (m.placement?.slug ? ' data-media-slug="' + escapeXml(m.placement.slug) + '"' : '')
               + (m.title ? ' title="' + escapeXml(m.title) + '"' : '')
               + (m.caption ? ' data-caption="' + escapeXml(m.caption) + '"' : '')

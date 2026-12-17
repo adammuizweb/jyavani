@@ -72,7 +72,11 @@ $check(!str_contains($files['manager_file_index'], "if ('<?= \$initialTab ?>' ==
 $check(!str_contains($files['manager_file_index'], "if (target === 'list') {\n        await refreshFileListPanel"),
     'File Manager tab switching keeps the server-rendered list stable instead of replacing an opened row menu');
 $check(str_contains($files['media_list'], 'window.mediaUi.refreshListPanel({ silent: silent, q: q, page: p, perPage: perPage })'), 'media list delegates hosted refreshes to one request coordinator');
-foreach (['media_single', 'file_single', 'modal_media_single', 'modal_file_single'] as $type) {
+$component = file_get_contents($root . '/cfg/helpers/media_detail.php');
+$check(str_contains($files['media_single'], '../modal_img/single_modal.php') && !str_contains($files['media_single'], '<form')
+    && str_contains($files['modal_media_single'], 'media_detail_file('), 'Library delegates to the single image detail template');
+$files['modal_media_single'] .= $component;
+foreach (['file_single', 'modal_media_single', 'modal_file_single'] as $type) {
     $check(str_contains($files[$type], 'asset-detail'), $type . ' uses the enhanced detail workspace');
     $check(str_contains($files[$type], 'asset-detail-open'), $type . ' exposes a prominent open action');
 }
@@ -82,9 +86,9 @@ $fileSaveButton = strpos($files['file_single'], 'id="file-save-btn"');
 $check($fileFormStart !== false && $fileFormEnd !== false && $fileSaveButton !== false && $fileSaveButton < $fileFormEnd, 'file manager actions remain inside the metadata form');
 $copySurfaces = $files['file_single'] . $files['media_single'] . $files['modal_file_single'] . $files['modal_media_single'];
 $check(str_contains($files['file_single'], 'id="file-url" readonly value="<?= htmlspecialchars($copyUrl')
-    && str_contains($files['media_single'], 'id="media-url" class="media-url-path" readonly value="<?= htmlspecialchars($copyUrl')
+    && str_contains($files['modal_media_single'], 'media_detail_absolute_url((string)$data[\'url\'], $pdo)')
     && str_contains($files['modal_file_single'], 'id="mdlib-file-url" type="text" readonly value="<?= htmlspecialchars($copyUrl')
-    && str_contains($files['modal_media_single'], 'id="mdlib-media-url" class="mdlib-url" readonly value="<?= htmlspecialchars($copyUrl')
+    && str_contains($component, 'data-file-url data-media-url type="text" readonly value="<?= e($url)')
     && !str_contains($copySurfaces, 'url-prefix')
     && !str_contains($copySurfaces, 'id="file-url-path"')
     && !str_contains($copySurfaces, 'id="media-url-path"')
@@ -93,14 +97,14 @@ $check(str_contains($files['file_single'], 'id="file-url" readonly value="<?= ht
 $check(str_contains($files['manager_file_index'], "scope.querySelector('#file-url')")
     && str_contains($files['media_index'], "scope.querySelector('#media-url')")
     && str_contains($files['modal_file_single'], "getElementById('mdlib-file-url')")
-    && str_contains($files['modal_media_single'], "getElementById('mdlib-media-url')")
+    && str_contains($files['modal_media_single'], "pane.querySelector('[data-file-url]')")
     && !str_contains($files['manager_file_index'] . $files['media_index'] . $files['modal_media_single'], "prefix.replace(/\\/$/, '')"),
     'asset copy handlers copy the displayed complete URL without reconstructing it in JavaScript');
 $check(strpos($files['file_single'], "_e('File URL')") < strpos($files['file_single'], "_e('Metadata')")
     && str_contains($files['css'], 'grid-template-columns:minmax(0,1fr)'),
     'file manager places File URL above Metadata in one column');
 $check(substr_count($files['media_single'] . $files['modal_media_single'] . $files['file_single'] . $files['modal_file_single'],
-    'asset_detail_actions_render($pdo, $detailActionContext)') === 4,
+    'asset_detail_actions_render($pdo, $detailActionContext)') === 3,
     'all asset detail surfaces render the shared extension action contract');
 $check(str_contains($files['css'], '.btn{') && preg_match('/\.btn\{[^}]*text-decoration:\s*none/s', $files['css']) === 1,
     'File Library anchor buttons do not inherit browser underlines');

@@ -117,7 +117,6 @@ $completeChoiceSurfaces = [
     'File detail' => 'dashboard/admin/file/single.php',
     'Media list' => 'dashboard/admin/media/list.php',
     'Media add' => 'dashboard/admin/media/add.php',
-    'Media detail' => 'dashboard/admin/media/single.php',
     'Page list' => 'dashboard/admin/pages/index.php',
     'Page add' => 'dashboard/admin/pages/add.php',
     'Page edit' => 'dashboard/admin/pages/edit.php',

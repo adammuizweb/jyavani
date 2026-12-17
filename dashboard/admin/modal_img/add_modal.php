@@ -35,8 +35,9 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
 ?>
 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
 
-<div class="mdlib-uploader mdlib-uploader--split">
+<div class="mdlib-uploader <?= $placementOnly ? 'mdlib-uploader--simple' : 'mdlib-uploader--split' ?>">
   <div class="mdlib-uploader-left">
+    <?php if ($placementOnly): ?><details class="jy-image-settings"><summary><?= e(__('Settings')) ?></summary><?php endif; ?>
     <div class="mdlib-upload-config">
       <label class="mdlib-config-label"><?= _e('Media storage mode') ?></label>
       <select id="mdlib-visibility-select" class="mdlib-select">
@@ -62,6 +63,7 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
     <div data-media-extension-fields>
       <?php do_action('media_admin_upload_fields', $mediaContext, $pdo); ?>
     </div>
+    <?php if ($placementOnly): ?></details><?php endif; ?>
   </div>
 
   <div class="mdlib-uploader-right">
@@ -71,6 +73,7 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
       <div class="mdlib-note"><?= _e('Supports webp/png/jpg/avif.') ?></div>
     </div>
 
+    <label class="jy-image-copy"><input type="checkbox" class="adam-choice" id="mdlib-create-copy"> <?= e(__('Create a new copy if this image already exists')) ?></label>
     <div id="mdlib-upload-progress" class="mdlib-upload-progress" aria-live="polite"></div>
     <div id="mdlib-preview-container" class="mdlib-preview-grid" aria-live="polite"></div>
   </div>
@@ -155,7 +158,7 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
     return Promise.resolve(window.confirm((opts && opts.message) ? opts.message: <?= json_encode(__('Proceed with this action?')) ?>));
   }
 
-  browseBtn.addEventListener('click', () => fileInput.click());
+  dropzone.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', e => {
     handleFiles(e.target.files);
     fileInput.value = '';
@@ -242,7 +245,10 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
   function handleFiles(files) {
     if (!files || files.length === 0) return;
     const images = Array.from(files).filter(f => /^image\//.test(f.type));
-    images.forEach(file => uploadFile(file, images.length === 1));
+    const copy = document.getElementById('mdlib-create-copy');
+    const policy = copy.checked ? 'copy' : 'reuse';
+    if (images.length) copy.checked = false;
+    images.forEach(file => uploadFile(file, images.length === 1, policy));
   }
 
   function addProgressRow(filename, modeLabel) {
@@ -257,7 +263,7 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
     return { row, bar };
   }
 
-  function uploadFile(file, single) {
+  function uploadFile(file, single, policy) {
     const visibility = getVisibilityChoice();
     const modeLabel = visibility === 'private' ? 'PRIVATE' : 'PUBLIC';
     const { row, bar } = addProgressRow(file.name, modeLabel);
@@ -268,6 +274,7 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
 
       fd.append('image', file);
       fd.append('auto_save', '1');
+      fd.append('duplicate_policy', policy);
       fd.append('title', file.name);
       fd.append('visibility', visibility);
       if (accessScopeEl) fd.append('access_scope', accessScopeEl.value);
@@ -328,7 +335,7 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
 
           bar.style.width = '100%';
           const choice = placementOnly
-            ? { ...media, uploadDraft: { name: file.name, duplicate: data.duplicate === true } }
+            ? { ...media, uploadDraft: { name: file.name, duplicate: data.duplicate === true, copy: policy === 'copy' } }
             : media;
           const advance = autoReview && single && dropzone.isConnected && media.visibility === 'public'
             && media.storage_disk === 'public' && media.access_scope === 'public';
@@ -339,7 +346,7 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
           } else if (!placementOnly) {
             uiToast('success', '<?=__('Gallery')?>', '<?=__('Upload successful: ')?>' + file.name, 1800);
           }
-          broadcast('media:added', media);
+          if (!data.duplicate) broadcast('media:added', media);
           if (advance) useMedia(choice);
           else if (!reviewMode) useMedia(media);
           resolve(media);
@@ -376,8 +383,8 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
     const scope = (media && media.access_scope) || 'public';
     const showAccessScope = !(visibility === 'public' && scope === 'public');
 
-    const useButton = reviewMode ? '<button class="mdlib-btn mdlib-btn-use" type="button">' + <?= json_encode(__('Use')) ?> + '</button>' : '';
-    const detailButton = reviewMode ? '<button class="mdlib-btn mdlib-btn-detail" type="button">' + <?= json_encode(__('Detail')) ?> + '</button>' : '';
+    const useButton = reviewMode ? '<button class="mdlib-btn mdlib-btn-primary mdlib-btn-use" type="button">' + <?= json_encode($placementOnly ? __('Select') : __('Use')) ?> + '</button>' : '';
+    const detailButton = reviewMode && !placementOnly ? '<button class="mdlib-btn mdlib-btn-detail" type="button">' + <?= json_encode(__('Detail')) ?> + '</button>' : '';
     const editButton = allowEdit ? '<button class="mdlib-btn mdlib-btn-edit" type="button">' + <?= json_encode(__('Edit')) ?> + '</button>' : '';
     const deleteButton = allowDelete ? '<button class="mdlib-btn mdlib-btn-danger mdlib-btn-delete" type="button">' + <?= json_encode(__('Delete')) ?> + '</button>' : '';
     box.innerHTML = `
@@ -407,6 +414,8 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
       if (!id) return;
 
       const link = <?= json_encode(ADMIN_BASE_PATH . '/admin/modal_img/single_modal.php?embedded=1&' . media_picker_query($mediaContext, $mediaPickerId) . '&id=') ?> + encodeURIComponent(id);
+      const picker = box.closest('#mdlib-root');
+      if (picker?.showDetail && window.injectHtmlWithScriptsTo) return picker.showDetail(link);
 
       try {
         if (window.parent && window.parent !== window && typeof window.parent.adamModalOpen === 'function') {
@@ -427,10 +436,6 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
 
     box.querySelector('.mdlib-btn-detail')?.addEventListener('click', function(event){
       event.stopPropagation();
-      if (placementOnly && document.querySelector('form[data-media-placement]')) {
-        useMedia({ ...media, showDetails: true });
-        return;
-      }
       openMediaDetail();
     });
     box.querySelector('.mdlib-btn-edit')?.addEventListener('click', openMediaDetail);
@@ -494,7 +499,6 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
   function useMedia(media) {
     const detail = Object.assign({}, media || {}, { context: <?= json_encode($mediaContext, JSON_UNESCAPED_SLASHES) ?> });
     if (!document.dispatchEvent(new CustomEvent('jyavani:media:pick', { cancelable: true, detail: { ...detail, picker_id: mediaPickerId } }))) return;
-    if (detail.showDetails) return;
     broadcast('media:insert', detail);
     try {
       if (window.parent && window.parent !== window && typeof window.parent.adamModalClose === 'function') window.parent.adamModalClose();
@@ -514,7 +518,7 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
     });
   }
 
-  document.addEventListener('media:deleted', function(e){
+  if (allowDelete) document.addEventListener('media:deleted', function(e){
     const d = (e && e.detail) ? e.detail : null;
     if (!d) return;
 

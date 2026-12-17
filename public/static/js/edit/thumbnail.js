@@ -34,6 +34,7 @@
     const edit = root.querySelector('[data-edit-thumbnail]');
     const input = root.querySelector('[name="thumbnail"]');
     const mediaId = root.querySelector('[name="thumbnail_media_id"]');
+    const recovery = root.querySelector('[data-thumbnail-candidate]');
     const preview = root.querySelector('.thumbnail-preview, #thumbnail-preview');
     const clear = root.querySelector('.thumb-clear-btn, #thumbnail-clear');
     const toggle = root.querySelector('.thumb-url-btn, #btn-toggle-url-input');
@@ -50,17 +51,22 @@
     const events = new AbortController();
     const options = { signal: events.signal };
 
+    function editableId() {
+      return mediaId.value || (input.value.trim() === original.url ? recovery?.dataset.thumbnailCandidate : '');
+    }
+
     function sync() {
       const url = input.value.trim();
       if (url !== selected.url) {
         selected = { url, id: '' };
         mediaId.value = '';
+        if (recovery) recovery.value = '';
         preview.replaceChildren();
         revision++;
       }
       if (gallery.id === 'btn-open-media-for-thumb') window[stateKey] = url ? selected : null;
       clear.hidden = !url;
-      if (edit) edit.hidden = !(window.JyavaniMediaPlacement && form.querySelector('[data-featured-placement]') && url && mediaId.value);
+      if (edit) edit.hidden = !(window.JyavaniMediaPlacement && form.querySelector('[data-featured-placement]') && url && editableId());
       clear.style.removeProperty('display');
     }
 
@@ -74,10 +80,11 @@
       preview.appendChild(image);
     }
 
-    function select(media) {
+    function select(media, recovered = false) {
       revision++;
       selected = media;
       mediaId.value = media.id || '';
+      if (recovery) recovery.value = recovered ? '1' : '';
       input.value = media.url;
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -101,10 +108,12 @@
 
     async function choose(editing) {
       const request = ++revision;
+      const id = editing ? Number(editableId()) : null;
+      if (editing && !id) return;
       try {
         const result = await window.openMediaSelector({
           form,
-          edit: editing ? { id: Number(mediaId.value) } : null,
+          edit: editing ? { id } : null,
           context: {
             surface: 'admin.content.editor', consumer, field: 'featured',
             resource_id: form.querySelector('input[name="id"]')?.value || null,
@@ -114,8 +123,9 @@
         if (!result || request !== revision || !root.isConnected) return;
         const media = window.normalizeMedia(result);
         if (media?.url && imageUrl(media.url.trim())) {
-          if (editing && Number(media.id) !== Number(mediaId.value)) return;
+          if (editing && (Number(media.id) !== id || Number(editableId()) !== id)) return;
           if (!editing) select({ ...media, url: media.url.trim() });
+          else if (!mediaId.value) select({ ...media, url: original.url }, true);
           form.dispatchEvent(new CustomEvent('jyavani:media:featured', { bubbles: true, detail: media }));
         }
       } catch (error) {
@@ -138,12 +148,13 @@
       selected = original;
       input.value = original.url;
       mediaId.value = original.id;
+      if (recovery) recovery.value = '';
       sync();
       render();
     }), options);
     const handle = {
       removeDeleted(detail) {
-        if (!deleted(detail, mediaId.value, input.value)) return;
+        if (!deleted(detail, editableId(), input.value)) return;
         select({ url: '', id: '' });
         preview.textContent = root.dataset.removed || '';
       },

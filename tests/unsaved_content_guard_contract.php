@@ -19,8 +19,7 @@ $forms = [
     'dashboard/admin/themes/edit.php' => 'theme-edit-form',
     'dashboard/admin/categories/add.php' => 'category-add-form',
     'dashboard/admin/categories/edit.php' => 'category-edit-form',
-    'dashboard/admin/media/single.php' => 'media-edit-form',
-    'dashboard/admin/modal_img/single_modal.php' => 'mdlib-media-edit-form',
+    'dashboard/admin/modal_img/single_modal.php' => 'media-edit-form',
     'dashboard/admin/file/single.php' => 'file-edit-form',
     'dashboard/admin/modal_file/single_modal.php' => 'mdlib-file-edit-form',
     'dashboard/admin/settings/site.php' => 'site-settings-form',
@@ -291,7 +290,8 @@ $fileModal = (string)file_get_contents($root . '/dashboard/admin/modal_file/sing
 $fileSingle = (string)file_get_contents($root . '/dashboard/admin/file/single.php');
 $modalHelpers = (string)file_get_contents($root . '/public/static/js/add/modal-helpers.js');
 $mediaSave = (string)file_get_contents($root . '/public/static/components/media-detail/media-detail.js');
-$check(str_contains($mediaIndex, 'JyavaniMediaDetail.save(') && str_contains($mediaModal, 'JyavaniMediaDetail.save(')
+$check(str_contains($mediaIndex, 'JyavaniMediaDetail.save(') && !str_contains($mediaModal, 'JyavaniMediaDetail.save(')
+    && str_contains($mediaSave, "form.dataset.mediaDetail !== 'library'")
     && str_contains($mediaSave, 'guard?.capture(form)') && str_contains($mediaSave, 'guard?.markSaved(submittedSnapshot, null, form)')
     && str_contains($fileIndex, 'guard.capture(form)') && str_contains($fileIndex, 'guard.markSaved(submittedSnapshot, null, form)')
     && str_contains($fileModal, 'guard.capture(form)') && str_contains($fileModal, 'guard.markSaved(submittedSnapshot, null, form)')
@@ -302,8 +302,7 @@ $check(str_contains($mediaIndex, 'guard.confirmDiscardForm(form)')
     && str_contains($mediaIndex, 'window.adamModalClose();')
     && str_contains($fileIndex, 'guard.confirmDiscardForm(form)')
     && str_contains($modalHelpers, 'guard.confirmDiscardForm(form)')
-    && str_contains($mediaModal, 'guard.confirmDiscardForm(form)')
-    && str_contains($mediaModal, 'guard.capture(form) !== departureSnapshot')
+    && str_contains($mediaModal, 'data-media-detail="gallery"') && !str_contains($mediaModal, 'mdlib-media-edit-form')
     && str_contains($fileModal, "__('Insert this file without saving its metadata changes?')")
     && str_contains($fileModal, "__('Insert without saving')")
     && str_contains((string)file_get_contents($root . '/dashboard/admin/modal_file/index.php'), 'guard.confirmDiscardForm(form)'),

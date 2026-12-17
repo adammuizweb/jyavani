@@ -37,6 +37,7 @@ $mediaContext = media_picker_context_from_request($_GET, [
 ?>
 <section class="media-uploader">
   <input type="hidden" id="media-csrf-token" value="<?= htmlspecialchars($mediaCsrf, ENT_QUOTES, 'UTF-8') ?>">
+  <details class="jy-image-settings"><summary><?= e(__('Settings')) ?></summary>
   <div data-media-extension-fields>
     <?php do_action('media_admin_upload_fields', $mediaContext, $pdo); ?>
   </div>
@@ -70,11 +71,13 @@ $mediaContext = media_picker_context_from_request($_GET, [
   </div>
   <?php endif; ?>
 
+  </details>
   <div class="dropzone" id="dropzone">
     <p><?=_e('Drag image here or')?> <button class="adam-btn" id="browse-btn" type="button"><?= _e('Select file') ?></button></p>
     <div id="upload-progress" class="upload-progress"></div>
   </div>
 
+  <label class="jy-image-copy"><input type="checkbox" class="adam-choice" id="media-create-copy"> <?= e(__('Create a new copy if this image already exists')) ?></label>
   <div id="preview-container" class="preview-grid"></div>
 </section>
 
@@ -180,7 +183,10 @@ $mediaContext = media_picker_context_from_request($_GET, [
   dz.addEventListener('drop', e => handleFiles(e.dataTransfer.files));
 
   function handleFiles(files) {
-    [...files].forEach(uploadFile);
+    const copy = document.getElementById('media-create-copy');
+    const policy = copy.checked ? 'copy' : 'reuse';
+    if (files.length) copy.checked = false;
+    for (const file of files) uploadFile(file, policy);
   }
 
   function addProgressRow(filename) {
@@ -195,12 +201,13 @@ $mediaContext = media_picker_context_from_request($_GET, [
     return { row, bar };
   }
 
-  async function uploadFile(file) {
+  async function uploadFile(file, policy) {
     const { row, bar } = addProgressRow(file.name);
 
     const fd = new FormData();
     fd.append('image', file);
     fd.append('auto_save', '1');
+    fd.append('duplicate_policy', policy);
     fd.append('title', file.name);
 
     const visEl = document.getElementById('media-visibility');
@@ -253,10 +260,14 @@ $mediaContext = media_picker_context_from_request($_GET, [
       }
 
       bar.style.width = '100%';
-      showThumb(j.url, j.media);
+      showThumb(j.url, j.media, j.duplicate === true);
 
-      uiToast('success', '<?=__('Media')?>', '<?=__('Upload successful: ')?>' + file.name, 1800);
-      document.dispatchEvent(new CustomEvent('media:added', { detail: j.media }));
+      if (j.duplicate) {
+        uiToast('info', <?= json_encode(__('Media')) ?>, <?= json_encode(__('Using existing image')) ?>, 2500);
+      } else {
+        uiToast('success', '<?=__('Media')?>', '<?=__('Upload successful: ')?>' + file.name, 1800);
+        document.dispatchEvent(new CustomEvent('media:added', { detail: j.media }));
+      }
 
       setTimeout(() => {
         row.classList.add('fade');
@@ -274,7 +285,7 @@ $mediaContext = media_picker_context_from_request($_GET, [
     }
   }
 
-  function showThumb(url, media) {
+  function showThumb(url, media, reused) {
     const box = document.createElement('div');
     box.className = 'thumb';
 
@@ -293,6 +304,11 @@ $mediaContext = media_picker_context_from_request($_GET, [
         </div>
       </div>
     `;
+    if (reused) {
+      // A reused file might already be published. Do not offer upload cleanup on it.
+      box.querySelector('.remove-btn').remove();
+      previewWrap.querySelector('.thumb[data-media-id="' + CSS.escape(String(mediaId)) + '"]')?.remove();
+    }
     previewWrap.prepend(box);
     requestAnimationFrame(() => box.classList.add('show'));
 
@@ -302,7 +318,9 @@ $mediaContext = media_picker_context_from_request($_GET, [
     if (editBtn) {
       editBtn.onclick = () => {
         const id = media && media.id ? media.id : '';
-        const link = "<?= ADMIN_BASE_PATH ?>/admin/media/single.php?id=" + encodeURIComponent(id);
+        const locale = document.querySelector('[name="media_content_locale"]')?.value;
+        const link = "<?= ADMIN_BASE_PATH ?>/admin/media/single.php?id=" + encodeURIComponent(id)
+          + (locale ? '&media_consumer=media-list&media_content_locale=' + encodeURIComponent(locale) : '');
         if (window.adamModalOpen) window.adamModalOpen(link, {maxWidth:'800px'});
         else window.open(link);
       };

@@ -1818,7 +1818,7 @@ html.theme-dark .adam-modal{
 }
 
 /* ============================
-   MEDIA SINGLE (admin/media/single.php)
+   MEDIA SINGLE (admin/modal_img/single_modal.php)
    ============================ */
 .media-single-wrap{
   padding: 14px;
@@ -1879,6 +1879,19 @@ html.theme-dark .adam-modal{
 }
 .asset-detail-actions + .media-section-title{ margin-top:20px; }
 .asset-detail-extension-action{ gap:6px; }
+.jy-image-detail [hidden],.jy-image-detail[hidden]{display:none!important}
+.jy-image-detail .asset-detail-fields{grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.jy-image-detail :is(.media-left,.media-right,.img-frame){min-width:0;box-sizing:border-box}
+.jy-image-detail [data-placement-reused]{color:var(--adam-primary)}
+.jy-image-locale{font-size:.78rem;font-weight:700;padding:.2rem .55rem;border-radius:1rem;background:var(--adam-primary-soft);color:var(--adam-primary)}
+.jy-image-detail summary{cursor:pointer;font-size:.9rem;font-weight:600}
+.jy-image-settings summary{cursor:pointer;font-weight:600;padding:.55rem 0}
+.jy-image-copy{display:flex;align-items:center;gap:.5rem;margin:.85rem 0;font-size:.9rem;cursor:pointer}
+.mdlib-uploader--simple{display:flex;flex-direction:column-reverse;gap:.5rem}
+#mdlib-root[hidden],#mdlib-root [hidden]{display:none!important}
+#mdlib-root .mdlib-pic:has(.mdlib-btn-insert:only-child){cursor:pointer}
+#mdlib-root .mdlib-btn-insert:only-child{width:100%}
+.jy-media-placement-fields label > input{margin-top:6px}
 .asset-detail-form{
   margin-top:16px;
   padding:16px;

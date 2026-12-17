@@ -1,29 +1,8 @@
-.jy-media-placement:not([hidden]) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 1rem 1.25rem;
-  padding: .5rem;
-}
-.jy-media-placement h3 { grid-column: 1 / -1; margin: 0; padding-inline-end: 2rem; }
 .jy-media-placement [data-placement-preview] {
-  width: 100%; height: auto; max-height: 36vh; object-fit: contain;
-  background: var(--adam-surface-2, #fafafa); border-radius: 8px;
+  width: 100%; height: auto; max-height: 36vh;
 }
-.jy-media-placement-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: .7rem; align-content: start; }
-.jy-placement-file { min-width: 0; overflow-wrap: anywhere; }
-.jy-placement-file details { margin-top: .5rem; font-size: .86rem; }
-.jy-placement-file details > :not(summary) { margin-block: .4rem; }
-.jy-placement-file details label { display: block; }
-.jy-placement-file summary, .jy-placement-list summary { cursor: pointer; font-weight: 600; }
-.jy-media-placement [hidden], .jy-placement-list[hidden] { display: none !important; }
-.jy-media-placement input, .jy-media-placement textarea {
-  display: block; box-sizing: border-box; width: 100%; padding: .5rem;
-  border: 1px solid var(--adam-border, #8888); border-radius: 6px;
-  color: inherit; background: transparent; font: inherit; resize: vertical;
-}
+.jy-placement-list summary { cursor: pointer; font-weight: 600; }
 .jy-media-placement output { overflow-wrap: anywhere; font-size: .85rem; opacity: .8; }
-.jy-media-placement footer { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .6rem; justify-content: flex-end; }
-.jy-media-placement [data-placement-remove] { margin-inline-end: auto; }
 .jy-placement-list { margin-block: .6rem; padding: .6rem .75rem; font-size: .9rem; border: 1px solid var(--adam-border, #8885); border-radius: 8px; }
 .jy-placement-list[hidden] { display: none !important; }
 .jy-placement-list small { color: var(--adam-muted, inherit); }
@@ -35,10 +14,5 @@
 .CodeMirror .jy-placement-code-edit { position: absolute; right: 1rem; top: .5rem; z-index: 8; font-family: system-ui, sans-serif; }
 .jy-placement-code-edit[hidden], .jy-placement-featured[hidden], #mdlib-root[hidden], .jy-media-placement[hidden] { display: none !important; }
 @media (max-width: 680px) {
-  .jy-media-placement:not([hidden]) { grid-template-columns: minmax(0, 1fr); padding: 0; }
   .jy-media-placement [data-placement-preview] { height: 16vh; }
-  .jy-media-placement footer {
-    position: sticky; bottom: 0; padding-block: .5rem;
-    background: var(--adam-card, #fff); border-top: 1px solid var(--adam-border, #8885);
-  }
 }

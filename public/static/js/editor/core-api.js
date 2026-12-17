@@ -667,7 +667,7 @@
         var target = available.find(function (image) { return image.getAttribute('src') === src; });
         if (!target) return;
         available.splice(available.indexOf(target), 1);
-        ['alt', 'title', 'width', 'height', 'data-caption', 'data-media-id', 'data-media-usage', 'data-media-slug', 'data-media-removed'].forEach(function (attribute) {
+        ['alt', 'title', 'width', 'height', 'data-caption', 'data-media-id', 'data-media-usage', 'data-media-slug', 'data-media-removed', 'data-media-overrides'].forEach(function (attribute) {
           if (original.hasAttribute(attribute)) target.setAttribute(attribute, original.getAttribute(attribute));
         });
       });
@@ -892,6 +892,7 @@
           var image = '<img src="' + mountEscape(url) + '"'
             + (media.placement ? ' alt="' + mountEscape(media.alt || '') + '"' : (alt ? ' alt="' + mountEscape(alt) + '"' : ''))
             + (media.placement?.key ? ' data-media-usage="' + mountEscape(media.placement.key) + '"' : '')
+            + (Number.isInteger(media.placement?.overrides) ? ' data-media-overrides="' + media.placement.overrides + '"' : '')
             + (media.placement?.slug ? ' data-media-slug="' + mountEscape(media.placement.slug) + '"' : '')
             + (media.title ? ' title="' + mountEscape(media.title) + '"' : '')
             + (media.caption ? ' data-caption="' + mountEscape(media.caption) + '"' : '')
@@ -932,9 +933,12 @@
     }
 
     function handleMountedFormReset(event) {
+      // Pending editor/list callbacks can synchronize the old buffer into
+      // canonical.value before this deferred reset runs.
+      const resetContent = canonical.defaultValue;
       setTimeout(function () {
         if (destroyed || event.defaultPrevented) return;
-        var value = String(canonical.value || '');
+        var value = String(resetContent || '');
         var nextMode = selectedMode(value);
         if (codeMirror) setCodeHtml(value);
         if (quill) setQuillHtml(nextMode === 'quill' ? value : '');

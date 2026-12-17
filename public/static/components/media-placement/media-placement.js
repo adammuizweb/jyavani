@@ -12,15 +12,14 @@
   }
 
   function fileDetails(pane, media, url) {
-    const info = pane.querySelector('[data-placement-info]');
     const preview = pane.querySelector('[data-placement-preview]');
-    const link = info.querySelector('[data-file-link]');
-    const input = info.querySelector('[data-file-url]');
-    const copy = info.querySelector('[data-file-copy]');
+    const link = pane.querySelector('[data-file-link]');
+    const input = pane.querySelector('[data-file-url]');
+    const copy = pane.querySelector('[data-file-copy]');
     let address;
     try { address = new URL(url, document.baseURI); } catch (_) { /* An invalid src can still be removed. */ }
     const safe = address && ['http:', 'https:'].includes(address.protocol) && !address.username && !address.password;
-    link.hidden = preview.hidden = input.parentElement.hidden = copy.hidden = !safe;
+    link.hidden = preview.parentElement.hidden = input.closest('.media-url-section').hidden = !safe;
     if (safe) {
       preview.src = link.href = input.value = address.href;
       copy.onclick = async () => {
@@ -29,13 +28,22 @@
         window.NewNotifToast?.show({ type: 'success', message: labels().copiedUrl });
       };
     }
-    info.open = !!media.showDetails;
-    info.querySelector('[data-file-name]').textContent = media.filename || '';
-    info.querySelector('[data-file-credit]').textContent = media.credit || '';
-    info.querySelector('[data-file-properties]').textContent = [media.mime,
-      media.width && media.height ? `${media.width} × ${media.height}` : '',
-      Number(media.size) ? `${Math.ceil(media.size / 1024)} KB` : ''
-    ].filter(Boolean).join(' · ');
+    const filename = media.filename || (safe ? address.pathname.split('/').pop() : '') || '';
+    preview.parentElement.title = filename;
+    pane.querySelector('.asset-detail-subtitle').textContent = filename;
+    const bytes = Number(media.size);
+    const unit = bytes > 0 ? Math.min(4, Math.floor(Math.log2(bytes) / 10)) : 0;
+    const facts = {
+      filename, mime: media.mime, credit: media.credit,
+      dimensions: media.width && media.height ? `${media.width} × ${media.height} px` : '',
+      size: bytes > 0 ? `${(bytes / 1024 ** unit).toFixed(2)} ${['B','KB','MB','GB','TB'][unit]}` : ''
+    };
+    for (const [name, value] of Object.entries(facts)) {
+      const cell = pane.querySelector(`[data-file-fact="${name}"]`);
+      cell.textContent = value || '';
+      cell.parentElement.hidden = !value;
+    }
+    pane.querySelector('[data-placement-reused]').hidden = !media.uploadDraft?.duplicate;
   }
 
   // Upload, gallery and direct editing share the same authorized modal_img pane.
@@ -63,11 +71,18 @@
     fileDetails(pane, media, url);
     pane.querySelector('.jy-media-placement-fields').hidden = protectedFile;
     for (const field of ['title', 'alt', 'caption']) controls[field].value = draft[field] ?? '';
-    const readExtension = protectedFile ? null : options.configure?.({ pane, media, draft, url: edit?.src || url, editing: !!edit });
+    const readExtension = protectedFile ? null : options.configure?.({ pane, media, draft, edit, url: edit?.src || url, editing: !!edit });
+    const heading = pane.querySelector('.asset-detail-title');
+    heading.dataset.fallback ||= heading.textContent;
+    heading.textContent = controls.title.value || media.filename || heading.dataset.fallback;
+    previewAlt();
+    function previewAlt() { pane.querySelector('[data-media-preview]').alt = controls.alt.value; }
+    controls.alt.oninput = previewAlt;
     const opener = document.activeElement;
     if (picker) picker.hidden = true;
     pane.hidden = false;
     const box = pane.closest('[role=dialog]');
+    const scroll = [box, pane.parentElement].map(node => node?.scrollTop);
     if (box) {
       box.scrollTop = 0;
       pane.parentElement.scrollTop = 0;
@@ -78,7 +93,9 @@
       pane.hidden = true;
       picker.hidden = false;
       box?.removeAttribute('aria-label');
-      if (picker.contains(opener)) opener.focus();
+      if (picker.contains(opener)) opener.focus({ preventScroll: true });
+      if (box) box.scrollTop = scroll[0];
+      pane.parentElement.scrollTop = scroll[1];
     };
     const remove = pane.querySelector('[data-placement-remove]');
     if (remove) remove.onclick = () => complete({ id: media.id, remove: true });
@@ -125,15 +142,18 @@
       }
       return { start, end, text: '' };
     }
-    image.alt = selected.alt;
-    image.title = selected.title;
+    const keep = selected.placement.preserve || [];
+    if (!keep.includes('alt')) image.alt = selected.alt;
+    if (!keep.includes('title')) image.title = selected.title;
     if (selected.placementSource && selected.id) {
       image.dataset.mediaId = String(selected.id);
       image.setAttribute('src', selected.placementSource);
     }
     if (image.dataset.mediaId) image.dataset.mediaUsage = selected.placement.key;
+    if (Number.isInteger(selected.placement.overrides)) image.dataset.mediaOverrides = String(selected.placement.overrides);
     if (selected.placement.slug) image.dataset.mediaSlug = selected.placement.slug;
     else if (selected.placement.slug === '') delete image.dataset.mediaSlug;
+    if (keep.includes('caption')) return { start, end, text: image.outerHTML };
     if (selected.caption) image.dataset.caption = selected.caption;
     else delete image.dataset.caption;
     let text = image.outerHTML;
@@ -162,6 +182,7 @@
       if ((mode === 'quill' && !quill?.isEnabled()) || (mode === 'codemirror' && cm?.getOption('readOnly'))) return;
       const revision = editor.getRevision();
       const edit = { id: Number(image.dataset.mediaId) || null, key: image.dataset.mediaUsage,
+        overrides: image.dataset.mediaOverrides, hasAlt: image.hasAttribute('alt'),
         title: image.title, alt: image.alt, src: image.getAttribute('src'), caption: range.caption, slug: image.dataset.mediaSlug ?? '' };
       editing = true;
       try {

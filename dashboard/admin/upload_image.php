@@ -91,6 +91,7 @@ if (empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
 }
 
 $auto_save = !empty($_POST['auto_save']) && in_array((string)$_POST['auto_save'], ['1', 'true', 'on'], true);
+$duplicatePolicy = $_POST['duplicate_policy'] ?? null;
 
 if (!function_exists('mdlib_has_column')) {
     function mdlib_has_column(PDO $pdo, string $column): bool
@@ -205,24 +206,17 @@ if ($uploadState['content_hash_locks'] === []) {
 }
 
 try {
-    if ($auto_save && $hasContentHash) {
+    if ($auto_save && $hasContentHash && $duplicatePolicy !== 'copy') {
         $pdo->beginTransaction();
         if (!authorization_lock_actor_permissions($pdo, $uid)
             || !user_can($pdo, $uid, 'core.media.upload')) {
             throw new AssetLifecycleAccessDenied('Media upload permission denied.');
         }
-        $duplicateRow = media_find_authorized_duplicate($pdo, $contentHash, $uid, true);
-        if ($duplicateRow !== null) {
-            $duplicateVisibility = strtolower((string)($duplicateRow['visibility'] ?? 'public'));
-            $duplicateDisk = strtolower((string)($duplicateRow['storage_disk'] ?? 'public'));
-            $duplicateScope = strtolower((string)($duplicateRow['access_scope'] ?? 'public'));
-            $duplicateDownloadable = (int)($duplicateRow['is_downloadable'] ?? 1);
-            if ($duplicateVisibility !== $visibility || $duplicateDisk !== $storage_disk
-                || $duplicateScope !== $access_scope || $duplicateDownloadable !== $is_downloadable) {
-                $duplicateRow = null;
-            }
-        }
-        if ($duplicateRow !== null && $mediaContext['selection_mode'] !== 'review'
+        $duplicateRow = media_find_authorized_duplicate($pdo, $contentHash, $uid, true,
+            compact('visibility', 'storage_disk', 'access_scope', 'is_downloadable'));
+        // An explicit reuse is selection only. Legacy integrations may instead
+        // rely on creating a record to persist their submitted extension fields.
+        if ($duplicateRow !== null && $duplicatePolicy !== 'reuse' && $mediaContext['selection_mode'] !== 'review'
             && media_upload_has_persistent_fields($extensionInput)) {
             $duplicateRow = null;
         }

@@ -148,8 +148,7 @@ if (!$canUseUnfilteredHtml && function_exists('cms_sanitize_restricted_html')) {
 }
 $status     = $val('status', $post['status'] ?? 'draft');
 $youtube    = $val('youtube', $post['youtube'] ?? '');
-$thumbnail  = $val('thumbnail', $post['thumbnail'] ?? '');
-$thumbnailMediaId = (int)$val('thumbnail_media_id', $post['thumbnail_media_id'] ?? 0);
+$thumbnailValues = content_editor_thumbnail_values($pdo, $me, $post, $_POST);
 $created_by = (int)($val('created_by', $post['created_by'] ?? 0));
 $chosenMode = (string)($_POST['editor_mode'] ?? '');
 ?>
@@ -169,7 +168,7 @@ $chosenMode = (string)($_POST['editor_mode'] ?? '');
 
     <?php $profile = content_editor_profile('article', 'edit'); ?>
     <?= content_editor_render_settings($profile, compact('title', 'slug'), static function () use (
-        $profile, $all_categories, $current_cats, $youtube, $canUseUnfilteredHtml, $thumbnail, $thumbnailMediaId
+        $profile, $all_categories, $current_cats, $youtube, $canUseUnfilteredHtml, $thumbnailValues
     ) { ?>
         <div class="cat-accordion" data-adiwira-accordion data-open="0">
           <button type="button" class="cat-accordion-toggle" aria-expanded="false" aria-controls="cat-accordion-body">
@@ -203,8 +202,7 @@ $chosenMode = (string)($_POST['editor_mode'] ?? '');
           </div>
         </div>
 
-        <?= content_editor_render_thumbnail($profile, ['thumbnail' => $thumbnail, 'thumbnail_media_id' => $thumbnailMediaId],
-            $canUseUnfilteredHtml, content_default_locale()) ?>
+        <?= content_editor_render_thumbnail($profile, $thumbnailValues, $canUseUnfilteredHtml, content_default_locale()) ?>
     <?php }) ?>
 
     <?php
