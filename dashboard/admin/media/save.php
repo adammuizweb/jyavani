@@ -24,6 +24,14 @@ if ($id <= 0) {
     adiwira_json(['ok' => false, 'error' => __('Missing id')], 400);
 }
 
+$pickerSave = ($_POST['metadata_only'] ?? '') === '1';
+if ($pickerSave) {
+    try {
+        $patch = media_picker_metadata_patch($_POST);
+    } catch (InvalidArgumentException $e) {
+        adiwira_json(['ok'=>false, 'error'=>__('Invalid image metadata.')], 422);
+    }
+}
 $title   = trim((string)($_POST['title'] ?? ''));
 $alt     = trim((string)($_POST['alt'] ?? ''));
 $caption = trim((string)($_POST['caption'] ?? ''));
@@ -121,10 +129,28 @@ try {
         throw new AssetLifecycleAccessDenied('Media update permission denied.');
     }
     $mediaContext = media_picker_context_from_request($_POST, ['surface' => 'admin.media.detail']);
-    $mutationMetadata = media_mutation_metadata($pdo, 'update', $mediaRow, $_POST, $mediaContext);
+    $mutationInput = $_POST;
+    if ($pickerSave) {
+        $pickerContext = $mediaContext;
+        $revision = media_picker_metadata_revision($pdo, $mediaRow, $pickerContext, $uid, $role, true);
+        if ($revision === null) throw new AssetLifecycleAccessDenied();
+        if (!is_string($_POST['metadata_revision'] ?? null) || !hash_equals($revision, $_POST['metadata_revision'])) {
+            throw new AssetLifecycleConflict();
+        }
+        // The picker is not a Library form. Only accept a bounded patch, and
+        // let the extension build its Library input from the locked record.
+        $mediaContext = media_extension_context(['surface'=>'admin.media.detail', 'consumer'=>'media-list',
+            'resource_id'=>$id, 'content_locale'=>$pickerContext['content_locale']]);
+        $mutationInput = apply_filters('media_picker_metadata_input', [], $patch, media_extension_input($_POST), $mediaRow, $pickerContext, $pdo);
+        if (!is_array($mutationInput) || (!$patch && !$mutationInput)) throw new InvalidArgumentException();
+    }
+    $mutationMetadata = media_mutation_metadata($pdo, 'update', $mediaRow, $mutationInput, $mediaContext);
     $coreFields = is_array($mutationMetadata['core_fields'] ?? null) ? $mutationMetadata['core_fields'] : [];
     foreach (['title' => 255, 'alt' => 255, 'caption' => 65535, 'credit' => 255] as $field => $maxLength) {
-        if (array_key_exists($field, $coreFields) && is_string($coreFields[$field])) {
+        if ($pickerSave && (!array_key_exists($field, $patch) || array_key_exists($field, $coreFields))) {
+            // Preserve NULL and whitespace exactly, including the source fingerprint.
+            ${$field} = $mediaRow[$field];
+        } elseif (array_key_exists($field, $coreFields) && is_string($coreFields[$field])) {
             if (strlen($coreFields[$field]) > $maxLength || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $coreFields[$field]) === 1) {
                 throw new InvalidArgumentException('Invalid Core media field override.');
             }
@@ -137,7 +163,7 @@ try {
         'metadata' => $mutationMetadata,
     ]);
 
-    [$urlColumn, $targetColumn] = media_detect_link_columns($pdo);
+    [$urlColumn, $targetColumn] = $pickerSave ? [null, null] : media_detect_link_columns($pdo);
 
     $setParts = [
         'title = :title',
@@ -160,7 +186,7 @@ try {
         catch (Throwable $e) { return false; }
     };
 
-    if ($checkMediaCol('access_scope') && $checkMediaCol('is_downloadable')) {
+    if (!$pickerSave && $checkMediaCol('access_scope') && $checkMediaCol('is_downloadable')) {
         $visibility = strtolower((string)($mediaRow['visibility'] ?? 'public'));
 
         if ($visibility === 'public') $accessScope = 'public';
@@ -196,8 +222,10 @@ try {
     $items = $event['items'];
     $items[0]['after'] = $after;
     $event = resource_lifecycle_before_commit($pdo, $event, ['items' => $items, 'result' => ['affected' => 1]]);
+    if ($pickerSave) $savedMedia = media_picker_data($pdo, $after, $pickerContext, $uid, $role);
     if (!$pdo->commit()) throw new RuntimeException('Unable to commit media update.');
     asset_lifecycle_committed($pdo, $event);
+    if ($pickerSave) adiwira_json(['ok'=>true, 'id'=>$id, 'media'=>$savedMedia], 200);
     $response = [
         'ok' => true,
         'id' => $id,
@@ -222,6 +250,15 @@ try {
 
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
+    if ($pickerSave && $e instanceof AssetLifecycleConflict) {
+        adiwira_json(['ok'=>false, 'error'=>__('Image details changed. Reopen the image and try again.')], 409);
+    }
+    if ($pickerSave && $e instanceof InvalidArgumentException) {
+        adiwira_json(['ok'=>false, 'error'=>__('Invalid image metadata.')], 422);
+    }
+    if ($pickerSave && $e instanceof MediaMetadataRejected) {
+        adiwira_json(['ok'=>false, 'error'=>$e->getMessage()], 422);
+    }
     error_log('media/save.php error: ' . $e->getMessage());
     adiwira_json([
         'ok'    => false,

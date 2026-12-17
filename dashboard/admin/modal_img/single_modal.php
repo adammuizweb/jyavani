@@ -81,7 +81,7 @@ $urlId = $draft ? 'placement-file-url' : ($library ? 'media-url' : 'mdlib-media-
             <?php media_detail_library_fields($row, false, $data); ?>
         <?php elseif ($draft): ?>
           <div class="asset-detail-fields jy-media-placement-fields">
-            <small><?= e(__('Changes apply only to this image in this content.')) ?></small>
+            <small data-placement-scope><?= e(__('Changes apply only to this image in this content.')) ?></small>
             <?php do_action('media_placement_fields', $mediaContext, $pdo); ?>
             <?php media_detail_metadata(); ?>
           </div>
@@ -94,12 +94,23 @@ $urlId = $draft ? 'placement-file-url' : ($library ? 'media-url' : 'mdlib-media-
         <?php endif; ?>
         <?php media_detail_file($urlId, $url); ?>
         <?php if ($library) do_action('media_admin_detail_after_fields', $row, $data, $mediaContext, $pdo); ?>
+        <?php if ($draft && !$editing): ?>
+          <small hidden role="status" data-metadata-status></small>
+        <?php endif; ?>
         <div class="actions">
           <?php if ($library): ?>
             <button type="button" class="media-btn media-btn-save" id="media-save-btn"><?= e(__('Save')) ?></button>
             <button type="button" class="media-btn media-btn-delete" id="media-delete-btn"><?= e(__('Delete')) ?></button>
           <?php elseif ($draft): ?>
             <button type="submit" class="media-btn media-btn-save"><?= e($editing ? __('Apply changes') : __('Use image')) ?></button>
+            <?php if (!$editing): ?>
+              <button type="button" class="media-btn" hidden data-save-metadata
+                      data-help="<?= e(__('Use Image applies edits here. Save Metadata updates the shared Media Library.')) ?>"
+                      data-saved="<?= e(__('Metadata saved to the Media Library.')) ?>"
+                      data-empty="<?= e(__('No changes to save')) ?>"
+                      data-saving="<?= e(__('Saving...')) ?>"
+                      data-error="<?= e(__('Failed to save changes.')) ?>"><?= e(__('Save Metadata')) ?></button>
+            <?php endif; ?>
             <button type="button" class="media-btn" data-placement-cancel><?= e($editing ? __('Cancel') : __('Back')) ?></button>
             <?php if ($editing && $mediaContext['field'] === 'content'): ?>
               <button type="button" class="media-btn media-btn-delete" data-placement-remove><?= e(__('Remove from content')) ?></button>

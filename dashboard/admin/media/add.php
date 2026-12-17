@@ -237,21 +237,11 @@ $mediaContext = media_picker_context_from_request($_GET, [
       let j = null;
       try { j = txt ? JSON.parse(txt) : null; } catch(e) {}
 
-      if (!res.ok) {
-        const httpMap = {
-          413: '<?=__('File too large. Max 20MB.')?>'
-        };
-        const msg = j?.error || httpMap[res.status] || txt?.replace(/<[^>]+>/g, '').trim() || ('HTTP ' + res.status);
-        uiToast('error', '<?=__('Media')?>', '<?=__('Upload failed: ')?>' + msg);
-        setTimeout(() => {
-          row.classList.add('fade');
-          setTimeout(() => row.remove(), 400);
-        }, 1200);
-        return;
-      }
-
-      if (!j || !j.success) {
-        uiToast('error', '<?=__('Media')?>', '<?=__('Upload failed: ')?>' + (j?.error || txt || 'unknown'));
+      if (!res.ok || !j?.success) {
+        const trace = res.headers.get('X-Media-Upload-ID') || j?.upload_id;
+        const reference = /^[a-f0-9]{16}$/.test(trace) ? `ID ${trace}` : new Date().toISOString();
+        const msg = j?.error || (res.status === 413 ? <?= json_encode(__('File too large. Max 20MB.')) ?> : <?= json_encode(__('Server error')) ?>);
+        uiToast('error', <?= json_encode(__('Media')) ?>, <?= json_encode(__('Upload failed: ')) ?> + `${msg} (HTTP ${res.status} · ${reference})`);
         setTimeout(() => {
           row.classList.add('fade');
           setTimeout(() => row.remove(), 400);

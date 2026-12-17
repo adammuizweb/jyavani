@@ -312,11 +312,15 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
           responseData = xhr.responseText ? JSON.parse(xhr.responseText) : null;
         } catch (e) {}
 
+        const trace = xhr.getResponseHeader('X-Media-Upload-ID') || responseData?.upload_id;
+        const reference = /^[a-f0-9]{16}$/.test(trace) ? ` · ID ${trace}` : ` · ${new Date().toISOString()}`;
+        const failure = message => new Error(`${message} (HTTP ${xhr.status}${reference})`);
+
         if (xhr.status >= 200 && xhr.status < 300) {
           const data = responseData;
 
           if (!data || (!data.success && !data.url && !data.media)) {
-            reject(new Error(data && data.error ? data.error : 'Upload failed'));
+            reject(failure(data?.error || <?= json_encode(__('Server error')) ?>));
             return;
           }
 
@@ -351,14 +355,9 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
           else if (!reviewMode) useMedia(media);
           resolve(media);
         } else {
-          const httpMap = {
-            413: 'File terlalu besar. Maksimal 20MB.',
-            500: 'Server error' + (responseData?.error ? ': ' + responseData.error : '')
-          };
-          const errMsg = (responseData && responseData.error)
-            ? responseData.error
-            : (httpMap[xhr.status] || ('HTTP ' + xhr.status));
-          reject(new Error(errMsg));
+          const message = responseData?.error || (xhr.status === 413
+            ? <?= json_encode(__('File too large. Max 20MB.')) ?> : <?= json_encode(__('Server error')) ?>);
+          reject(xhr.status ? failure(message) : new Error(<?= json_encode(__('Network error:')) ?> + ' ' + new Date().toISOString()));
         }
       });
 
@@ -408,6 +407,13 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
     requestAnimationFrame(() => box.classList.add('mdlib-is-show'));
 
     box.querySelector('.mdlib-btn-use')?.addEventListener('click', function(){ useMedia(media); });
+    box.addEventListener('jyavani:media:refresh-preview', ({ detail }) => {
+      media = detail;
+      box.dataset.mediaUrl = media.url;
+      box.querySelector('img').src = media.url;
+      box.querySelector('img').alt = media.alt || '';
+      box.querySelector('.mdlib-preview-title').textContent = media.title || media.filename;
+    });
 
     function openMediaDetail(){
       const id = box.dataset.mediaId || (media && media.id);
@@ -495,6 +501,12 @@ $placementOnly = media_picker_placement_only($mediaContext, $pdo);
       }
     });
   }
+
+  previewWrap.closest('#mdlib-root')?.addEventListener('jyavani:media:metadata-saved', ({ detail }) => {
+    for (const card of previewWrap.querySelectorAll('[data-media-id]')) {
+      if (card.dataset.mediaId === String(detail.id)) card.dispatchEvent(new CustomEvent('jyavani:media:refresh-preview', {detail}));
+    }
+  });
 
   function useMedia(media) {
     const detail = Object.assign({}, media || {}, { context: <?= json_encode($mediaContext, JSON_UNESCAPED_SLASHES) ?> });

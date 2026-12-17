@@ -5,6 +5,16 @@ ob_start();
 @ini_set('display_errors', '0');
 error_reporting(E_ALL);
 
+// An opaque correlation ID survives even if the host replaces a 500 body.
+$uploadId = bin2hex(random_bytes(8));
+header('X-Media-Upload-ID: ' . $uploadId);
+$uploadPhase = 'bootstrap';
+$logFailure = static function (string $reason, ?Throwable $exception = null) use ($uploadId, &$uploadPhase): void {
+    $kind = $exception ? get_class($exception) : $reason;
+    if ($exception instanceof PDOException) $kind .= ':' . (int)($exception->errorInfo[1] ?? 0);
+    error_log("upload_image.php id=$uploadId phase=$uploadPhase reason=$reason type=$kind");
+};
+
 require_once __DIR__ . '/_guard.php';
 
 adiwira_cosmetic_404_on_direct_open();
@@ -17,12 +27,12 @@ $uploadState = [
     'committed' => false,
     'content_hash_locks' => [],
 ];
-$cleanupUpload = static function (bool $removePublished = false) use (&$uploadState): void {
+$cleanupUpload = static function (bool $removePublished = false) use (&$uploadState, $logFailure): void {
     if ($uploadState['content_hash_locks'] !== [] && function_exists('theme_operation_release')) {
         try {
             theme_operation_release($uploadState['content_hash_locks']);
         } catch (Throwable $error) {
-            error_log('upload_image.php lock cleanup failed: ' . $error->getMessage());
+            $logFailure('lock_cleanup', $error);
         }
         $uploadState['content_hash_locks'] = [];
     }
@@ -39,17 +49,21 @@ $cleanupUpload = static function (bool $removePublished = false) use (&$uploadSt
     $uploadState['workspace'] = null;
 };
 
-register_shutdown_function(static function () use (&$uploadState, $cleanupUpload): void {
+register_shutdown_function(static function () use ($cleanupUpload, $logFailure, $uploadId): void {
+    $err = error_get_last();
     $cleanupUpload(false);
     $sent = (bool)($GLOBALS['__ADIWIRA_JSON_SENT'] ?? false);
     if ($sent) return;
 
-    $err = error_get_last();
     if (!$err) return;
     $fatalTypes = [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR];
     if (!in_array((int)$err['type'], $fatalTypes, true)) return;
 
-    error_log('upload_image.php fatal: ' . ($err['message'] ?? 'unknown') . ' in ' . ($err['file'] ?? '?') . ':' . ($err['line'] ?? '?'));
+    $logFailure(match (true) {
+        str_contains($err['message'], 'Allowed memory size') => 'memory_limit',
+        str_contains($err['message'], 'Maximum execution time') => 'time_limit',
+        default => 'fatal',
+    });
     while (ob_get_level() > 0) @ob_end_clean();
     if (!headers_sent()) {
         http_response_code(500);
@@ -62,9 +76,11 @@ register_shutdown_function(static function () use (&$uploadState, $cleanupUpload
         'success' => false,
         'ok' => false,
         'error' => __('Server error'),
+        'upload_id' => $uploadId,
     ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 });
 
+$uploadPhase = 'authorization';
 [$uid, $role] = adiwira_require_editorial($pdo, true);
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
@@ -150,6 +166,7 @@ $extensionInput = media_extension_input($_POST);
 $private_upload_base_dir = adiwira_media_private_base_dir();
 $originalFilename = media_upload_original_name($file['name'] ?? 'upload');
 
+$uploadPhase = 'staging';
 try {
     $uploadState['workspace'] = media_upload_private_workspace($private_upload_base_dir);
     $stagePath = $uploadState['workspace'] . '/input';
@@ -161,26 +178,28 @@ try {
     $cleanupUpload(false);
     adiwira_json(['success' => false, 'ok' => false, 'error' => __($error->getMessage())], $error->status());
 } catch (Throwable $error) {
-    error_log('upload_image.php private staging failed: ' . $error->getMessage());
+    $logFailure('staging', $error);
     $cleanupUpload(false);
     adiwira_json(['success' => false, 'ok' => false, 'error' => __('Failed to save file')], 500);
 }
 
+$uploadPhase = 'preprocess';
 try {
     media_upload_preprocess($stagePath, $descriptor, $mediaContext, $extensionInput);
 } catch (MediaUploadRejected $error) {
     $cleanupUpload(false);
     adiwira_json(['success' => false, 'ok' => false, 'error' => $error->getMessage()], $error->status());
 } catch (Throwable $error) {
-    error_log('upload_image.php media_upload_preprocess failed: ' . $error->getMessage());
+    $logFailure('preprocess', $error);
     $cleanupUpload(false);
     adiwira_json(['success' => false, 'ok' => false, 'error' => __('Image preprocessing failed.')], 500);
 }
 
+$uploadPhase = 'inspect';
 try {
     $finalImage = media_upload_inspect_image($stagePath);
 } catch (Throwable $error) {
-    error_log('upload_image.php processed image validation failed: ' . $error->getMessage());
+    $logFailure('validation', $error);
     $cleanupUpload(false);
     adiwira_json(['success' => false, 'ok' => false, 'error' => __('The processed image is invalid.')], 422);
 }
@@ -192,15 +211,17 @@ $width = $finalImage['width'];
 $height = $finalImage['height'];
 $contentHash = $finalImage['sha256'];
 
+$uploadPhase = 'identity';
 try {
     $uploadState['content_hash_locks'] = function_exists('theme_operation_acquire')
         ? theme_operation_acquire(['media-content-' . $contentHash], LOCK_EX, microtime(true) + 10.0)
         : [];
 } catch (Throwable $lockError) {
-    error_log('upload_image.php identity lock failed: ' . $lockError->getMessage());
+    $logFailure('lock', $lockError);
     $uploadState['content_hash_locks'] = [];
 }
 if ($uploadState['content_hash_locks'] === []) {
+    $logFailure('lock_unavailable');
     $cleanupUpload(false);
     adiwira_json(['success' => false, 'ok' => false, 'error' => __('Unable to lock uploaded image identity.')], 503);
 }
@@ -222,7 +243,7 @@ try {
         }
         if ($duplicateRow !== null) {
             if (!$pdo->commit()) throw new RuntimeException('Unable to complete duplicate media lookup.');
-            $duplicateMedia = media_filter_data($pdo, $duplicateRow, $mediaContext, true);
+            $duplicateMedia = media_picker_data($pdo, $duplicateRow, $mediaContext, $uid, $role);
             $cleanupUpload(false);
             adiwira_json([
                 'success' => true,
@@ -237,6 +258,7 @@ try {
         if (!$pdo->commit()) throw new RuntimeException('Unable to complete duplicate media lookup.');
     }
 
+    $uploadPhase = 'storage';
     $publicPath = defined('PUBLIC_PATH') ? (string)PUBLIC_PATH : (string)($_SERVER['DOCUMENT_ROOT'] ?? '');
     $upload_base_dir = rtrim($publicPath, '/\\') . '/static/img';
     $upload_base_url = '/static/img';
@@ -298,6 +320,7 @@ try {
         || !user_can($pdo, $uid, 'core.media.upload')) {
         throw new AssetLifecycleAccessDenied('Media upload permission denied.');
     }
+    $uploadPhase = 'publication';
     media_create_before_publication($pdo, [
         'schema' => 2,
         'filename' => $filename,
@@ -324,6 +347,7 @@ try {
     @chmod($target_path, $storage_disk === 'private' ? 0640 : 0644);
 
     if ($auto_save) {
+        $uploadPhase = 'insert';
         $commonCols = 'url, filename, mime, ext, size, width, height, title, alt, caption, credit, user_id, created_at';
         $commonVals = ':url, :filename, :mime, :ext, :size, :width, :height, :title, :alt, :caption, :credit, :user_id, NOW()';
         $extraCols = '';
@@ -376,6 +400,7 @@ try {
             'relative_path' => $storage_path, 'absolute_path' => $target_path, 'state' => 'present',
             'transition' => ['operation' => 'create', 'to' => ['root' => 'media.' . $storage_disk, 'relative_path' => $storage_path]],
         ]);
+        $uploadPhase = 'metadata';
         $event = resource_lifecycle_capture($pdo, 'media', 'create', [['row' => $createdRow, 'artifacts' => [$artifact]]], [
             'actor_id' => $uid, 'source' => 'core.media_upload',
             'metadata' => media_mutation_metadata($pdo, 'create', $createdRow, $_POST, $mediaContext),
@@ -383,17 +408,19 @@ try {
         $items = $event['items'];
         $items[0]['after'] = $createdRow;
         $event = resource_lifecycle_before_commit($pdo, $event, ['items' => $items, 'result' => ['affected' => 1]]);
-        $response['media'] = media_filter_data($pdo, $createdRow, $mediaContext, true);
+        $uploadPhase = 'projection';
+        $response['media'] = media_picker_data($pdo, $createdRow, $mediaContext, $uid, $role);
         $response['context'] = $mediaContext;
     }
 
+    $uploadPhase = 'commit';
     if (!$pdo->commit()) throw new RuntimeException('Unable to commit media publication.');
     $uploadState['committed'] = true;
     $cleanupUpload(false);
 } catch (Throwable $error) {
     if ($pdo->inTransaction()) $pdo->rollBack();
     $cleanupUpload(false);
-    error_log('upload_image.php publication failed: ' . $error->getMessage());
+    $logFailure('publication', $error);
     adiwira_json([
         'success' => false,
         'ok' => false,
@@ -401,6 +428,7 @@ try {
     ], $error instanceof AssetLifecycleAccessDenied ? 403 : 500);
 }
 
+$uploadPhase = 'response';
 if ($event !== null) asset_lifecycle_committed($pdo, $event);
 
 if (!$auto_save) {
@@ -408,7 +436,7 @@ if (!$auto_save) {
         $response['cleanup_token'] = asset_lifecycle_temporary_issue('media', $uid, $storage_path);
     } catch (Throwable $error) {
         $cleanupUpload(true);
-        error_log('upload_image.php cleanup grant failed: ' . $error->getMessage());
+        $logFailure('cleanup_grant', $error);
         adiwira_json(['success' => false, 'ok' => false, 'error' => __('Failed to prepare temporary upload.')], 500);
     }
 }

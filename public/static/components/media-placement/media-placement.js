@@ -65,16 +65,21 @@
       if (!edit) complete(media);
       return;
     }
-    const url = unlinked ? edit.src : media.protected_url || media.url;
-    const draft = { ...media, ...edit };
+    let url = unlinked ? edit.src : media.protected_url || media.url;
     const controls = pane.elements;
-    for (const field of ['title', 'alt', 'caption']) controls[field].value = draft[field] ?? '';
-    const readExtension = protectedFile ? null : options.configure?.({ pane, media, draft, edit, url: edit?.src || url, editing: !!edit });
+    let readExtension;
+    function loadFields() {
+      const draft = { ...media, ...edit };
+      for (const field of ['title', 'alt', 'caption']) controls[field].value = draft[field] ?? '';
+      readExtension = protectedFile ? null : options.configure?.({ pane, media, draft, edit, url: edit?.src || url, editing: !!edit });
+    }
+    loadFields();
     function useImage() {
       if (protectedFile) return complete(media);
       const result = { ...media, url, title: controls.title.value, alt: controls.alt.value,
         caption: controls.caption.value, placement: { ...readExtension?.(), key: edit?.key || placementKey() } };
       delete result.uploadDraft;
+      delete result.metadata_revision;
       complete(result);
     }
     // Direct selection still uses the same validated metadata and placement key.
@@ -87,6 +92,69 @@
     previewAlt();
     function previewAlt() { pane.querySelector('[data-media-preview]').alt = controls.alt.value; }
     controls.alt.oninput = previewAlt;
+    const save = pane.querySelector('[data-save-metadata]');
+    const status = pane.querySelector('[data-metadata-status]');
+    const scope = pane.querySelector('[data-placement-scope]');
+    if (save && picker) {
+      save.hidden = protectedFile || !media.metadata_revision;
+      scope.dataset.local ||= scope.textContent;
+      scope.textContent = save.hidden ? scope.dataset.local : save.dataset.help;
+      status.hidden = true;
+      pane.addEventListener('input', () => { status.hidden = true; }, { once: true });
+      save.onclick = async () => {
+        if (save.hidden || save.disabled || !pane.reportValidity()) return;
+        const message = (text, error = false) => {
+          status.textContent = text;
+          status.classList.toggle('is-error', error);
+          status.hidden = false;
+        };
+        const body = new FormData();
+        for (const name of ['title','alt','caption']) {
+          if (controls[name].value !== (media[name] ?? '')) body.set(name, controls[name].value);
+        }
+        const extra = options.libraryFields?.({ pane, media, placement: readExtension?.() || {} });
+        for (const [key, value] of Object.entries(extra || {})) {
+          if (key.startsWith('media_extension[')) body.set(key, value);
+        }
+        if (!Array.from(body.keys()).length) return message(save.dataset.empty);
+        body.set('metadata_only', '1');
+        body.set('metadata_revision', media.metadata_revision);
+        body.set('id', media.id);
+        body.set('csrf_token', picker.querySelector('input[name="csrf_token"]').value);
+        const context = JSON.parse(picker.dataset.mediaContext);
+        for (const key of ['surface','consumer','resource_id','field','content_locale','selection_mode']) {
+          if (context[key] != null) body.set('media_' + key, context[key]);
+        }
+        const locked = pane.querySelectorAll('.actions button:not(:disabled), .jy-media-placement-fields :is(input,textarea,select):not(:disabled)');
+        locked.forEach(control => { control.disabled = true; });
+        message(save.dataset.saving);
+        try {
+          const response = await fetch(picker.dataset.metadataEndpoint, { method:'POST', credentials:'same-origin', body });
+          const result = await response.json();
+          if (!pane.isConnected) return;
+          if (!response.ok || !result.ok || Number(result.media?.id) !== Number(media.id)) {
+            return message(result.error || save.dataset.error, true);
+          }
+          delete media.uploadDraft;
+          delete media.protected_url;
+          delete media.metadata_revision;
+          Object.assign(media, result.media);
+          url = media.url;
+          loadFields();
+          fileDetails(pane, media, url);
+          previewAlt();
+          heading.textContent = media.title || media.filename || heading.dataset.fallback;
+          save.hidden = !media.metadata_revision;
+          picker.dispatchEvent(new CustomEvent('jyavani:media:metadata-saved', {detail:result.media}));
+          message(save.dataset.saved);
+        } catch (_) {
+          message(save.dataset.error, true);
+        } finally {
+          locked.forEach(control => { control.disabled = false; });
+          pane.addEventListener('input', () => { status.hidden = true; }, { once:true });
+        }
+      };
+    }
     const opener = document.activeElement;
     const box = pane.closest('[role=dialog]');
     const scroll = [box, pane.parentElement].map(node => node?.scrollTop);
@@ -110,6 +178,7 @@
     if (remove) remove.onclick = () => complete({ id: media.id, remove: true });
     pane.onsubmit = event => {
       event.preventDefault();
+      if (save?.disabled) return;
       useImage();
     };
     (protectedFile ? pane.querySelector('[data-placement-cancel]') : pane.querySelector('.jy-media-placement-fields input:not(:disabled)')).focus({ preventScroll: true });

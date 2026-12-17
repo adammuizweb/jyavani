@@ -822,6 +822,47 @@ function media_filter_data(PDO $pdo, array $row, array $context = [], bool $allo
     return array_intersect_key($filtered, $data);
 }
 
+/** Extensions may reject an explicit save with a localized, client-safe message. */
+final class MediaMetadataRejected extends RuntimeException {}
+
+// Only an explicit Library save uses this revision. Selection and placement
+// never need update permission. Extensions can veto or bind extra state.
+function media_picker_metadata_revision(PDO $pdo, array $row, array $context, int $uid, string $role, bool $lock = false): ?string
+{
+    if (!media_picker_placement_only($context, $pdo) || media_client_url($row, false) === null
+        || ($role !== 'admin' && (int)($row['user_id'] ?? 0) !== $uid)
+        || !media_user_can_read($pdo, $uid, $row)
+        || !user_can($pdo, $uid, 'core.media.update', ['owner_id' => (int)($row['user_id'] ?? 0)])) return null;
+    $extra = apply_filters('media_picker_metadata_revision', [], $row, $context, $pdo, $lock);
+    if (!is_array($extra)) return null;
+    $values = array_intersect_key($row, array_flip(['id','url','title','alt','caption','credit','updated_at']));
+    return hash('sha256', json_encode([$uid, $context, $values, $extra], JSON_THROW_ON_ERROR));
+}
+
+function media_picker_data(PDO $pdo, array $row, array $context, int $uid, string $role): array
+{
+    $data = media_filter_data($pdo, $row, $context, true);
+    $revision = media_picker_metadata_revision($pdo, $row, $context, $uid, $role);
+    if ($revision !== null) $data['metadata_revision'] = $revision;
+    return $data;
+}
+
+function media_picker_metadata_patch(array $input): array
+{
+    $patch = [];
+    foreach (['title', 'alt', 'caption'] as $key) {
+        if (!array_key_exists($key, $input)) continue;
+        $value = $input[$key];
+        if (!is_string($value) || !mb_check_encoding($value, 'UTF-8')
+            || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $value)
+            || ($key === 'caption' ? strlen($value) > 65535 : mb_strlen($value, 'UTF-8') > 255)) {
+            throw new InvalidArgumentException('Invalid image metadata.');
+        }
+        $patch[$key] = trim($value);
+    }
+    return $patch;
+}
+
 function media_mutation_metadata(PDO $pdo, string $operation, array $row, array $input, array $context): array
 {
     $extensionInput = media_extension_input($input);

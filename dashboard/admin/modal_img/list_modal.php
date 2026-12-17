@@ -140,7 +140,7 @@ try {
             $isDownloadable = $hasVisibility ? (int)($r['is_downloadable'] ?? 1) : 1;
             $showAccessScope = !($visibility === 'public' && $accessScope === 'public');
 
-            $mediaData = media_filter_data($pdo, $r, $mediaContext, true);
+            $mediaData = media_picker_data($pdo, $r, $mediaContext, (int)$uid, $role);
             $clientUrl = (string)($mediaData['url'] ?? '');
             $url = $clientUrl;
 
@@ -159,6 +159,7 @@ try {
             $extensionBadges = media_admin_list_badges($pdo, $mediaData, $r, $mediaContext);
           ?>
           <div class="mdlib-pic"<?= $placementOnly ? ' data-placement-card' : '' ?>
+               data-metadata-revision="<?= e($mediaData['metadata_revision'] ?? '') ?>"
                data-id="<?= $id ?>"
                data-url="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>"
                data-protected-url="<?= htmlspecialchars($clientUrl, ENT_QUOTES, 'UTF-8') ?>"
@@ -348,6 +349,10 @@ try {
       });
   }
 
+  root.closest('#mdlib-root')?.addEventListener('jyavani:media:metadata-saved', () => {
+    requestList(buildListUrl(root.querySelector('.current[data-page]')?.dataset.page || 1));
+  });
+
   root.addEventListener('click', function(ev){
     var target = ev.target;
 
@@ -442,7 +447,7 @@ try {
 
       // The editor owns the existing draft form, including locale validation.
       // Never turn a Detail click into an insert if the picker has gone away.
-      const pick = placement ? { ...detail, showDetails: !insertBtn, quickPick: !!insertBtn } : detail;
+      const pick = placement ? { ...detail, metadata_revision: thumb.dataset.metadataRevision, showDetails: !insertBtn, quickPick: !!insertBtn } : detail;
       if (!document.dispatchEvent(new CustomEvent('jyavani:media:pick', { cancelable: true, detail: pick }))) return;
       if (!insertBtn) return;
       broadcast('media:insert', detail);

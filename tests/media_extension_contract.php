@@ -318,6 +318,23 @@ $check(media_user_can_read($auth, 10, ['id' => 1, 'user_id' => 10])
 function app_site_origin(?PDO $pdo = null): string { return 'https://example.test'; }
 $auth->exec('ALTER TABLE media ADD COLUMN url TEXT');
 $auth->exec("UPDATE media SET url = '/static/img/example.jpg'");
+$pickerContext = media_extension_context(['surface'=>'admin.content.editor', 'field'=>'content', 'consumer'=>'post', 'selection_mode'=>'review']);
+$pickerRow = media_load_live($auth, 1);
+$check(media_picker_metadata_revision($auth, $pickerRow, $pickerContext, 10, 'author') === null,
+    'read permission alone does not enable a Library save');
+$auth->exec("INSERT INTO permissions VALUES ('core.media.update','core','media','update','Update media',1,1,1)");
+$auth->exec("INSERT INTO role_permissions VALUES (1,'core.media.update','own'),(2,'core.media.update','any')");
+$revision = media_picker_metadata_revision($auth, $pickerRow, $pickerContext, 10, 'author');
+$check(is_string($revision) && strlen($revision) === 64
+    && media_picker_metadata_revision($auth, $pickerRow + ['alt'=>'changed'], $pickerContext, 10, 'author') !== $revision
+    && media_picker_metadata_revision($auth, $pickerRow, $pickerContext, 11, 'author') === null
+    && media_picker_metadata_revision($auth, $pickerRow + ['visibility'=>'private'], $pickerContext, 10, 'author') === null,
+    'picker save revisions bind current text, ownership and public access');
+$check(media_picker_metadata_patch(['title'=>'Example','alt'=>'','credit'=>'Other','access_scope'=>'admin','target_url'=>'https://example.test/'])
+    === ['title'=>'Example','alt'=>''], 'picker saves retain intentional empty text but cannot change management fields');
+$rejected = false;
+try { media_picker_metadata_patch(['title'=>str_repeat('a',256)]); } catch (InvalidArgumentException $error) { $rejected=true; }
+$check($rejected, 'oversized picker metadata is rejected before storage');
 $check(media_validate_featured_selection($auth, '1', 'https://example.test/static/img/example.jpg', 10) === 1
     && media_validate_featured_selection($auth, '1', '/static/img/example.jpg', 10) === 1
     && media_validate_featured_selection($auth, '1', 'https://other.test/static/img/example.jpg', 10) === null

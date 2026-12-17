@@ -2049,7 +2049,7 @@ html.theme-dark .adam-modal{
   padding-top:16px;
   border-top:1px solid var(--adam-border);
 }
-.jy-image-detail .actions:has([data-placement-remove]){
+.jy-image-detail .actions:has(> .media-btn:nth-child(3)):not(:has(> [hidden])){
   grid-template-columns:repeat(3,minmax(0,1fr));
 }
 .jy-image-detail .media-btn{
@@ -2088,11 +2088,13 @@ html.theme-dark .adam-modal{
 }
 .jy-image-detail .media-btn:focus-visible{ outline:2px solid var(--adam-text); outline-offset:2px; }
 .jy-image-detail .media-btn:disabled{ opacity:.6; cursor:wait; }
+.jy-image-detail [data-metadata-status]:not([hidden]){display:block;margin-block:.5rem;font-weight:600}
+.jy-image-detail [data-metadata-status].is-error{color:var(--adam-danger)}
 @container image-actions (20rem <= width < 26rem){
-  .actions:has([data-placement-remove]) > .media-btn{ padding-inline:5px; font-size:13px; }
+  .actions:has(> .media-btn:nth-child(3)):not(:has(> [hidden])) > .media-btn{ padding-inline:5px; font-size:13px; }
 }
 @container image-actions (width < 20rem){
-  .actions:has([data-placement-remove]) > .media-btn{ grid-column:1/-1; }
+  .actions:has(> .media-btn:nth-child(3)):not(:has(> [hidden])) > .media-btn{ grid-column:1/-1; }
 }
 @container image-actions (width < 15rem){
   .actions > .media-btn{ grid-column:1/-1; }

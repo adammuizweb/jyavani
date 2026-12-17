@@ -42,7 +42,8 @@ if (!$embedded):
 <body class="ad-body">
 <?php endif; ?>
 <?= $detailHtml ?? '' ?>
-<div id="mdlib-root" data-media-context="<?= e(json_encode($mediaContext, JSON_UNESCAPED_SLASHES)) ?>">
+<div id="mdlib-root" data-media-context="<?= e(json_encode($mediaContext, JSON_UNESCAPED_SLASHES)) ?>"
+     data-metadata-endpoint="<?= e(ADMIN_BASE_PATH . '/admin/media/save.php') ?>">
   <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
   <div class="mdlib-toprow mdlib-toprow--media">
     <div class="mdlib-tabs" id="mdlib-tabs">
