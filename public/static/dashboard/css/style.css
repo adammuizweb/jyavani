@@ -982,26 +982,22 @@ body.is-resizing{ cursor: col-resize; user-select:none; }
   color: var(--adam-on-primary);
 }
 .btn.danger,
-.btn-delete,
-.media-btn-delete{
+.btn-delete{
   background: var(--adam-danger);
   color:#fff;
   border-color: var(--adam-danger);
 }
 .btn.danger:hover,
-.btn-delete:hover,
-.media-btn-delete:hover{ background: var(--adam-danger-600); }
+.btn-delete:hover{ background: var(--adam-danger-600); }
 
 .btn-save,
-.btn-insert,
-.media-btn-save{
+.btn-insert{
   background: var(--adam-primary-gradient);
   color:#fff;
   border-color: transparent;
 }
 .btn-save:hover,
-.btn-insert:hover,
-.media-btn-save:hover{
+.btn-insert:hover{
   background: var(--adam-primary-gradient-hover);
 }
 .btn-detail{
@@ -1889,8 +1885,8 @@ html.theme-dark .adam-modal{
 .jy-image-copy{display:flex;align-items:center;gap:.5rem;margin:.85rem 0;font-size:.9rem;cursor:pointer}
 .mdlib-uploader--simple{display:flex;flex-direction:column-reverse;gap:.5rem}
 #mdlib-root[hidden],#mdlib-root [hidden]{display:none!important}
-#mdlib-root .mdlib-pic:has(.mdlib-btn-insert:only-child){cursor:pointer}
-#mdlib-root .mdlib-btn-insert:only-child{width:100%}
+.mdlib-pic[data-placement-card]{cursor:pointer}
+.mdlib-pic[data-placement-card] .mdlib-pic-actions button{flex:1 0 auto}
 .jy-media-placement-fields label > input{margin-top:6px}
 .asset-detail-form{
   margin-top:16px;
@@ -2044,28 +2040,63 @@ html.theme-dark .adam-modal{
   text-overflow: ellipsis;
 }
 .actions{ display:flex; gap:10px; margin-top: 16px; flex-wrap:wrap; }
-.media-btn{
-  padding: 8px 14px;
+.jy-image-detail .actions{
+  container: image-actions / inline-size;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-auto-rows:1fr;
+  margin-top:8px;
+  padding-top:16px;
+  border-top:1px solid var(--adam-border);
+}
+.jy-image-detail .actions:has([data-placement-remove]){
+  grid-template-columns:repeat(3,minmax(0,1fr));
+}
+.jy-image-detail .media-btn{
+  box-sizing:border-box;
+  min-width:0;
+  min-height:44px;
+  padding:9px 8px;
   border-radius: 10px;
   border: 1px solid var(--adam-border-2);
   cursor:pointer;
-  font-weight: 800;
+  font:inherit;
+  font-size:14px;
+  font-weight:700;
+  line-height:1.3;
+  text-align:center;
+  text-wrap:balance;
+  overflow-wrap:anywhere;
   background: var(--adam-card);
   color: var(--adam-text-2);
 }
-.media-btn:hover{ background: var(--adam-surface-3); }
-.media-btn-save{
-  background: var(--adam-primary-gradient);
-  color:#fff;
+.jy-image-detail .media-btn:hover{ background:var(--adam-surface-3); }
+.jy-image-detail .media-btn-save{
+  background:linear-gradient(135deg,var(--adam-primary),var(--adam-primary-600));
+  color:var(--adam-on-primary);
   border-color:transparent;
 }
-.media-btn-save:hover{ background: var(--adam-primary-gradient-hover); }
-.media-btn-delete{
-  background: var(--adam-danger);
-  color:#fff;
-  border-color:transparent;
+.jy-image-detail .media-btn-save:hover{ background:var(--adam-primary-600); }
+.jy-image-detail .media-btn-delete{
+  background:color-mix(in srgb,var(--adam-danger) 5%,var(--adam-card));
+  color:color-mix(in srgb,var(--adam-danger) 75%,var(--adam-text));
+  border-color:color-mix(in srgb,var(--adam-danger) 40%,var(--adam-card));
 }
-.media-btn-delete:hover{ background: var(--adam-danger-600); }
+.jy-image-detail .media-btn-delete:hover{
+  background:color-mix(in srgb,var(--adam-danger) 12%,var(--adam-card));
+  border-color:var(--adam-danger);
+}
+.jy-image-detail .media-btn:focus-visible{ outline:2px solid var(--adam-text); outline-offset:2px; }
+.jy-image-detail .media-btn:disabled{ opacity:.6; cursor:wait; }
+@container image-actions (20rem <= width < 26rem){
+  .actions:has([data-placement-remove]) > .media-btn{ padding-inline:5px; font-size:13px; }
+}
+@container image-actions (width < 20rem){
+  .actions:has([data-placement-remove]) > .media-btn{ grid-column:1/-1; }
+}
+@container image-actions (width < 15rem){
+  .actions > .media-btn{ grid-column:1/-1; }
+}
 
 /* Responsive */
 @media (max-width: 900px){

@@ -86,12 +86,14 @@ function media_detail_metadata(?array $row = null, bool $modal = false): void
     }
 }
 
-function media_detail_library_fields(array $row, bool $modal = false): void
+function media_detail_library_fields(array $row, bool $modal = false, array $data = []): void
 {
     $prefix = $modal ? 'mdlib-' : '';
     $target = $row['link_target'] ?? $row['target_attribute'] ?? '';
     $options = ['' => __('Default'), '_self' => __('Open in same tab (_self)'), '_blank' => __('Open in new tab (_blank)'), '_parent' => '_parent', '_top' => '_top'];
-    media_detail_metadata($row, $modal);
+    // Start with the same localized text as the list and preview. Keep link
+    // and access settings bound to the stored row, not its display projection.
+    media_detail_metadata(array_intersect_key($data, array_flip(['title', 'alt', 'caption', 'credit'])) + $row, $modal);
     ?>
     <div class="mdlib-field">
       <label for="<?= $prefix ?>field-target-url"><?= e(__('Target URL')) ?></label>

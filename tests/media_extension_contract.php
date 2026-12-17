@@ -491,6 +491,13 @@ foreach ([false, true] as $picker) {
         $prefix.'library editor escapes metadata and preserves both supported link schemas');
 }
 ob_start();
+media_detail_library_fields(['title'=>'Original', 'alt'=>'Original alt', 'caption'=>'', 'credit'=>'Original credit', 'target_url'=>'https://example.test/source'], false,
+    ['title'=>'Bibliothek', 'alt'=>'', 'caption'=>'Bücher & Bilder', 'credit'=>'', 'target_url'=>'https://example.test/display']);
+$localizedForm = ob_get_clean();
+$check(str_contains($localizedForm, 'value="Bibliothek"') && str_contains($localizedForm, '>Bücher &amp; Bilder</textarea>')
+    && !str_contains($localizedForm, 'Original') && str_contains($localizedForm, 'https://example.test/source')
+    && !str_contains($localizedForm, 'https://example.test/display'), 'library HTML shows projected text, including intentional empty fields, and retains the stored link');
+ob_start();
 media_detail_metadata();
 $draftForm = ob_get_clean();
 $check(substr_count($draftForm, 'data-media-field=') === 3 && !str_contains($draftForm, 'name="credit"')
@@ -597,10 +604,11 @@ $check(str_contains($modalList, 'data-extensions=') && str_contains($selector, '
 $check(str_contains($modalUpload, 'if (!reviewMode) useMedia(media)')
     && str_contains($modalUpload, 'mdlib-btn-use') && str_contains($modalUpload, 'mdlib-btn-detail')
     && str_contains($modalUpload, 'reviewMode && !placementOnly')
-    && str_contains($modalList, 'if (!$placementOnly): ?><button class="mdlib-btn-detail"')
+    && str_contains($modalList, '<button class="mdlib-btn-detail"')
+    && !str_contains($modalList, 'if (!$placementOnly): ?><button class="mdlib-btn-detail"')
     && str_contains($modalUpload, "box.querySelector('.mdlib-btn-detail')?.addEventListener")
     && str_contains($modalDetail, "CustomEvent('media:insert'") && str_contains($modalList, "\$reviewMode ? _e('Use')"),
-    'placement pickers use a single selection action and other consumers retain explicit use and detail');
+    'gallery detail is available alongside selection even for editor placements');
 $check(str_contains($modalDetail, "__('Use image')") && str_contains($modalDetail, "__('Apply changes')")
     && !str_contains($modalDetail, 'Save and use')
     && str_contains($modalList, 'media_admin_list_badges('),

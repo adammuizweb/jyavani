@@ -48,7 +48,7 @@
 
   // Upload, gallery and direct editing share the same authorized modal_img pane.
   function present(pane, selection, request, complete) {
-    const media = selection || JSON.parse(pane.dataset.media);
+    const { quickPick, showDetails, ...media } = selection || JSON.parse(pane.dataset.media);
     const options = request.placement || {};
     const edit = request.edit;
     const picker = pane.parentElement.querySelector('#mdlib-root');
@@ -61,17 +61,26 @@
       return;
     }
     const protectedFile = !unlinked && (media.visibility !== 'public' || media.storage_disk !== 'public' || media.access_scope !== 'public');
-    if (protectedFile && !media.showDetails) {
+    if (protectedFile && !showDetails) {
       if (!edit) complete(media);
       return;
     }
     const url = unlinked ? edit.src : media.protected_url || media.url;
     const draft = { ...media, ...edit };
     const controls = pane.elements;
-    fileDetails(pane, media, url);
-    pane.querySelector('.jy-media-placement-fields').hidden = protectedFile;
     for (const field of ['title', 'alt', 'caption']) controls[field].value = draft[field] ?? '';
     const readExtension = protectedFile ? null : options.configure?.({ pane, media, draft, edit, url: edit?.src || url, editing: !!edit });
+    function useImage() {
+      if (protectedFile) return complete(media);
+      const result = { ...media, url, title: controls.title.value, alt: controls.alt.value,
+        caption: controls.caption.value, placement: { ...readExtension?.(), key: edit?.key || placementKey() } };
+      delete result.uploadDraft;
+      complete(result);
+    }
+    // Direct selection still uses the same validated metadata and placement key.
+    if (quickPick && !edit && pane.checkValidity()) return useImage();
+    fileDetails(pane, media, url);
+    pane.querySelector('.jy-media-placement-fields').hidden = protectedFile;
     const heading = pane.querySelector('.asset-detail-title');
     heading.dataset.fallback ||= heading.textContent;
     heading.textContent = controls.title.value || media.filename || heading.dataset.fallback;
@@ -79,10 +88,10 @@
     function previewAlt() { pane.querySelector('[data-media-preview]').alt = controls.alt.value; }
     controls.alt.oninput = previewAlt;
     const opener = document.activeElement;
-    if (picker) picker.hidden = true;
-    pane.hidden = false;
     const box = pane.closest('[role=dialog]');
     const scroll = [box, pane.parentElement].map(node => node?.scrollTop);
+    if (picker) picker.hidden = true;
+    pane.hidden = false;
     if (box) {
       box.scrollTop = 0;
       pane.parentElement.scrollTop = 0;
@@ -101,11 +110,7 @@
     if (remove) remove.onclick = () => complete({ id: media.id, remove: true });
     pane.onsubmit = event => {
       event.preventDefault();
-      if (protectedFile) return complete(media);
-      const result = { ...media, url, title: controls.title.value, alt: controls.alt.value,
-        caption: controls.caption.value, placement: { ...readExtension?.(), key: edit?.key || placementKey() } };
-      delete result.uploadDraft;
-      complete(result);
+      useImage();
     };
     (protectedFile ? pane.querySelector('[data-placement-cancel]') : pane.querySelector('.jy-media-placement-fields input:not(:disabled)')).focus({ preventScroll: true });
   }

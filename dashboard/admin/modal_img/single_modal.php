@@ -78,7 +78,7 @@ $urlId = $draft ? 'placement-file-url' : ($library ? 'media-url' : 'mdlib-media-
               <input type="hidden" name="media_<?= e($key) ?>" value="<?= e($value) ?>">
             <?php endforeach; ?>
             <?php do_action('media_admin_detail_before_fields', $row, $data, $mediaContext, $pdo); ?>
-            <?php media_detail_library_fields($row); ?>
+            <?php media_detail_library_fields($row, false, $data); ?>
         <?php elseif ($draft): ?>
           <div class="asset-detail-fields jy-media-placement-fields">
             <small><?= e(__('Changes apply only to this image in this content.')) ?></small>

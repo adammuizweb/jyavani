@@ -158,7 +158,7 @@ try {
             $size = (string)($mediaData['size'] ?? '');
             $extensionBadges = media_admin_list_badges($pdo, $mediaData, $r, $mediaContext);
           ?>
-          <div class="mdlib-pic"
+          <div class="mdlib-pic"<?= $placementOnly ? ' data-placement-card' : '' ?>
                data-id="<?= $id ?>"
                data-url="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>"
                data-protected-url="<?= htmlspecialchars($clientUrl, ENT_QUOTES, 'UTF-8') ?>"
@@ -191,7 +191,7 @@ try {
               </div>
             </div>
             <div class="mdlib-pic-actions">
-              <?php if (!$placementOnly): ?><button class="mdlib-btn-detail" type="button" data-id="<?= $id ?>"><?= _e('Detail') ?></button><?php endif; ?>
+              <button class="mdlib-btn-detail" type="button" data-id="<?= $id ?>"><?= _e('Detail') ?></button>
               <button class="mdlib-btn-insert" type="button" data-id="<?= $id ?>" data-url="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>"><?= $placementOnly ? _e('Select') : ($reviewMode ? _e('Use') : _e('Insert')) ?></button>
             </div>
           </div>
@@ -360,8 +360,11 @@ try {
       return;
     }
 
-    var detailBtn = target.closest && target.closest('.mdlib-btn-detail');
-    if (detailBtn) {
+    const card = target.closest('.mdlib-pic');
+    const insertBtn = target.closest('.mdlib-btn-insert');
+    const detailBtn = target.closest('.mdlib-btn-detail');
+    const placement = card?.hasAttribute('data-placement-card');
+    if (detailBtn && !placement) {
       ev.preventDefault();
       ev.stopPropagation();
 
@@ -393,21 +396,18 @@ try {
       return;
     }
 
-    var insertBtn = target.closest && target.closest('.mdlib-btn-insert');
-    if (!insertBtn && <?= json_encode($placementOnly) ?>) insertBtn = target.closest('.mdlib-pic')?.querySelector('.mdlib-btn-insert');
-    if (insertBtn) {
+    if (card && (insertBtn || placement)) {
       ev.preventDefault();
-
-      var thumb = insertBtn.closest && insertBtn.closest('.mdlib-pic');
-      if (!thumb) return;
+      ev.stopPropagation();
+      const thumb = card;
 
       var id = thumb.getAttribute('data-id');
       var url = thumb.getAttribute('data-url') || '';
       var protectedUrl = thumb.getAttribute('data-protected-url') || '';
-      var title = (thumb.getAttribute('data-title') || '').trim();
-      var alt = (thumb.getAttribute('data-alt') || '').trim();
-      var caption = (thumb.getAttribute('data-caption') || '').trim();
-      var credit = (thumb.getAttribute('data-credit') || '').trim();
+      var title = thumb.getAttribute('data-title') || '';
+      var alt = thumb.getAttribute('data-alt') || '';
+      var caption = thumb.getAttribute('data-caption') || '';
+      var credit = thumb.getAttribute('data-credit') || '';
       var filename = thumb.getAttribute('data-filename') || '';
       var mime = thumb.getAttribute('data-mime') || '';
       var size = thumb.getAttribute('data-size') || '';
@@ -440,7 +440,11 @@ try {
         picker_id: <?= json_encode($mediaPickerId) ?>
       };
 
-      if (!document.dispatchEvent(new CustomEvent('jyavani:media:pick', { cancelable: true, detail }))) return;
+      // The editor owns the existing draft form, including locale validation.
+      // Never turn a Detail click into an insert if the picker has gone away.
+      const pick = placement ? { ...detail, showDetails: !insertBtn, quickPick: !!insertBtn } : detail;
+      if (!document.dispatchEvent(new CustomEvent('jyavani:media:pick', { cancelable: true, detail: pick }))) return;
+      if (!insertBtn) return;
       broadcast('media:insert', detail);
       broadcast('file:insert', detail);
 

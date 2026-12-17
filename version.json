@@ -1,14 +1,14 @@
 {
     "name": "Jyavani",
-    "version": "2.3.224",
+    "version": "2.3.225",
     "build": "2026-12-17",
-    "changelog": "Use the familiar Media Library layout for image details across uploads, thumbnails and inline images. Reuse identical images by default or choose a separate copy. Edit older local thumbnails and keep article-specific changes in the draft.",
+    "changelog": "Gallery now offers Detail to review or edit an image and Select to use it immediately. Media Library fields show the same metadata as the preview. Image actions have consistent sizes and adapt to narrow screens.",
     "edition": "Phoenix",
     "php_required": "8.1",
     "mysql_required": "5.7",
     "author": "Adam Muiz",
     "homepage": "https://jyavani.org",
-    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.3.224",
+    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.3.225",
     "product": {
         "schema_version": 1,
         "id": "org.jyavani",
@@ -20,7 +20,7 @@
         "distribution_id": "org.jyavani.php",
         "implementation_id": "org.jyavani.php.mysql",
         "name": "Jyavani PHP",
-        "version": "2.3.224",
+        "version": "2.3.225",
         "platform_contract": "1.0.0",
         "runtime": {
             "language": "PHP",
