@@ -266,6 +266,7 @@ if (!function_exists('content_route_normalize_path')) {
      */
     function content_route_set_canonical(PDO $pdo, int $postId, string $path, string $locale = '', bool $allowPhysicalShadow = false): array
     {
+        if (function_exists('jy_cache_invalidate')) jy_cache_invalidate();
         $path = content_route_normalize_path($path);
         $locale = content_route_normalize_locale($locale);
         $transaction = content_route_transaction_begin($pdo);
@@ -430,6 +431,7 @@ if (!function_exists('content_route_normalize_path')) {
 
     function content_route_delete_for_post(PDO $pdo, int $postId, string $locale = ''): int
     {
+        if (function_exists('jy_cache_invalidate')) jy_cache_invalidate();
         if ($postId <= 0) throw new InvalidArgumentException('Post ID must be positive.');
         $locale = content_route_normalize_locale($locale);
         $stmt = $pdo->prepare('DELETE FROM content_routes WHERE post_id = :post_id AND locale = :locale');

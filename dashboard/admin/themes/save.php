@@ -194,6 +194,7 @@ try {
             unset($themeMeta['meta_tags']);
         }
     }
+    $themeMeta = jy_cache_editor_meta($themeMeta, $_POST);
     $finalMeta = !empty($themeMeta) ? json_encode($themeMeta, JSON_UNESCAPED_UNICODE) : null;
 
     $params = [

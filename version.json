@@ -1,14 +1,14 @@
 {
     "name": "Jyavani",
-    "version": "2.3.226",
-    "build": "2026-12-17",
-    "changelog": "Save shared image metadata directly from upload review and Gallery Detail. Use Image still applies edits to the current draft. Upload errors now include a reference ID or timestamp for troubleshooting.",
+    "version": "2.4.0",
+    "build": "2026-12-18",
+    "changelog": "Optional server-side caching for public pages. Serve saved pages without a database connection, control expiry and fallback, and manage storage and preloading in Settings > Cache. Disabled by default.",
     "edition": "Phoenix",
     "php_required": "8.1",
     "mysql_required": "5.7",
     "author": "Adam Muiz",
     "homepage": "https://jyavani.org",
-    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.3.226",
+    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.4.0",
     "product": {
         "schema_version": 1,
         "id": "org.jyavani",
@@ -20,7 +20,7 @@
         "distribution_id": "org.jyavani.php",
         "implementation_id": "org.jyavani.php.mysql",
         "name": "Jyavani PHP",
-        "version": "2.3.226",
+        "version": "2.4.0",
         "platform_contract": "1.0.0",
         "runtime": {
             "language": "PHP",

@@ -55,6 +55,7 @@ if (!function_exists('sidebar_zone_invalidate_cache')) {
 
 if (!function_exists('sidebar_zone_get_items')) {
     function sidebar_zone_get_items(PDO $pdo, int $zoneId): array {
+        if (function_exists('jy_cache_add_dependency')) jy_cache_add_dependency('sidebar:'.$zoneId);
         static $cache = [];
         if (!isset($cache[$zoneId])) {
             try {

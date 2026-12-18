@@ -793,6 +793,7 @@ if (!function_exists('theme_zone_ensure_schema')) {
     // ─── Admin CRUD ───
 
     function theme_zone_add_item(PDO $pdo, string $zoneSlug, string $type, array $config, string $title = '', string $position = '', ?string $themeFolder = null): bool {
+        if (function_exists('jy_cache_invalidate')) jy_cache_invalidate();
         theme_zone_ensure_schema($pdo);
         $themeFolder = theme_zone_folder($pdo, $themeFolder);
         try {
@@ -808,6 +809,7 @@ if (!function_exists('theme_zone_ensure_schema')) {
     }
 
     function theme_zone_update_item(PDO $pdo, int $id, array $config, string $title = '', ?string $position = null): bool {
+        if (function_exists('jy_cache_invalidate')) jy_cache_invalidate();
         theme_zone_ensure_schema($pdo);
         try {
             if ($position === null) {
@@ -827,6 +829,7 @@ if (!function_exists('theme_zone_ensure_schema')) {
     }
 
     function theme_zone_delete_item(PDO $pdo, int $id): bool {
+        if (function_exists('jy_cache_invalidate')) jy_cache_invalidate();
         $ownsTransaction = !$pdo->inTransaction();
         try {
             if ($ownsTransaction) $pdo->beginTransaction();
@@ -850,6 +853,7 @@ if (!function_exists('theme_zone_ensure_schema')) {
     }
 
     function theme_zone_set_order(PDO $pdo, int $id, int $order): bool {
+        if (function_exists('jy_cache_invalidate')) jy_cache_invalidate();
         try {
             $stmt = $pdo->prepare("UPDATE theme_zone_items SET ordering = ? WHERE id = ?");
             return $stmt->execute([$order, $id]);
@@ -860,6 +864,7 @@ if (!function_exists('theme_zone_ensure_schema')) {
     }
 
     function theme_zone_toggle_item(PDO $pdo, int $id, bool $active): bool {
+        if (function_exists('jy_cache_invalidate')) jy_cache_invalidate();
         try {
             $stmt = $pdo->prepare("UPDATE theme_zone_items SET active = ? WHERE id = ?");
             return $stmt->execute([$active ? 1 : 0, $id]);

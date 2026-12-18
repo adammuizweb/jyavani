@@ -65,6 +65,11 @@ function frontend_entity_viewed_notify(
     if (preg_match('/\A[A-Z]{1,10}\z/D', $requestMethod) !== 1) $requestMethod = 'GET';
 
     $entity = ['kind' => $kind, 'type' => $type, 'id' => $id];
+    if (class_exists(PublicPageCache::class, false) && PublicPageCache::$request) {
+        PublicPageCache::$request->scope = $type;
+        if ($kind==='post') jy_cache_content($resource);
+        else jy_cache_add_dependency($kind.':'.$id);
+    }
     $context = [
         'schema' => 1,
         'route' => $route,

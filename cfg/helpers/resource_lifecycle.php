@@ -226,6 +226,7 @@ function resource_lifecycle_capture(
     if (!$pdo->inTransaction()) {
         throw new RuntimeException('Resource lifecycle capture requires an active transaction.');
     }
+    if (function_exists('jy_cache_invalidate')) jy_cache_invalidate();
     $provider = $GLOBALS['_hooks']['lifecycle_resources'][$resource] ?? null;
     if (!is_array($provider) || !is_callable($provider['capture'] ?? null)) {
         throw new RuntimeException('No resource lifecycle provider is registered for ' . $resource . '.');

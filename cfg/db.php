@@ -9,7 +9,7 @@ try {
     $pdo = new PDO($dsn, env('DB_USER'), env('DB_PASS'), [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
-    ]);
+    ] + (PublicPageCache::$request ? [PDO::ATTR_TIMEOUT => 3] : []));
 
     $waitTimeout = trim((string)env('DB_SESSION_WAIT_TIMEOUT', ''));
     if ($waitTimeout !== '') {
@@ -22,6 +22,7 @@ try {
     app_time_bootstrap($pdo);
 } catch (Throwable $e) {
     error_log("[DB] Connection failed: " . $e->getMessage());
+    if ($e instanceof PDOException && !isset($pdo)) PublicPageCache::$request?->offline();
 
     $detail = function_exists('app_debug_enabled') && app_debug_enabled()
         ? htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8')

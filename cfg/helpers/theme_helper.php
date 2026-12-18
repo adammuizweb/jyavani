@@ -1005,6 +1005,7 @@ function include_template_file(string $path, array $context = [], ?PDO $renderPd
         include $path;
     } catch (Throwable $e) {
         ob_end_clean();
+        if (function_exists('jy_cache_disable')) jy_cache_disable();
         error_log('[THEME] include_template_file error: ' . $e->getMessage());
         return '';
     } finally {
@@ -1037,6 +1038,7 @@ if ($templatePdo instanceof PDO) {
 }
 
 function render_custom_post_template(array $post, array $context = []): string {
+    if (function_exists('jy_cache_content')) jy_cache_content($post);
     $content = (string)($post['content'] ?? '');
     $ctx = $context;
     $ctx['post'] = $post;
@@ -1104,6 +1106,8 @@ function render_slot($pdoOrNull, string $slot_key, array $context = []): string 
             return '';
         }
         $resolvedFolder = $resolved['theme_folder'] ?? ($resolved['folder'] ?? DEFAULT_THEME_FOLDER);
+        if (class_exists(PublicPageCache::class,false) && PublicPageCache::$request && $resolvedFolder !== DEFAULT_THEME_FOLDER
+            && !in_array(jy_cache_theme_key($resolvedFolder),PublicPageCache::$request->config['reviewed'],true)) jy_cache_disable();
         $folder = is_string($resolvedFolder) && $resolvedFolder !== '' ? $resolvedFolder : DEFAULT_THEME_FOLDER;
         $viewsRoot = realpath(VIEWS_BASE);
         $relativePath = $viewsRoot !== false && str_starts_with($path, $viewsRoot . DIRECTORY_SEPARATOR)
@@ -1186,6 +1190,7 @@ function sanitize_theme_file_for_db(string $theme_file): string {
 }
 
 function assign_theme_to_slot($pdoOrNull, string $slot_key, string $theme_folder, ?string $theme_file = null, ?int $by_user_id = null): bool {
+    if (function_exists('jy_cache_invalidate')) jy_cache_invalidate();
     $pdo = $pdoOrNull ?: get_pdo_from_global();
     if (!$pdo) throw new RuntimeException('PDO required for assign_theme_to_slot');
     if (!theme_slot_key_is_valid($slot_key)) throw new InvalidArgumentException('Invalid theme slot key.');
@@ -1214,6 +1219,7 @@ function assign_theme_to_slot($pdoOrNull, string $slot_key, string $theme_folder
 }
 
 function assign_custom_post_to_slot($pdoOrNull, string $slot_key, int $post_id, ?int $by_user_id = null): bool {
+    if (function_exists('jy_cache_invalidate')) jy_cache_invalidate();
     $pdo = $pdoOrNull ?: get_pdo_from_global();
     if (!$pdo) throw new RuntimeException('PDO required for assign_custom_post_to_slot');
     if (!theme_slot_key_is_valid($slot_key)) throw new InvalidArgumentException('Invalid theme slot key.');
@@ -1237,6 +1243,7 @@ function assign_custom_post_to_slot($pdoOrNull, string $slot_key, int $post_id, 
 }
 
 function clear_assignment($pdoOrNull, string $slot_key): bool {
+    if (function_exists('jy_cache_invalidate')) jy_cache_invalidate();
     $pdo = $pdoOrNull ?: get_pdo_from_global();
     if (!$pdo) throw new RuntimeException('PDO required for clear_assignment');
     if (!theme_slot_key_is_valid($slot_key)) throw new InvalidArgumentException('Invalid theme slot key.');
@@ -1525,6 +1532,7 @@ function get_registered_themes($pdoOrNull = null): array {
  * - does NOT touch any `settings` table
  */
 function set_site_active_theme($pdoOrNull, string $folder): bool {
+    if (function_exists('jy_cache_invalidate')) jy_cache_invalidate();
     $pdo = $pdoOrNull ?: get_pdo_from_global();
     if (!$pdo) throw new RuntimeException('PDO required for set_site_active_theme');
 
@@ -1974,6 +1982,9 @@ function theme_operation_acquire(array $folders, int $mode = LOCK_EX, ?float $de
             $GLOBALS['_theme_operation_held_keys'][$folder] = $resourceId;
             $GLOBALS['_theme_operation_lock_keys'][$resourceId] = $folder;
             $GLOBALS['_theme_operation_lock_modes'][$resourceId] = $mode;
+        }
+        if ($mode === LOCK_EX && in_array(THEME_LIFECYCLE_LOCK_KEY, $normalized, true) && function_exists('jy_cache_invalidate')) {
+            jy_cache_invalidate();
         }
         return $locks;
     } catch (Throwable $error) {

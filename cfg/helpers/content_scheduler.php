@@ -223,6 +223,7 @@ if (!function_exists('content_scheduler_publish_due')) {
                 }
                 do_action('content_scheduler_before_publish', $item, $pdo);
                 if (!$pdo->inTransaction()) throw new RuntimeException('Scheduler listener changed transaction ownership.');
+                if (function_exists('jy_cache_invalidate')) jy_cache_invalidate('post:'.$dueId, 'collection');
                 $publish->execute([
                     ':updated_at' => app_now_wall_mysql(),
                     ':id' => (int)$item['id'],

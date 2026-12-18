@@ -64,6 +64,8 @@ require_once __DIR__ . '/helpers/time_helpers.php';
 app_configure_error_reporting();
 app_register_shutdown_handler();
 app_configure_security_headers();
+require_once __DIR__ . '/helpers/public_cache.php';
+PublicPageCache::begin();
 
 // Compatibility default until the database-backed site timezone is loaded.
 date_default_timezone_set(app_timezone_default_id());

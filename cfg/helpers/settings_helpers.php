@@ -25,6 +25,9 @@ if (!function_exists('settings_get')) {
 
 if (!function_exists('settings_set')) {
     function settings_set(PDO $pdo, string $key, ?string $value, int $autoload = 1): bool {
+        if (function_exists('jy_cache_invalidate') && preg_match('/\A(?:site_|theme_mods_|sidebar_|search_engine|content_default_|permalink_|login_path|register_path|admin_path|posts_list_path|pages_list_path|category_path|favicon_url|date_format|time_format)/', $key)) {
+            jy_cache_invalidate();
+        }
         $sql = "INSERT INTO settings (`key`,`value`,`autoload`)
                 VALUES (:k,:v,:a)
                 ON DUPLICATE KEY UPDATE `value` = VALUES(`value`), `autoload` = VALUES(`autoload`)";

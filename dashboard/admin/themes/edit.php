@@ -155,6 +155,7 @@ if ($isReadOnly) {
             content_scheduling_enabled($pdo), content_schedule_datetime_local($theme['publish_at_utc'] ?? null)) ?>
 
         <?php if ($canChangeDates) echo content_editor_render_dates($profile, $theme); ?>
+        <?php jy_cache_editor_control($theme); ?>
         <?php if ($canChangeOwner): ?>
         <label style="margin-top:.6rem;display:block">
           <?=_e('Author')?><br>

@@ -27,6 +27,11 @@ $items = [];
 
 if ($canManageSettings) {
     $items[] = [
+        'label' => __('Cache'), 'href' => $base . '/?page=admin/settings/cache', 'icon' => 'server',
+        'desc' => __('Serve saved public pages to anonymous visitors. Dashboard, login, previews and private content stay dynamic.'),
+        'badge' => null,
+    ];
+    $items[] = [
         'label' => 'Website',
         'href'  => $base . '/?page=admin/settings/site',
         'icon'  => 'globe',

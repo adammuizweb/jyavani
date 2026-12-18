@@ -379,6 +379,47 @@ Browser HTTPS
             → stream via PHP (fread)
 ```
 
+## Cache halaman publik
+
+Cache sisi server **nonaktif secara bawaan**. Cocok untuk satu host dengan penyimpanan lokal yang mendukung `flock` dan penggantian file atomik. PHP web dan CLI harus memakai direktori runtime dan grup tepercaya yang sama. Simpan `cfg/var/public-cache/` di luar web root (direktori `02770`, berkas `0660`). Jangan menyajikan file ini langsung lewat web server atau memulihkannya dari backup lama. Redis, plugin dan cron tidak diperlukan untuk pengisian saat halaman dikunjungi.
+
+1. Pastikan URL situs dan skema HTTPS sesuai dengan yang diterima PHP. Buka **Settings → Server-side cache** dengan izin `core.settings.manage`. Matikan mode debug dan periksa pengaturan akses. Lakukan pengaktifan pertama saat tidak ada proses impor atau penulisan CLI.
+2. Periksa tema aktif dan tema yang digunakan slot, router lokal, serta plugin. Hanya Site Owner yang dapat menyetujui komponen tanpa deklarasi kompatibilitas. Periksa kembali sesudah pembaruan versi atau perubahan kode lokal. Jangan menyetujui output yang berbeda antar pengunjung anonim pada URL sama. Lihat [kontrak ekstensi](cms.md#public-page-cache).
+3. Pilih jenis halaman dan awalan path yang dikecualikan, misalnya `/account/` (satu per baris). Untuk satu konten, gunakan **Exclude this content from the public cache** di editor ketika cache aktif. Hanya path `/` atau segmen huruf ASCII, angka, `_` dan `-` dengan garis miring penutup yang memenuhi syarat. URL berparameter dan permintaan dengan cookie dilewati.
+4. Masa segar bawaan 24 jam; bulan dihitung 30 hari dan tahun 365 hari. Masa tenggang setelah kedaluwarsa 7 hari, isi `0` untuk mematikannya. Batas awal 1.024 MB dan 10.000 entri; satu HTML maksimal 4 MiB. Jika batas tercapai halaman baru tetap dirender secara dinamis. Menyimpan konfigurasi mencabut generasi sebelumnya dan menghentikan antrean. File lama masih dihitung sampai dibersihkan.
+
+CDN tetap dapat menyimpan aset statis sesuai header masing-masing. Untuk HTML, pertahankan `Cache-Control: private, no-store` dan jangan paksa penyimpanan di proxy atau CDN. Pencabutan di server tidak dapat menghapus salinan yang telanjur disimpan di luar server. Pengaturan cache ini tidak membutuhkan URL berakhiran `.html`.
+
+### Pemeriksaan dan perawatan
+
+Periksa header `X-Jyavani-Cache` menggunakan dua **GET** tanpa cookie ke URL publik yang sama. `MISS` berarti hasil baru tersimpan, `HIT` berarti salinan segar dibaca sebelum koneksi database. `BYPASS` atau header yang tidak ada berarti permintaan dilewati. `HEAD` dapat membaca tetapi tidak mengisi cache. Rasio hit di dashboard menghitung `HIT` dan `STALE` dari total `HIT`, `STALE`, dan `MISS`; statistik bersifat perkiraan.
+
+```sh
+curl -sS -D - -o /dev/null https://your-site.example/
+php tools/public-cache.php status
+```
+
+Saat koneksi PDO awal gagal atau penyegaran sedang dikerjakan permintaan lain, salinan kedaluwarsa yang masih sah dalam masa tenggang dapat dikirim sebagai `STALE`. Tanpa salinan sah, permintaan yang memenuhi syarat saat koneksi gagal menerima `503` dan `Retry-After: 60`. Ini tidak menangani kegagalan kueri setelah koneksi berhasil. Formulir dan layanan langsung tetap membutuhkan backend. Uji gangguan hanya pada instalasi terisolasi. Uji regresi: `php tests/public_cache_contract.php` dan `php tests/public_cache_http_contract.php` (CLI, cURL, SQLite, PDO MySQL, dan server PHP lokal).
+
+Tombol **Warm cache** dan **Refresh expired** hanya membuat antrean. Pengisian awal mencakup halaman utama, indeks, konten terbit, kategori, rute kanonis dan path tambahan dari ekstensi. Alias gambar, arsip, halaman penulis atau paginasi yang tidak ditemukan tetap diisi saat dikunjungi. Gunakan PHP CLI dengan cURL dari direktori situs:
+
+| Perintah | Fungsi |
+|---|---|
+| `php tools/public-cache.php warm` | Mulai antrean pengisian baru. |
+| `php tools/public-cache.php expired` | Mulai antrean penyegaran entri kedaluwarsa. |
+| `php tools/public-cache.php run https://your-site.example` | Jalankan satu batch dan bersihkan satu dari 256 bagian penyimpanan. Origin harus tepat, tanpa path atau garis miring penutup. |
+| `php tools/public-cache.php stop` | Batalkan antrean. Permintaan yang sudah berjalan bisa selesai. |
+| `php tools/public-cache.php gc` | Pindai seluruh penyimpanan, buang entri tidak sah atau lewat masa tenggang dan hitung ulang penggunaan. |
+| `php tools/public-cache.php purge` | Cabut semua entri dan batalkan antrean. Dapat dijalankan tanpa database. |
+
+Contoh cron opsional setiap menit, sesuaikan lokasi dan origin. Bawaan 10 permintaan per batch (1–100), jeda 100 ms, anggaran mulai permintaan 40 detik. Periksa `status` sampai `stage` bernilai `done` dan `pending` nol. `gc` dan `purge` melakukan pemindaian penuh dengan penguncian; jadwalkan saat sepi untuk situs besar.
+
+```cron
+* * * * * /usr/bin/php /path/to/site/tools/public-cache.php run https://your-site.example
+```
+
+Untuk rollback atau perubahan langsung melalui SQL, berkas tema, plugin atau router: hentikan worker, nonaktifkan cache di Settings, jalankan `purge`, lalu periksa `status` dan akses anonim. Selesaikan perubahan dan tinjau kompatibilitas sebelum mengaktifkannya kembali. Jika path autentikasi atau origin berubah, simpan ulang Settings agar pengecualian diperbarui. Jangan menjalankan beberapa host dengan penyimpanan terpisah karena pencabutan tidak direplikasi.
+
 ## Archive Mode
 
 Use this mode for retired installations. It is disabled by default. Back up the

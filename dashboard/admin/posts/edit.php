@@ -292,6 +292,7 @@ $chosenMode = (string)($_POST['editor_mode'] ?? '');
     <?php $editorMeta = content_editor_metadata_values($post['meta'] ?? null, $_POST); ?>
     <?= content_editor_render_sidebar($profile, $editorMeta['sidebar_override'], content_sidebar_overrides_enabled($pdo)) ?>
     <?= content_editor_render_meta($profile, $editorMeta['meta_description']) ?>
+    <?php jy_cache_editor_control($post); ?>
 
     <p style="margin-top:.8rem">
       <button type="submit" class="adam-button" id="btn-save"><?= _e('Save Changes') ?></button>

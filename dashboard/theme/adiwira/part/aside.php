@@ -295,6 +295,8 @@ echo '<div class="adam-nav-sub" aria-hidden="' . ($isPengaturanActive ? 'false' 
 if (function_exists('current_user_can') && current_user_can($pdo, 'core.settings.manage')) {
     echo '<a class="adam-nav-sublink' . (adam_nav_active($requested,'admin/settings/site') ? ' adam-nav-sublink--active' : '') . '" href="' . h($base . '/?page=admin/settings/site') . '">';
     echo '<span class="adam-nav-sublink-icon" aria-hidden="true">' . adam_icon('globe','adam-svg-icon--sm') . '</span><span class="adam-nav-sublink-text">' . __('Website') . '</span></a>';
+    echo '<a class="adam-nav-sublink' . (adam_nav_active($requested,'admin/settings/cache') ? ' adam-nav-sublink--active' : '') . '" href="' . h($base . '/?page=admin/settings/cache') . '">';
+    echo '<span class="adam-nav-sublink-icon" aria-hidden="true">' . adam_icon('server','adam-svg-icon--sm') . '</span><span class="adam-nav-sublink-text">' . h(__('Cache')) . '</span></a>';
 
 }
 

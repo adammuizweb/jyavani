@@ -142,6 +142,7 @@ if (!function_exists('render_widget')) {
                 })($path, $vars);
             } catch (Throwable $e) {
                 ob_end_clean();
+                if (function_exists('jy_cache_disable')) jy_cache_disable();
                 error_log('[widget_helper] render_widget error: ' . $e->getMessage());
                 return '';
             }
@@ -253,6 +254,7 @@ if (!function_exists('widget_expand_shortcodes')) {
 if (!function_exists('widget_fetch_recent_posts')) {
     function widget_fetch_recent_posts(PDO $pdo, int $limit = 5, string $type = 'article', ?int $created_by = null): array
     {
+        if (function_exists('jy_cache_add_dependency')) jy_cache_add_dependency('collection');
         $limit = max(1, min(50, $limit));
         $type = ($type === 'page') ? 'page' : 'article';
 

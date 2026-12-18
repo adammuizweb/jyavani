@@ -226,6 +226,7 @@ if (!function_exists('private_file_shortcode_expand')) {
             }
 
             $parts[$index] = preg_replace_callback($shortcodePattern, function (array $m) use ($pdo) {
+                if (function_exists('jy_cache_disable')) jy_cache_disable();
                 $tag = strtolower((string)$m[1]);
                 $attrs = private_file_sc_attrs((string)($m[2] ?? ''));
                 $id = max(0, (int)($attrs['id'] ?? $attrs['file_id'] ?? 0));

@@ -229,6 +229,7 @@ if ($metaDescription !== '') {
         unset($currentMeta['meta_tags']);
     }
 }
+$currentMeta = jy_cache_editor_meta($currentMeta, $_POST);
 $finalMeta = !empty($currentMeta) ? json_encode($currentMeta, JSON_UNESCAPED_UNICODE) : null;
 $requiresDatePermission = $overrides !== [];
 
@@ -241,6 +242,9 @@ try {
     $lock = $pdo->prepare("SELECT id, title, slug, content, meta, created_by, status, publish_at_utc, created_at, updated_at, thumbnail, thumbnail_media_id FROM posts WHERE id = :id AND type = 'page' AND is_deleted = 0 FOR UPDATE");
     $lock->execute([':id' => $id]);
     $lockedPage = $lock->fetch(PDO::FETCH_ASSOC);
+    if ($lockedPage && $lockedPage['status'] === 'published' && $status === 'published' && $lockedPage['slug'] === $slug) {
+        jy_cache_invalidate('post:'.$id, 'collection');
+    } else jy_cache_invalidate();
     $lockedEditorStatus = is_array($lockedPage)
         ? apply_filters('admin_page_editor_status', (string)($lockedPage['status'] ?? 'draft'), $lockedPage, $pdo)
         : 'draft';

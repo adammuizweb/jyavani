@@ -45,6 +45,7 @@ if (!function_exists('menu_invalidate_cache')) {
 
 if (!function_exists('menu_get_items')) {
     function menu_get_items(PDO $pdo, int $menuId): array {
+        if (function_exists('jy_cache_add_dependency')) jy_cache_add_dependency('menu:'.$menuId);
         static $cache = [];
         if (!isset($cache[$menuId])) {
             try {
@@ -122,6 +123,9 @@ if (!function_exists('menu_resolve_url')) {
 
         $targetId = (int)($item['target_id'] ?? 0);
         if ($targetId <= 0) return '#';
+        if (function_exists('jy_cache_add_dependency') && in_array($item['type'], ['article','page','theme'], true)) {
+            jy_cache_add_dependency('post:'.$targetId);
+        }
 
         static $urlCache = [];
 

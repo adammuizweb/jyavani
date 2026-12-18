@@ -451,6 +451,7 @@ function post_cat__render_template(string $path, array $vars): string {
 }
 
 function post_cat_shortcode_render(PDO $pdo, array $attrs, array $ctx = []): string {
+  if (function_exists('jy_cache_add_dependency')) jy_cache_add_dependency('collection');
   $runtimeTrust = ($ctx['trust'] ?? '') === 'persisted_preset' ? 'persisted_preset' : 'public_runtime';
   $sourceContext = ['scope' => 'runtime', 'trust' => $runtimeTrust, 'attrs' => $attrs];
   $source = post_cat__safe_source((string)($attrs['source'] ?? 'posts'), $sourceContext, $pdo);

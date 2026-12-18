@@ -14,6 +14,7 @@ if (str_ends_with($updateProcessPath, '/admin/update/process.php')) {
 }
 
 // BOOTSTRAP
+if (!defined('JY_PUBLIC_REQUEST')) define('JY_PUBLIC_REQUEST', true);
 require_once __DIR__ . '/../app/bootstrap_core.php';
 require_once __DIR__ . '/../app/bootstrap_theme.php';
 

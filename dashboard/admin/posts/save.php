@@ -327,6 +327,7 @@ if ($metaDescription !== '') {
         unset($currentMeta['meta_tags']);
     }
 }
+$currentMeta = jy_cache_editor_meta($currentMeta, $_POST);
 $finalMeta = !empty($currentMeta) ? json_encode($currentMeta, JSON_UNESCAPED_UNICODE) : null;
 $requiresDatePermission = $overrides !== [];
 
@@ -353,6 +354,9 @@ try {
     if (!$lockedPost || !user_can($pdo, $uid, 'core.posts.update', ['owner_id' => $lockedOwnerId])) {
         throw new DomainException('Post update permission changed.');
     }
+    if ($lockedPost['status'] === 'published' && $status === 'published' && $lockedPost['slug'] === $slug) {
+        jy_cache_invalidate('post:'.$id, 'collection');
+    } else jy_cache_invalidate();
     $lockedEditorStatus = apply_filters('admin_post_editor_status', (string)($lockedPost['status'] ?? 'draft'), $lockedPost, $pdo);
     if (!is_string($lockedEditorStatus) || !in_array($lockedEditorStatus, ['draft', 'published', 'private'], true)) {
         throw new DomainException('Post editor status is invalid.');

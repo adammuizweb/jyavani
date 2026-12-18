@@ -442,6 +442,7 @@ function shortcode_preset_render_row(
   ?array $loadedConfig = null
 ): string {
   $presetId = (int)($preset['id'] ?? 0);
+  if (function_exists('jy_cache_add_dependency')) jy_cache_add_dependency('post:'.$presetId);
   $slug = is_string($preset['slug'] ?? null) ? strtolower(trim($preset['slug'])) : '';
   if ($presetId < 1 || !shortcode_preset_slug_is_valid($slug)) return '';
 
@@ -481,6 +482,7 @@ function shortcode_preset_render_row(
       $runtimeContext
     );
   } catch (Throwable $error) {
+    if (function_exists('jy_cache_disable')) jy_cache_disable();
     error_log('[shortcode_preset] render failed for ' . $slug . ': ' . $error->getMessage());
     return '';
   } finally {

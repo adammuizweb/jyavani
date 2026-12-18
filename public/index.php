@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/dev_lock.php';
 
+if (!defined('JY_PUBLIC_REQUEST')) define('JY_PUBLIC_REQUEST', true);
 require_once __DIR__ . '/../app/bootstrap_core.php';
 
 // Load plugin system (hooks + registry + active plugin auto-loader)

@@ -119,6 +119,18 @@ if (function_exists('set_locale') && function_exists('admin_ui_locale')) {
     set_locale(admin_ui_locale());
 }
 
+// Fence bulk, settings, plugin and legacy mutations before dispatch. The
+// single-item writers below have narrower fences inside their transactions.
+if (function_exists('jy_cache_invalidate') && !in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET','HEAD'], true)) {
+    $cacheRoute = substr($requestPath, strlen(ADMIN_BASE_PATH));
+    $cacheSettings = $cacheRoute === '' && ($_GET['page'] ?? '')==='admin/settings/cache';
+    $singleWriter = !isset($_GET['page']) && in_array($cacheRoute, ['/admin/posts/save.php','/admin/pages/save.php'],true);
+    $internalOnly = !isset($_GET['page']) && in_array($cacheRoute, [
+        '/admin/site_health_scan_ajax.php','/admin/check_updates_ajax.php','/admin/save_dashboard_layout.php',
+    ],true);
+    if (!$cacheSettings && !$singleWriter && !$internalOnly) jy_cache_invalidate();
+}
+
 // Load plugin and active-theme code only after dashboard authorization succeeds.
 $pluginLoader = __DIR__ . '/../plugins/index.php';
 if (is_file($pluginLoader)) {

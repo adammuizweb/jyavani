@@ -21,6 +21,7 @@ if (!($pdo instanceof PDO)) {
 
 // 3) Ensure a context is set by the controller/router. Default to 'global'
 $context_for_layout = $context_for_layout ?? 'global';
+if (class_exists(PublicPageCache::class, false)) PublicPageCache::$request?->startLayout($context_for_layout, $pdo);
 
 // 4) Page title / meta (override in controllers)
 // Default dari DB (bisa dioverride controller via $page_title)
@@ -438,6 +439,7 @@ $base_context = array_merge(['context' => $context_for_layout, 'site' => ['url' 
 try {
     echo render_slot($pdo, 'header', $base_context);
 } catch (Throwable $e) {
+    if (function_exists('jy_cache_disable')) jy_cache_disable();
     if (defined('THEME_DEBUG') && THEME_DEBUG) error_log('[LAYOUT] render_slot(header) error: ' . $e->getMessage());
 }
 
@@ -448,6 +450,7 @@ if ($enable_sidebar) {
     try {
         $sidebar_html = trim((string)render_slot($pdo, 'sidebar', $base_context));
     } catch (Throwable $e) {
+        if (function_exists('jy_cache_disable')) jy_cache_disable();
         if (defined('THEME_DEBUG') && THEME_DEBUG) error_log('[LAYOUT] render_slot(sidebar) error: ' . $e->getMessage());
         $sidebar_html = '';
     }
@@ -505,6 +508,7 @@ if (!empty($content_html)) {
         // for specific contexts such as the homepage.
         echo apply_filters('layout_slot_html', render_slot($pdo, $main_slot, $base_context), $main_slot, $base_context);
     } catch (Throwable $e) {
+        if (function_exists('jy_cache_disable')) jy_cache_disable();
         if (defined('THEME_DEBUG') && THEME_DEBUG) {
             error_log('[LAYOUT] render_slot(main) error: ' . $e->getMessage());
             echo '<div class="alert alert-warning">Main template error: ' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8') . '</div>';
@@ -532,6 +536,7 @@ if ($enable_sidebar && $sidebar_html !== '') {
 try {
     echo render_slot($pdo, 'footer', $base_context);
 } catch (Throwable $e) {
+    if (function_exists('jy_cache_disable')) jy_cache_disable();
     if (defined('THEME_DEBUG') && THEME_DEBUG) error_log('[LAYOUT] render_slot(footer) error: ' . $e->getMessage());
 }
 ?>
@@ -591,3 +596,4 @@ do_action('jy_footer');
 ?>
 </body>
 </html>
+<?php if (class_exists(PublicPageCache::class, false)) PublicPageCache::$request?->finish(); ?>

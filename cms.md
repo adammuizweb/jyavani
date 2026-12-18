@@ -229,6 +229,45 @@ post; it must not replace page-level metadata for the request. This keeps direct
 theme pages, assigned partials, preview tools, localization, and future extensions
 independent from one another.
 
+## Public page cache
+
+The optional, single-host cache works with Core alone. See [server setup](SERVER_SETUP.md#cache-halaman-publik) for enabling it, CLI maintenance and rollback. The database remains authoritative. Core stores the finished public HTML and separate JSON metadata under private `cfg/var/public-cache/`. A public image alias can instead store a validated file mapping; the file must still exist with the expected ETag and public visibility, disk and scope.
+
+After access gates and security headers, an eligible `GET` or `HEAD` may finish **before PDO, sessions, plugins or theme code**. Only a successful anonymous `GET` can create a new entry. Cache keys distinguish canonical paths, including locale prefixes, on one configured origin. Cookies, authorization, query strings, noncanonical paths, custom dashboard/login/registration prefixes, private routes, previews, development lock, archive mode and debug mode bypass the cache. The HTML checks reject incomplete output, private response headers and common token/form markers. They cannot detect arbitrary personalization.
+
+### Extension contract
+
+Only declare compatibility after reviewing all public output, write paths and required per-request side effects. The page must be interchangeable across anonymous visitors regardless of IP, browser, headers or location. A render-time veto **cannot** inspect an existing hit. Never serve two variants at the same eligible path. Exclude the entire path, move variations to separate URLs or use an independently authorized live component.
+
+```php
+// In the plugin bootstrap, after auditing this exact plugin.
+add_filter('public_cache_compatible', static function (array $plugins): array {
+    $plugins[] = 'example-catalog'; // installed plugin slug
+    return $plugins;
+});
+
+// While rendering a public item:
+if (function_exists('jy_cache_add_dependency')) {
+    jy_cache_add_dependency('catalog:item:' . (int)$itemId);
+    jy_cache_limit_ttl(900);
+}
+
+// After authorization, BEFORE the first write, including in CLI jobs:
+if (function_exists('jy_cache_invalidate')) {
+    jy_cache_invalidate('catalog:item:' . (int)$itemId, 'collection');
+}
+```
+
+- Use stable tags on **every** dependent output, including translations and embedded widgets. Up to 128 distinct tags per render, each 1–128 characters, starting with a letter and then letters, digits, `:`, `.`, `_` or `-`. `jy_cache_content($post)` checks status, deletion and `meta.cache_disabled` and tags the post. `jy_cache_disable()` vetoes the entire render. TTL limits only shorten freshness, not the configured outage grace.
+- Call `jy_cache_invalidate()` without arguments if access, routes or unknown dependencies could change. Invalidation revokes both fresh and stale copies; it does not eagerly rebuild them. Let failures abort the write. A shared writer lock lasts until request/process exit, and a changed revision rejects late publication. Use short-lived CLI processes. Rollbacks may cause extra misses. Core also fences general dashboard mutations conservatively.
+- `public_cache_allowed($allowed, $path, $pdo)` must return strict `true` to permit storage. Preserve earlier vetoes. `public_cache_warm_paths($paths, $stage, $rows, $pdo)` may append local clean paths for the current discovery batch (`roots`, `posts`, `categories`, `routes`). No redirect following or cross-origin warming.
+- `jy_cache_fragment($liveHtml, $publicPlaceholder)` replaces exact markup **only in the saved copy**. Use unique markup, at most 20 registrations, and placeholders containing no personal data or submission credentials. The live endpoint must check access and current publication independently, send `no-store`, issue fresh tokens, and handle outages. For signed handles, bind the canonical path, locale, resource and `jy_cache_fragment_generation()`; verify against `jy_cache_fragment_generation(false)` on the endpoint and reject null or mismatched generations. Any invalidation retires fragment-bearing entries.
+- Call `jy_cache_media_alias($pdo, $row)` only after validating a public alias and its target. Revoke mappings before alias, storage or access changes. Direct external SQL/file changes require explicit operational invalidation.
+
+`public_cache_invalidated($event)` notifies loaded observers after local revocation, outside the cache state lock. Schema 1 has `reason` (`configuration` or `invalidation`), `all` (boolean), `tags` (empty for a global reset), `enabled` and an opaque `generation`. All fragment handles expire even on a targeted change. Notifications can precede the database commit and may repeat or be followed by rollback. Only record pending work here; do not rebuild, perform network calls, take transaction ownership or recursively invalidate. Listener failures cannot undo local revocation. The offline CLI purge does not load plugins. A worker can compare `jy_cache_fragment_generation(false)` with its last observed generation and discard cached data on a mismatch or null.
+
+`frontend_entity_viewed` and other render-time PHP hooks do not fire on `HIT` or `STALE`. Use consent-aware client-side reporting or access logs for those requests. Cached counters and lists are snapshots; live submissions still require their backend.
+
 ## Frontend entity view hook
 
 Core emits one synchronous action after a public entity and its canonical route
