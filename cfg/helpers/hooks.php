@@ -45,12 +45,12 @@ function frontend_entity_viewed_notify(
     string $route,
     ?string $canonicalUrl,
     int $page = 1
-): void {
+): ?array {
     $id = (int)($resource['id'] ?? 0);
     $validEntity = ($kind === 'post' && in_array($type, ['article', 'page', 'theme'], true)
             && ($resource['type'] ?? null) === $type && ($resource['status'] ?? null) === 'published')
         || ($kind === 'category' && $type === 'category');
-    if (!$validEntity || $id <= 0 || (int)($resource['is_deleted'] ?? 0) !== 0 || $page <= 0) return;
+    if (!$validEntity || $id <= 0 || (int)($resource['is_deleted'] ?? 0) !== 0 || $page <= 0) return null;
 
     if ($canonicalUrl !== null) {
         $canonicalUrl = trim($canonicalUrl);
@@ -80,6 +80,20 @@ function frontend_entity_viewed_notify(
         'request_method' => $requestMethod,
     ];
     do_action('frontend_entity_viewed', $entity, $context, $pdo);
+    return $kind === 'post' ? [$entity, $context] : null;
+}
+
+/** Use the controller's resolved entity, never a slot, list item or editor preview. */
+function frontend_content_output(string $hook, ?array $view, PDO $pdo): string {
+    if (!$view || !in_array($hook, ['frontend_before_content', 'frontend_after_content'], true)
+        || defined('DASHBOARD_CONTEXT') || isset($_GET['preview']) || ($view[1]['request_method'] ?? '') !== 'GET'
+        || (http_response_code() ?: 200) !== 200) return '';
+    $result = do_action_isolated_output($hook, $view[0], $view[1], $pdo);
+    if ($result['errors']) {
+        if (function_exists('jy_cache_disable')) jy_cache_disable();
+        error_log('[frontend] Listener failed: ' . $hook);
+    }
+    return $result['output'];
 }
 
 /** Run all action listeners independently and return structured listener errors. */

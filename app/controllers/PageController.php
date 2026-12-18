@@ -301,7 +301,7 @@ $pdo = $layout_pdo;
 
         // Allow plugins (e.g. content translation) to swap page data before rendering
         $pageData = apply_filters('post_data', $pageData, $pdo);
-        frontend_entity_viewed_notify($pdo, $pageData, 'post', 'page', 'single.page', $canonicalPath);
+        $frontendContentView = frontend_entity_viewed_notify($pdo, $pageData, 'post', 'page', 'single.page', $canonicalPath);
         $single = [$pageData];
         media_normalize_featured_posts($pdo, $single, ['surface' => 'frontend.single', 'consumer' => 'page']);
         $pageData = $single[0];

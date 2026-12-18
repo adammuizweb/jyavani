@@ -571,7 +571,7 @@ class PostController
 
         // Allow plugins (e.g. content translation) to swap post data before rendering
         $row = apply_filters('post_data', $row, $pdo);
-        frontend_entity_viewed_notify($pdo, $row, 'post', 'article', 'single.post', $canonicalPath);
+        $frontendContentView = frontend_entity_viewed_notify($pdo, $row, 'post', 'article', 'single.post', $canonicalPath);
 
         $postData = $row;
 

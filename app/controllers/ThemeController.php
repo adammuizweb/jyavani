@@ -42,7 +42,7 @@ class ThemeController
             if (is_array($filtered)) $themeData = $filtered;
         }
         if ($pdo instanceof PDO) {
-            frontend_entity_viewed_notify($pdo, $themeData, 'post', 'theme', 'single.theme', $canonicalPath);
+            $frontendContentView = frontend_entity_viewed_notify($pdo, $themeData, 'post', 'theme', 'single.theme', $canonicalPath);
         }
 
         $vars = [

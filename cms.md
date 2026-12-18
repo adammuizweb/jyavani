@@ -289,6 +289,18 @@ content, collection index rows, or Article/Page list items. It is fail-fast like
 `do_action()`; listeners must not render output and should keep request work
 bounded.
 
+### Single content output (2.4.1)
+
+Register `frontend_before_content` and `frontend_after_content` actions with the same `($entity, $context, $pdo)` arguments as `frontend_entity_viewed`. Echo escaped HTML. The layout calls each once around the complete main content template inside the main column of a published Article, Page or direct Theme Content GET. These are not body filters: a template may include its own title, metadata and zones. Lists, embedded slots and Core previews do not dispatch these actions. Listener exceptions discard that listener's output and veto cache publication. The hooks do not authorize subsequent requests.
+
+```php
+add_action('frontend_after_content', static function (array $entity, array $context, PDO $pdo): void {
+    echo '<div data-public-item="' . (int)$entity['id'] . '"></div>';
+});
+```
+
+Cache hits replay the HTML without executing PHP. For live components, output a public placeholder and fetch data and submission tokens separately, rechecking access on each request.
+
 ## Content workflow hooks
 
 Plugins that maintain article- or page-owned companion rows can join Core's

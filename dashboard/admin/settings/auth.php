@@ -343,7 +343,7 @@ function auth_path_example(string $path): string {
     </div>
   <?php endif; ?>
 
-  <form id="auth-settings-form" method="post" novalidate data-unsaved-guard data-unsaved-floating-save<?= ($_SERVER['REQUEST_METHOD'] === 'POST' && $errors) ? ' data-unsaved-guard-initial-dirty' : '' ?>>
+  <form id="auth-settings-form" method="post" autocomplete="off" novalidate data-unsaved-guard data-unsaved-floating-save<?= ($_SERVER['REQUEST_METHOD'] === 'POST' && $errors) ? ' data-unsaved-guard-initial-dirty' : '' ?>>
     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
 
     <div class="settings-section settings-section--auth-registration" data-open="1">
@@ -404,7 +404,7 @@ function auth_path_example(string $path): string {
           <div class="form-group">
             <label for="recaptcha_sitekey"><?=_e('Site Key (RECAPTCHA_SITEKEY)')?></label>
             <div class="auth-secret-field">
-              <input type="password" name="recaptcha_sitekey" id="recaptcha_sitekey" value="<?= htmlspecialchars($recaptcha_sitekey, ENT_QUOTES, 'UTF-8') ?>" autocomplete="off" class="inp inp-w100">
+              <input type="password" name="recaptcha_sitekey" id="recaptcha_sitekey" value="<?= htmlspecialchars($recaptcha_sitekey, ENT_QUOTES, 'UTF-8') ?>" autocomplete="new-password" spellcheck="false" class="inp inp-w100">
               <button type="button" class="auth-secret-toggle" data-secret-toggle="recaptcha_sitekey" aria-controls="recaptcha_sitekey" aria-pressed="false"><?=_e('Show')?></button>
             </div>
             <span class="field-note"><?=_e('Leave empty to use <code>.env</code> configuration.')?></span>
@@ -412,7 +412,7 @@ function auth_path_example(string $path): string {
           <div class="form-group">
             <label for="recaptcha_secret"><?=_e('Secret Key (RECAPTCHA_SECRET)')?></label>
             <div class="auth-secret-field">
-              <input type="password" name="recaptcha_secret" id="recaptcha_secret" value="<?= htmlspecialchars($recaptcha_secret, ENT_QUOTES, 'UTF-8') ?>" autocomplete="off" class="inp inp-w100">
+              <input type="password" name="recaptcha_secret" id="recaptcha_secret" value="<?= htmlspecialchars($recaptcha_secret, ENT_QUOTES, 'UTF-8') ?>" autocomplete="new-password" spellcheck="false" class="inp inp-w100">
               <button type="button" class="auth-secret-toggle" data-secret-toggle="recaptcha_secret" aria-controls="recaptcha_secret" aria-pressed="false"><?=_e('Show')?></button>
             </div>
             <span class="field-note"><?=_e('Leave empty to use <code>.env</code> configuration.')?></span>
@@ -638,6 +638,32 @@ function deleteAttempt(id, button) {
 }
 
 (function(){
+  // Password managers may fill these API keys after the unsaved guard mounts.
+  // Keep the submitted value and the guard snapshot tied to deliberate edits.
+  document.querySelectorAll('#auth-settings-form .auth-secret-field input').forEach(function(input){
+    var field = document.createElement('input');
+    field.type = 'hidden';
+    field.name = input.name;
+    field.value = input.defaultValue;
+    input.removeAttribute('name');
+    input.after(field);
+
+    function restoreKey() {
+      if (input.value !== field.value) input.value = field.value;
+    }
+    restoreKey();
+    input.addEventListener('focus', restoreKey);
+    input.addEventListener('blur', restoreKey);
+    input.addEventListener('input', function(){
+      if (document.activeElement !== input || input.matches(':is(:autofill, :-webkit-autofill)')) {
+        restoreKey();
+        return;
+      }
+      field.value = input.value;
+    });
+    input.parentElement.querySelector('.auth-secret-toggle').addEventListener('click', restoreKey);
+  });
+
   document.querySelectorAll('.auth-secret-toggle').forEach(function(button){
     button.addEventListener('click', function(){ toggleField(this.getAttribute('data-secret-toggle') || ''); });
   });

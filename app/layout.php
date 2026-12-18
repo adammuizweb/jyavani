@@ -478,6 +478,7 @@ if ($enable_sidebar && $sidebar_html !== '') {
 }
 
 // Main/content
+if (isset($frontendContentView)) echo frontend_content_output('frontend_before_content', $frontendContentView, $pdo);
 if (!empty($content_html)) {
 
     // pastikan base_url ada (biar konsisten dipakai shortcode)
@@ -516,6 +517,7 @@ if (!empty($content_html)) {
     }
 }
 
+if (isset($frontendContentView)) echo frontend_content_output('frontend_after_content', $frontendContentView, $pdo);
 if ($enable_sidebar && $sidebar_html !== '') {
     echo '</section>'; // close main-col
     if ($sidebar_position !== 'left') {

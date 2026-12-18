@@ -33,11 +33,19 @@ $accessOptions = [
 #access fieldset{border:0;margin:0;padding:0;min-width:0}
 #access .access-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:12px;margin:12px 0}
 #access .access-choice{display:flex;align-items:flex-start;gap:10px;padding:16px;margin:0;border:1px solid var(--adam-border-2,#8886);border-radius:12px;cursor:pointer;line-height:1.45}
-#access .access-choice:has(:checked){border-color:var(--access-accent);box-shadow:inset 0 0 0 1px var(--access-accent);background:color-mix(in srgb,var(--access-accent) 7%,transparent)}
+#access [data-access-choice="public"]{--access-accent:#16a34a}
+#access [data-access-choice="dev"]{--access-accent:#eab308}
+#access [data-access-choice="archive"],#access [data-mode="archive"]{--access-accent:#ef4444}
+#access .access-choice{border-color:color-mix(in srgb,var(--access-accent) 38%,var(--adam-border-2));background:color-mix(in srgb,var(--access-accent) 5%,transparent)}
+#access .access-choice:has(:enabled:not(:checked)):hover{border-color:var(--access-accent);background:color-mix(in srgb,var(--access-accent) 9%,transparent)}
+#access .access-choice:has(:checked){border-color:var(--access-accent);box-shadow:inset 0 0 0 1px var(--access-accent);background:color-mix(in srgb,var(--access-accent) 14%,transparent)}
 #access .access-choice:has(:focus-visible){outline:2px solid currentColor;outline-offset:3px}
-#access .access-choice input{flex:none;width:16px;height:16px;margin:3px 0;accent-color:var(--access-accent)}
+#access .access-choice .adam-choice{--adam-choice-accent:var(--access-accent);margin:2px 0}
+@media (forced-colors:none){
+  #access .access-choice .adam-choice{border:2px solid var(--access-accent);background:transparent;color:var(--access-accent)}
+}
 #access .access-choice small{display:block;font-size:.83rem;font-weight:400;margin-top:6px;opacity:.82}
-#access .access-live{display:inline-block;font-weight:600;font-size:.71rem;border-radius:20px;padding:2px 8px;background:#129c7a22;color:inherit;margin-left:6px}
+#access .access-live{display:inline-block;font-weight:600;font-size:.71rem;border-radius:20px;padding:2px 8px;background:color-mix(in srgb,var(--access-accent) 20%,transparent);color:inherit;margin-left:6px}
 #access [hidden]{display:none!important}
 #access [data-mode]{border-top:1px solid var(--adam-border-2,#8884);padding-top:14px}
 #access textarea{font:14px/1.5 monospace;resize:vertical;height:auto}
@@ -52,8 +60,8 @@ $accessOptions = [
       <legend><?=h($managedMode ? __('Access is controlled by the server environment.') : __('Choose one mode. Save to apply it to the entire site.'))?></legend>
       <div class="access-grid">
         <?php foreach ($accessOptions as $key => [$title, $description]): ?>
-          <label class="access-choice">
-            <input type="radio" name="access[mode]" value="<?=$key?>" <?=$selectedMode === $key ? 'checked' : ''?>>
+          <label class="access-choice" data-access-choice="<?=$key?>">
+            <input class="adam-choice" type="radio" name="access[mode]" value="<?=$key?>" <?=$selectedMode === $key ? 'checked' : ''?>>
             <span><strong><?=h($title)?></strong><?php if ($key === $activeMode): ?><span class="access-live"><?=h(__('Active'))?></span><?php endif ?>
               <small><?=h($description)?></small>
             </span>
@@ -83,13 +91,13 @@ $accessOptions = [
       <legend><?=h(__('Archive Behavior'))?></legend>
       <div class="access-grid">
         <label class="access-choice">
-          <input type="radio" name="access[behavior]" value="soft" <?=$archiveBehavior === 'soft' ? 'checked' : ''?>>
+          <input class="adam-choice" type="radio" name="access[behavior]" value="soft" <?=$archiveBehavior === 'soft' ? 'checked' : ''?>>
           <span><strong><?=h(__('Soft Archive'))?></strong><?php if ($activeMode === 'archive' && $accessData['behavior'] === 'soft'): ?><span class="access-live"><?=h(__('Active'))?></span><?php endif ?>
             <small><?=h(__('Show the theme header, navigation, 404 template and footer. The logo and favicon stay public.'))?></small>
           </span>
         </label>
         <label class="access-choice">
-          <input type="radio" name="access[behavior]" value="hard" <?=$archiveBehavior === 'hard' ? 'checked' : ''?>>
+          <input class="adam-choice" type="radio" name="access[behavior]" value="hard" <?=$archiveBehavior === 'hard' ? 'checked' : ''?>>
           <span><strong><?=h(__('Hard Archive'))?></strong><?php if ($activeMode === 'archive' && $accessData['behavior'] === 'hard'): ?><span class="access-live"><?=h(__('Active'))?></span><?php endif ?>
             <small><?=h(__('Return an empty 404 response. Hide the theme and site identity.'))?></small>
           </span>
