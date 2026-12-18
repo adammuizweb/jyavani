@@ -89,11 +89,12 @@ $runtimeReasonLabels = [
     'advisory_scope_unknown' => __('This PHP branch is outside this assessment\'s known upstream release table. Confirm its status with the runtime vendor.'),
     'unrecognized_version' => __('This PHP version could not be compared reliably. Confirm its status with the runtime vendor.'),
 ];
-$runtime = is_array($report['components']['runtime'] ?? null) ? $report['components']['runtime'] : null;
+$report = site_health_live_summary($report);
+$runtime = $report['components']['runtime'];
 $coreReport = is_array($report['components']['core'] ?? null) ? $report['components']['core'] : null;
 $extensions = is_array($report['components']['extensions'] ?? null) ? $report['components']['extensions'] : null;
 $content = is_array($report['components']['content'] ?? null) ? $report['components']['content'] : null;
-$runtimeStatus = is_array($runtime) ? (string)($runtime['status'] ?? 'unknown') : 'unknown';
+$runtimeStatus = $runtime['status'];
 $status = is_array($report) ? (string)($report['status'] ?? 'unverified') : 'unverified';
 $coreStatus = is_array($coreReport) ? (string)($coreReport['status'] ?? 'unverified') : 'unverified';
 $extensionStatus = is_array($extensions) ? (string)($extensions['status'] ?? 'unverified') : 'unverified';
@@ -223,17 +224,23 @@ html.theme-dark .site-health__count--clean{--health-color:#4ade80;border-color:r
           <div class="site-health__section-title"><span class="site-health__section-icon" aria-hidden="true"><?=svg_ico('server')?></span><div><h2><?=_e('PHP Runtime Security')?></h2><div class="site-health__meta"><?=_e('Upstream support and advisory version comparison')?></div></div></div>
           <span class="site-health__badge site-health__badge--<?=h($runtimeStatus)?>"><?=h($statusLabels[$runtimeStatus] ?? $statusLabels['unknown'])?></span>
         </div>
-        <?php if (is_array($runtime)): ?>
           <p class="site-health__runtime-copy"><?=h($runtimeReasonLabels[$runtime['reason'] ?? ''] ?? __('The PHP runtime requires manual review.'))?></p>
+          <?php if ($runtimeStatus === 'update_required'): ?>
+            <div class="site-health__alert site-health__alert--warning" role="alert"><?=h(sprintf(__('This site runs PHP %1$s. Ask your host to apply the security fixes in PHP %2$s or later. Updating Jyavani alone does not update PHP.'), $runtime['php_version'], $runtime['upstream_fixed_version']))?></div>
+          <?php endif; ?>
           <div class="site-health__runtime-facts">
             <div class="site-health__runtime-fact"><small><?=_e('PHP version')?></small><strong><?=h((string)($runtime['php_version'] ?? __('Unknown')))?></strong></div>
             <div class="site-health__runtime-fact"><small><?=_e('Server API')?></small><strong><?=h((string)($runtime['sapi'] ?? __('Unknown')))?></strong></div>
             <div class="site-health__runtime-fact"><small><?=_e('Upstream fixed version')?></small><strong><?=h(is_string($runtime['upstream_fixed_version'] ?? null) ? $runtime['upstream_fixed_version'] : __('Not available'))?></strong></div>
             <div class="site-health__runtime-fact"><small><?=_e('Branch support ends')?></small><strong><?=h(is_string($runtime['support_ends'] ?? null) ? $runtime['support_ends'] : __('Not available'))?></strong></div>
           </div>
-          <div class="site-health__runtime-advisories"><?=_e('Advisories assessed')?>: <?php foreach (($runtime['advisories'] ?? []) as $index => $advisory): ?><?=$index > 0 ? ', ' : ''?><a href="https://www.cve.org/CVERecord?id=<?=h(rawurlencode((string)$advisory))?>" target="_blank" rel="noopener noreferrer"><?=h((string)$advisory)?></a><?php endforeach;?></div>
+          <details class="site-health__runtime-advisories">
+            <summary><?=_e('Advisories assessed')?> (<?=count($runtime['advisories'])?>)</summary>
+            <?php foreach ($runtime['advisories'] as $advisory): ?>
+              <a href="https://www.cve.org/CVERecord?id=<?=h(rawurlencode($advisory))?>" target="_blank" rel="noopener noreferrer"><?=h($advisory)?></a>
+            <?php endforeach; ?>
+          </details>
           <div class="site-health__runtime-note"><p><?=_e('Version-only assessment cannot detect vendor backports that retain an older PHP version number. Confirm the installed package or build with your vendor.')?></p><p><?=_e('Meeting this floor addresses only the listed advisories. It is not proof that PHP or the host is free from other vulnerabilities or compromise.')?></p></div>
-        <?php else: ?><div class="site-health__empty"><?=_e('Run a full scan to assess the PHP runtime.')?></div><?php endif;?>
       </article>
 
       <article class="site-health__panel site-health__panel--accent site-health__status-color--<?=h($coreStatus)?> site-health__section-gap" id="core-integrity">

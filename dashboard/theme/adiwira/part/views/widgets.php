@@ -131,6 +131,7 @@ function dash_widget_site_health(PDO $pdo): string
         'unknown' => __('Unknown'),
     ];
     $report = function_exists('site_health_read_report') ? site_health_read_report() : null;
+    if (function_exists('site_health_live_summary')) $report = site_health_live_summary($report);
     $status = is_array($report) ? (string)($report['status'] ?? 'unverified') : 'unverified';
     if (!isset($labels[$status]) || $status === 'scanned') $status = 'unverified';
     $presentationStatus = function_exists('site_health_presentation_status') ? site_health_presentation_status($report) : $status;

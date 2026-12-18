@@ -26,21 +26,34 @@ $check = static function (bool $condition, string $message) use (&$failures, &$c
 };
 
 try {
-    $runtimeBelowFloor = site_health_runtime_assessment('8.4.26', 'fpm-fcgi', '2026-10-21');
-    $runtimeAtFloor = site_health_runtime_assessment('8.4.27', 'fpm-fcgi', '2026-10-21');
-    $runtimeLastSupportedDay = site_health_runtime_assessment('8.2.35', 'fpm-fcgi', '2026-12-31');
-    $runtimeAfterSupport = site_health_runtime_assessment('8.2.35', 'fpm-fcgi', '2027-01-01');
+    $runtimeBelowFloor = site_health_runtime_assessment('8.4.27', 'fpm-fcgi', '2026-12-18');
+    $runtimeAtFloor = site_health_runtime_assessment('8.4.29', 'fpm-fcgi', '2026-12-18');
+    $runtimeLastSupportedDay = site_health_runtime_assessment('8.2.37', 'fpm-fcgi', '2026-12-31');
+    $runtimeAfterSupport = site_health_runtime_assessment('8.2.37', 'fpm-fcgi', '2027-01-01');
     $check($runtimeBelowFloor['status'] === 'update_required'
-        && $runtimeBelowFloor['upstream_fixed_version'] === '8.4.27'
-        && $runtimeBelowFloor['advisories'] === ['CVE-2026-109618', 'CVE-2026-109619'],
+        && $runtimeBelowFloor['upstream_fixed_version'] === '8.4.29'
+        && count(array_unique($runtimeBelowFloor['advisories'])) === 15
+        && in_array('CVE-2026-150690', $runtimeBelowFloor['advisories'], true),
         'PHP runtime assessment identifies a version below its branch-specific upstream advisory floor');
+    foreach (['8.2.36'=>'8.2.37','8.3.37'=>'8.3.38','8.4.28'=>'8.4.29','8.5.13'=>'8.5.14','8.6.0'=>'8.6.1'] as $previous=>$fixed) {
+        $below = site_health_runtime_assessment($previous, 'fpm-fcgi', '2026-12-18');
+        $check($below['status'] === 'update_required' && $below['upstream_fixed_version'] === $fixed
+            && site_health_runtime_assessment($fixed, 'fpm-fcgi', '2026-12-18')['status'] === 'meets_floor',
+            "December PHP security release boundary: $previous to $fixed");
+    }
+    $oldSummary = ['status'=>'modified', 'components'=>['runtime'=>$runtimeBelowFloor]];
+    $live = site_health_live_summary($oldSummary);
+    $check(site_health_live_summary(null)['components']['runtime'] === site_health_runtime_assessment()
+        && $live['components']['runtime'] === site_health_runtime_assessment()
+        && $oldSummary['components']['runtime'] === $runtimeBelowFloor && $live['status'] === 'modified',
+        'live dashboard assessment works before a scan and does not rewrite persisted scan results');
     $check($runtimeAtFloor['status'] === 'meets_floor' && $runtimeAtFloor['reason'] === 'meets_advisory_floor',
         'PHP runtime assessment accepts the exact upstream advisory floor without claiming general security');
     $check($runtimeLastSupportedDay['status'] === 'meets_floor' && $runtimeAfterSupport['status'] === 'unsupported',
         'PHP runtime assessment treats the documented support end date as inclusive and fails closed afterward');
     $check(site_health_runtime_assessment('8.1.99', 'fpm-fcgi', '2026-10-21')['status'] === 'unsupported'
-        && site_health_runtime_assessment('8.6.0', 'fpm-fcgi', '2026-10-21')['status'] === 'unknown'
-        && site_health_runtime_assessment('8.4.27-RC1', 'fpm-fcgi', '2026-10-21')['status'] === 'unknown',
+        && site_health_runtime_assessment('8.7.0', 'fpm-fcgi', '2026-12-18')['status'] === 'unknown'
+        && site_health_runtime_assessment('8.4.29-RC1', 'fpm-fcgi', '2026-12-18')['status'] === 'unknown',
         'unsupported, future, and non-release PHP versions are assessed conservatively');
     $check(site_health_presentation_status(['status' => 'clean', 'components' => ['runtime' => $runtimeBelowFloor]]) === 'update_required'
         && site_health_presentation_status(['status' => 'modified', 'components' => ['runtime' => $runtimeBelowFloor]]) === 'modified'
@@ -505,8 +518,8 @@ try {
     $check(str_contains($page, "'Plugin and Theme Inventory'")
         && str_contains($page, "'Media and File Safety'")
         && str_contains($page, "'PHP Runtime Security'")
-        && str_contains($siteHealthSource, "const SITE_HEALTH_PHP_ADVISORIES = ['CVE-2026-109618', 'CVE-2026-109619']")
-        && str_contains($page, "foreach ((\$runtime['advisories'] ?? []) as \$index => \$advisory)")
+        && str_contains($page, 'site_health_live_summary($report)')
+        && str_contains($page, "foreach (\$runtime['advisories'] as \$advisory)")
         && !str_contains($page, "_e('Not scanned')"), 'dashboard presents real extension and content results instead of placeholder coverage');
     $check(str_contains($page, 'site-health__status-chart')
         && str_contains($page, "distributionCounts['unverified'] += max")
@@ -652,7 +665,7 @@ try {
         'PHP Runtime Security', 'Meets advisory floor', 'Update required', 'Unsupported', 'Unknown', 'Not available', 'PHP runtime',
         'Upstream support and advisory version comparison', 'The PHP runtime requires manual review.',
         'PHP version', 'Server API', 'Upstream fixed version', 'Branch support ends', 'Advisories assessed',
-        'Run a full scan to assess the PHP runtime.', 'Upstream support and advisory patch floors',
+        'This site runs PHP %1$s. Ask your host to apply the security fixes in PHP %2$s or later. Updating Jyavani alone does not update PHP.', 'Upstream support and advisory patch floors',
         'Review PHP runtime support, verify Core release integrity, and inspect security signals by ownership boundary.',
         'The reported PHP version meets the upstream fixed release for the listed advisories.',
         'The reported PHP version is below the upstream fixed release for the listed advisories.',

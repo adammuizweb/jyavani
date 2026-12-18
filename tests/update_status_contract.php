@@ -29,6 +29,7 @@ $providers = [
                 'severity' => 'critical',
                 'id' => 'ADV-TEST',
                 'fixed_version' => '99.0.0',
+                'expires_at' => gmdate(DATE_ATOM, time() + 3600),
                 'title' => 'Test advisory',
                 'message' => 'Test only',
             ],
@@ -237,6 +238,14 @@ try {
         'public payload advertises only Core updates that can open the direct apply flow');
     $check(is_string($serializedPayload) && !str_contains($serializedPayload, 'core.zip'), 'public payload does not expose package metadata');
     $check(($payload['critical_advisory']['id'] ?? '') === 'ADV-TEST', 'critical advisory remains available to the notification UI');
+    $expiredNotice = $snapshot;
+    $expiredNotice['components']['core']['remote']['critical_advisory']['expires_at'] = gmdate(DATE_ATOM, time() - 1);
+    $check(UpdateStatusController::publicPayload($expiredNotice)['critical_advisory'] === null,
+        'cached critical advisory stops at expiry even without a successful refresh');
+    $installedNotice = $snapshot;
+    $installedNotice['components']['core']['critical_advisory']['fixed_version'] = trim(file_get_contents($root . '/VERSION'));
+    $check(UpdateStatusController::publicPayload($installedNotice)['critical_advisory'] === null,
+        'manual upgrades suppress cached notices for the installed version');
 
     $readOnly = UpdateStatusController::getSnapshot();
     $check($calls === ['core' => 1, 'plugins' => 1, 'themes' => 1] && $readOnly['generation'] === $snapshot['generation'], 'snapshot reads perform no remote checks');

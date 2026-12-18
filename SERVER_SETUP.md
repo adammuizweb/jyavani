@@ -17,15 +17,17 @@ masih menerima perbaikan keamanan upstream. Untuk production, gunakan branch PHP
 yang masih didukung dan pasang security update dari vendor OS, hosting, atau
 runtime secara rutin.
 
-Site Health membandingkan versi PHP web runtime dengan patch floor upstream untuk
-`CVE-2026-109618` dan `CVE-2026-109619`: PHP `8.2.35`, `8.3.36`, `8.4.27`, atau
-`8.5.12` sesuai branch. Branch yang telah melewati masa dukungan ditandai
+Site Health dan widget dashboard membandingkan versi PHP yang melayani permintaan web
+dengan [rilis keamanan PHP 17 Desember 2026](https://www.php.net/ChangeLog-8.php#8.4.29):
+`8.2.37`, `8.3.38`, `8.4.29`, `8.5.14`, atau `8.6.1` sesuai branch. Pemeriksaan ini
+langsung tersedia tanpa pemindaian berkas. Perbarui PHP di server atau melalui
+penyedia hosting. Branch yang telah melewati masa dukungan ditandai
 unsupported. Pemeriksaan ini memakai `PHP_VERSION`, sehingga tidak dapat
 mendeteksi security backport vendor yang mempertahankan nomor versi lama;
 konfirmasikan package/build yang terpasang dengan vendor sebelum menyimpulkan
 status patch.
 
-Lolos dari patch floor hanya menilai dua advisory tersebut. Hasil itu bukan audit
+Lolos dari patch floor hanya menilai advisory yang tercantum. Hasil itu bukan audit
 keamanan host, tidak membuktikan runtime bebas dari kerentanan lain, dan tidak
 membuktikan ada atau tidaknya kompromi.
 

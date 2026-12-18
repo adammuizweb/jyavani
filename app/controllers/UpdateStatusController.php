@@ -172,7 +172,7 @@ final class UpdateStatusController
                 'current' => (string)($core['current'] ?? self::localVersion()),
                 'latest' => (string)($core['latest'] ?? self::localVersion()),
             ],
-            'critical_advisory' => is_array($core['critical_advisory'] ?? null) ? $core['critical_advisory'] : null,
+            'critical_advisory' => self::activeAdvisory($core),
             'plugins' => $plugins,
             'themes' => $themes,
             'failed_components' => array_values(array_filter([
@@ -242,8 +242,9 @@ final class UpdateStatusController
             'latest' => (string)($core['latest'] ?? self::localVersion()),
             'checked_at' => (int)($core['checked_at'] ?? $snapshot['checked_at'] ?? time()),
         ];
-        if (is_array($core['critical_advisory'] ?? null)) {
-            $_SESSION['cms_update_cache']['critical_advisory'] = $core['critical_advisory'];
+        $advisory = self::activeAdvisory($core);
+        if ($advisory !== null) {
+            $_SESSION['cms_update_cache']['critical_advisory'] = $advisory;
         }
 
         $actionableUpdate = self::actionableCoreUpdate($snapshot);
@@ -316,6 +317,18 @@ final class UpdateStatusController
             flock($lock, LOCK_UN);
             fclose($lock);
         }
+    }
+
+    /** Recheck cached notices after a manual upgrade or a failed metadata refresh. */
+    private static function activeAdvisory(array $core): ?array
+    {
+        $notice = $core['critical_advisory'] ?? null;
+        if (!is_array($notice) || !is_string($notice['fixed_version'] ?? null)
+            || !version_compare(self::localVersion(), $notice['fixed_version'], '<')) return null;
+        // Older snapshots kept the expiry only in the original metadata.
+        $expiry = $core['remote']['critical_advisory']['expires_at'] ?? null;
+        if (!is_string($expiry) || strtotime($expiry) <= time()) return null;
+        return $notice;
     }
 
     private static function checkCore(string $url, array $previous, mixed $provider, int $now, float $deadline): array

@@ -14,12 +14,20 @@ const SITE_HEALTH_AUTO_SCAN_TTL_SECONDS = 3600;
 const SITE_HEALTH_EXTENSION_MAX_FILE_BYTES = 64 * 1024 * 1024;
 const SITE_HEALTH_EXTENSION_MAX_TOTAL_BYTES = 512 * 1024 * 1024;
 const SITE_HEALTH_STORE_METADATA_MAX_BYTES = 64 * 1024;
-const SITE_HEALTH_PHP_ADVISORIES = ['CVE-2026-109618', 'CVE-2026-109619'];
+// PHP security releases of 17 December 2026, common to all branches below.
+// https://www.php.net/ChangeLog-8.php#8.4.29 and https://www.php.net/supported-versions.php
+const SITE_HEALTH_PHP_ADVISORIES = [
+    'CVE-2024-8928', 'CVE-2026-128988', 'CVE-2026-150185', 'CVE-2026-150387',
+    'CVE-2026-150630', 'CVE-2026-150690', 'CVE-2026-150691', 'CVE-2026-150728',
+    'CVE-2026-150739', 'CVE-2026-151055', 'CVE-2026-151056', 'CVE-2026-151070',
+    'CVE-2026-151083', 'CVE-2026-151112', 'CVE-2026-151113',
+];
 const SITE_HEALTH_PHP_BRANCHES = [
-    '8.2' => ['fixed' => '8.2.35', 'support_ends' => '2026-12-31'],
-    '8.3' => ['fixed' => '8.3.36', 'support_ends' => '2027-12-31'],
-    '8.4' => ['fixed' => '8.4.27', 'support_ends' => '2028-12-31'],
-    '8.5' => ['fixed' => '8.5.12', 'support_ends' => '2029-12-31'],
+    '8.2' => ['fixed' => '8.2.37', 'support_ends' => '2026-12-31'],
+    '8.3' => ['fixed' => '8.3.38', 'support_ends' => '2027-12-31'],
+    '8.4' => ['fixed' => '8.4.29', 'support_ends' => '2028-12-31'],
+    '8.5' => ['fixed' => '8.5.14', 'support_ends' => '2029-12-31'],
+    '8.6' => ['fixed' => '8.6.1', 'support_ends' => '2030-12-31'],
 ];
 
 function site_health_add_finding(array &$result, string $path, string $status, string $reason): void
@@ -732,6 +740,13 @@ function site_health_runtime_assessment(?string $version = null, ?string $sapi =
         $result['reason'] = 'meets_advisory_floor';
     }
     return $result;
+}
+
+/** Show the current web runtime even before a scan, without changing the stored scan or its freshness. */
+function site_health_live_summary(?array $report): array
+{
+    $report['components']['runtime'] = site_health_runtime_assessment();
+    return $report;
 }
 
 function site_health_presentation_status(?array $report): string

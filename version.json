@@ -1,14 +1,14 @@
 {
     "name": "Jyavani",
-    "version": "2.4.1",
+    "version": "2.4.2",
     "build": "2026-12-18",
-    "changelog": "New before/after content hooks for articles, pages and direct Theme Content. Color-coded access modes in light and dark themes. Prevent accidental reCAPTCHA autofill from triggering unsaved changes.",
+    "changelog": "Site Health now checks PHP against the December 2026 security releases, even before a full scan. Ask your hosting provider to confirm PHP is patched. Updating Jyavani does not update PHP.",
     "edition": "Phoenix",
     "php_required": "8.1",
     "mysql_required": "5.7",
     "author": "Adam Muiz",
     "homepage": "https://jyavani.org",
-    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.4.1",
+    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.4.2",
     "product": {
         "schema_version": 1,
         "id": "org.jyavani",
@@ -20,7 +20,7 @@
         "distribution_id": "org.jyavani.php",
         "implementation_id": "org.jyavani.php.mysql",
         "name": "Jyavani PHP",
-        "version": "2.4.1",
+        "version": "2.4.2",
         "platform_contract": "1.0.0",
         "runtime": {
             "language": "PHP",

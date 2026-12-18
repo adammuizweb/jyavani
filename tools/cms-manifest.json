@@ -1,8 +1,8 @@
 {
     "name": "Jyavani",
-    "version": "2.4.1",
+    "version": "2.4.2",
     "build": "2026-12-18",
-    "generated": "2026-12-18T03:01:19+00:00",
+    "generated": "2026-12-18T05:03:50+00:00",
     "edition": "Phoenix",
     "php_required": "8.1",
     "mysql_required": "5.7",
@@ -17,7 +17,7 @@
         "distribution_id": "org.jyavani.php",
         "implementation_id": "org.jyavani.php.mysql",
         "name": "Jyavani PHP",
-        "version": "2.4.1",
+        "version": "2.4.2",
         "platform_contract": "1.0.0",
         "runtime": {
             "language": "PHP",
@@ -90,7 +90,7 @@
     "total_files": 654,
     "files": {
         "LICENSE": "4ba0e25eb85d7e6256fbcc3a86fa4909f8c20864884180bc7c8fbff658006ee2",
-        "VERSION": "6d850e3ac42d0dd06bfdcce9151c1e6b40f4cf5272778f63eececea27c78f0b6",
+        "VERSION": "7df73b8e407cc08ce7babfd544ab4ad92a7f62cf73a21468d2bfae85c0508c7c",
         "app/access_form.php": "e6917831a34ef4fe1c6c7769d45d46b764beeb1af3fcb110bf5580ef07aeb8e2",
         "app/access_settings.php": "7ccddb7099760e6dd004440f59991962753fd1d787a78b32b7b7a0dace80cee9",
         "app/archive_mode.php": "47441777e79db662e07a8ce669535900b1249fa8e5c1ab46c8939966f740c250",
@@ -108,7 +108,7 @@
         "app/controllers/SitemapController.php": "5dfad1a1fc6d7f7ae5f46f4215c41e5553d685e487861cb5b8b79c8e9fb5981f",
         "app/controllers/ThemeController.php": "c0106c562f037f63e138d81b6111abff09f6b14c6ac215778b3ea2df2eb727eb",
         "app/controllers/ThemeStoreClient.php": "0515328d15dafdced3c79f2340fab5a93ae9e2f538721f5035c779358e918004",
-        "app/controllers/UpdateStatusController.php": "0e74de850af37d285c3f3d035ff40b1e83079b5a04254cb81eadfde3ed4d3621",
+        "app/controllers/UpdateStatusController.php": "778b1783ae65432e1ebd6d874c475e49c7ad484aa5d9e68f7b8ac27ec5aa34f3",
         "app/dev_lock.php": "ab53a64f5e183041da51939d85085666e8b063d1218167e330bd23ae6fe81af7",
         "app/frontend_404.php": "28f863441b7a7ca91a6d0b429effc0ebf39f4f1ac19171cdb8963c85dfe2fd6d",
         "app/layout.php": "e19198ed205821b0c26bf291ef41cf64bc0ce4d4689451e4497805ef6d3d3c38",
@@ -164,7 +164,7 @@
         "cfg/helpers/settings_helpers.php": "740e8f73a77a793d4f719c83d043f1fe5b0c02f6005862945ea135a55b842a44",
         "cfg/helpers/shortcode_builder.php": "997285638308498c2d169e206f16b034d553b444faa6964c1d905ab798f3b2ce",
         "cfg/helpers/sidebar_helper.php": "a9e3c75a85167f8ccf214d2b3d5a91f9732d1ebb5b152bddfc4330d75199de6a",
-        "cfg/helpers/site_health.php": "ef55f41400bcb8314af96a619ca382416e8851ba3880375732c9facda6de3734",
+        "cfg/helpers/site_health.php": "40f998143713837c1c930ef0cd9d3833d1e25786ff1f905d643f00dac2b6ce6b",
         "cfg/helpers/success_redirect.php": "5ec62d73bb8f26b3a44bb10e6b411843cb9460caf5fbf8893666fb1a5060d833",
         "cfg/helpers/theme_customizer.php": "7abb863e5127bbe7270a80dea70bf8f0eab6e8b9f1983e4a8a5cddb1d5edea33",
         "cfg/helpers/theme_helper.php": "774aeeb9df3bd2bc314639f98b7ac04b22d9007a593f9b48d86585ccc08c4ab4",
@@ -287,7 +287,7 @@
         "dashboard/admin/settings/dev_lock.php": "c3ac7df7f2fe88a9cf0c2d66550e84139c828242566dd35a47f8b2f4d205b0b0",
         "dashboard/admin/settings/email.php": "7d8d4d58451d60a8a24a90a47dffcc0f240fcfd5da58219e156c682c0272d804",
         "dashboard/admin/settings/email_test.php": "dd77743a4cde0a247ec7e504280c1a7a255ca1c46eb4b21ee8fe5418aac8361a",
-        "dashboard/admin/settings/health.php": "50cd21a6400261ab2abf30cc1fc2d4e2dd4249d1045c10676e538ec7892af98b",
+        "dashboard/admin/settings/health.php": "367493655208e3022f4b629560978768864eb9da47d86866e5d841cc5b32310b",
         "dashboard/admin/settings/index.php": "dbf5ba47ec8a0970dfc9bd54e12def848360f3cc4def67d4f3d36b2ade3c41a5",
         "dashboard/admin/settings/sidebar.php": "0eb880443c9464768f918d4b3eac98e65695d4c9d4c7631beaa36acc71b0ca8d",
         "dashboard/admin/settings/site.php": "e93cc16ba4514ffaeb05211f78240b50779ac1b5b088f87dec5d900005873346",
@@ -357,7 +357,7 @@
         "dashboard/theme/adiwira/part/header.php": "76e50e8915a235d164632b244ba3a8ec7d0709c4c35c854cca74cca593d58174",
         "dashboard/theme/adiwira/part/main.php": "7c1a1f3ba50953d9975b48a01c6e61cfbc7637fa625d283158eb988d02859357",
         "dashboard/theme/adiwira/part/views/home.php": "92796a71682e59d7b2aafd6230ac9f727a23d1aa34755fb06434e8b3dec7d4b2",
-        "dashboard/theme/adiwira/part/views/widgets.php": "8d5be7ccabfb1381296a77ff90210279f8a731d861eda90d29c3cf777d985f74",
+        "dashboard/theme/adiwira/part/views/widgets.php": "51456482ab595a901cc6c7ba104b0cfd8c5ff176c3c1ab196d3a3129419febb2",
         "dashboard/theme/index.php": "63b729bd27edb61a3fb4d332e1c95904bcd1b33a16193266e6c790bd05f89260",
         "plugins/index.php": "e90d7b176ed8388b5a6dd28f3c4ac893e1cf4a6ebcc12d3ed77615acf453e2e1",
         "public/.htaccess": "f5833412373996046986fc788656abf74eb29dd8b8a6527901c2bedd83c53083",
@@ -732,7 +732,7 @@
         "schema/platform/implementation-package-profile.schema.json": "ed49f6ba203cd6419c31d09f7d390a17a14115e2e35ab9bfb3f90877192b6923",
         "schema/platform/portable-archive-manifest-v1.schema.json": "70574ecfba6e4a3c4e990fb9117e6c43e59ffc836c02d95fd713a195d3d20b23",
         "schema/platform/portable-core-record-v1.schema.json": "bd15a2d82619bba09bfe89edc12593555c5ea97e13b89f77e20c6532b9ee3951",
-        "schema/translations.sql": "29b935b5be5d100dfca9edf3ac6b377b2bbd9a6cf7c83bc121300d90bb5341c8",
+        "schema/translations.sql": "b7fb7e73e8080207a2b4ca679969f575e4a58c27e9353b9fcce41b90cf834c6b",
         "tools/build-demo-content.php": "e4fa652393c285c1144ad1a8cd2b8385dfcb2f050b4776055cfaadc2911af5ba",
         "tools/build-package.php": "876b44c7c1c46a4bcc03cb82024da51fc9e6bc9889bf29c2391c2979fdc2fc5c",
         "tools/check-dashboard-i18n.php": "a1a0095f883fa4caf6fd0def06c2d459c44366ca3ad7003bde9ee0c39f961cae",
@@ -742,6 +742,6 @@
         "tools/prune-access-log.php": "d4504706837cad2c5001d887c49d3bc07e4b941c416a3beb0ba1caad789d2e1f",
         "tools/public-cache.php": "be2938a73d78f463a67382d27b83cba7491fe8802d1b6cb1e1b68516dc885202",
         "tools/publish-scheduled.php": "bd0c59590cd79e96c87edeaa9e0def6e9864b5c13fde4049426a7bc357726349",
-        "version.json": "86f7e73d2785759c88725d130d69ac327c548dc1a7527b94e5fe1655f094c02a"
+        "version.json": "b4acf693867bb394cb0428a2d6103d8a094c7dc63f701fd467b7dfe6f062ec64"
     }
 }

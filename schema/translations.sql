@@ -6587,6 +6587,8 @@ INSERT IGNORE INTO `ui_translations` (`scope`, `source`, `value`, `locale`) VALU
 ('default', 'Meets advisory floor', 'Erfüllt die Advisory-Mindestversion', 'de'),
 ('default', 'Update required', 'Pembaruan diperlukan', 'id'),
 ('default', 'Update required', 'Aktualisierung erforderlich', 'de'),
+('default', 'This site runs PHP %1$s. Ask your host to apply the security fixes in PHP %2$s or later. Updating Jyavani alone does not update PHP.', 'Situs ini menggunakan PHP %1$s. Minta pengelola server memasang perbaikan keamanan dari PHP %2$s atau yang lebih baru. Memperbarui Jyavani saja tidak memperbarui PHP.', 'id'),
+('default', 'This site runs PHP %1$s. Ask your host to apply the security fixes in PHP %2$s or later. Updating Jyavani alone does not update PHP.', 'Diese Website nutzt PHP %1$s. Bitten Sie Ihren Hosting-Anbieter, die Sicherheitskorrekturen aus PHP %2$s oder neuer einzuspielen. Ein Jyavani-Update allein aktualisiert PHP nicht.', 'de'),
 ('default', 'Unsupported', 'Tidak didukung', 'id'),
 ('default', 'Unsupported', 'Nicht unterstützt', 'de'),
 ('default', 'Unknown', 'Tidak diketahui', 'id'),
