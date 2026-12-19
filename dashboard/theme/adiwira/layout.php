@@ -289,6 +289,7 @@ window.newNotifToastI18n = <?= json_encode([
     'error' => __('Error'),
     'close' => __('Close notification'),
 ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+window.jyavaniEditorUser = <?= (int)$detailsUserId ?>;
 window.jyavaniEditorI18n = <?= json_encode([
     'editImage' => __('Edit image'),
     'contentImages' => __('Images in this content'),
@@ -307,6 +308,9 @@ window.jyavaniEditorI18n = <?= json_encode([
     'cancel' => __('Cancel'),
     'failedToSave' => __('Failed to save changes.'),
     'invalidResponse' => __('The server returned an invalid response.'),
+    'resumeSave' => __('Not saved. Keep this tab open. Sign in with the same account in another tab, then return here and press Save again.'),
+    'checkAccess' => __('Not saved. Keep this tab open. Check your sign-in and editing access in another tab, then copy your changes into a freshly opened editor.'),
+    'staleForm' => __('Not saved. This form is no longer valid. Open the same editor in a new tab and copy your changes there before saving.'),
     'detailError' => __('Detail error'),
     'failedToLoadContent' => __('Failed to load content.'),
     'failedToLoadModal' => __('Failed to load modal content.'),

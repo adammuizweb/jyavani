@@ -6,8 +6,18 @@
   const forms = new WeakMap();
 
   function notify(type, message) {
-    if (window.NewNotifToast?.show) window.NewNotifToast.show({ type, message });
-    else window.alert(message);
+    if (window.NewNotifToast?.show) return window.NewNotifToast.show({ type, message });
+    window.alert(message);
+  }
+
+  function recoveryMessage(response, data, labels) {
+    // Some editor extensions return a JSON error with HTTP 200 for a stale form.
+    if (response.status === 419 || data?.error === 'Invalid CSRF token' || data?.error === 'CSRF invalid') {
+      return labels.staleForm;
+    }
+    // A masked dashboard response is HTML. Keep specific JSON errors from the save handler.
+    if (response.status === 401 || (response.status === 404 && !data)) return labels.checkAccess;
+    return null;
   }
 
   function coreValues(data) {
@@ -23,6 +33,33 @@
     const events = new AbortController();
     const button = form.querySelector('button[type="submit"]');
     let busy = false;
+    let recoveryNotice = null;
+    let needsSessionCheck = false;
+
+    function showRecovery(message) {
+      recoveryNotice?.querySelector?.('.newnotif-toast__close')?.click();
+      recoveryNotice = notify('error', message);
+    }
+
+    // Only called on the next explicit Save. Never replay a rejected write.
+    async function resumeSession(field, body) {
+      const url = new URL(window.ADMIN_PATH + '/admin/editor_session.php', location.origin);
+      if (url.origin !== location.origin) return false;
+      const response = await fetch(url, {
+        credentials: 'same-origin', mode: 'same-origin', cache: 'no-store', redirect: 'error',
+        signal: events.signal, headers: {
+          'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json',
+          'X-Editor-User': String(window.jyavaniEditorUser)
+        }
+      });
+      if (!response.ok) return false;
+      const session = await response.json().catch(() => null);
+      if (session?.ok !== true || typeof session.csrf_token !== 'string' || !session.csrf_token) return false;
+      if (events.signal.aborted || !form.isConnected || field.form !== form) return false;
+      field.value = session.csrf_token;
+      body.set('csrf_token', session.csrf_token);
+      return true;
+    }
     const dates = [];
     for (const wrapper of form.querySelectorAll('[data-editor-date]')) {
       const manual = wrapper.querySelector('[data-editor-manual]');
@@ -91,13 +128,31 @@
         body.set('ajax', '1');
         if (button) { button.disabled = true; button.textContent = labels.saving; }
         form.setAttribute('aria-busy', 'true');
+        const csrf = form.elements.namedItem('csrf_token');
+        const canResume = csrf instanceof HTMLInputElement && csrf.type === 'hidden' && !csrf.disabled
+          && !form.elements.namedItem('save_nonce') && window.jyavaniEditorUser > 0 && Boolean(window.ADMIN_PATH);
+        if (needsSessionCheck) {
+          const ready = canResume && await resumeSession(csrf, body);
+          if (events.signal.aborted || !form.isConnected || !ownsMode()) return;
+          if (!ready) { showRecovery(labels.checkAccess); return; }
+          needsSessionCheck = false;
+        }
         const response = await fetch(action, {
           method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error', body,
           signal: events.signal, headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' }
         });
         const data = await response.json().catch(() => null);
         if (events.signal.aborted || !form.isConnected) return;
-        if (!response.ok || !(options.success ? options.success(data) : data?.ok === true)) {
+        const succeeded = response.ok && (options.success ? options.success(data) : data?.ok === true);
+        const recovery = !succeeded && recoveryMessage(response, data, labels);
+        if (recovery) {
+          needsSessionCheck = canResume;
+          showRecovery(canResume ? labels.resumeSave : recovery);
+          return;
+        }
+        recoveryNotice?.querySelector?.('.newnotif-toast__close')?.click();
+        recoveryNotice = null;
+        if (!succeeded) {
           const messages = Array.isArray(data?.errors) ? data.errors.join('\n') : '';
           notify('error', messages || data?.error || data?.message || (data ? labels.failedToSave : labels.invalidResponse));
           return;

@@ -1,8 +1,8 @@
 {
     "name": "Jyavani",
-    "version": "2.4.3",
+    "version": "2.4.4",
     "build": "2026-12-19",
-    "generated": "2026-12-19T03:21:41+00:00",
+    "generated": "2026-12-19T08:25:39+00:00",
     "edition": "Phoenix",
     "php_required": "8.1",
     "mysql_required": "5.7",
@@ -17,7 +17,7 @@
         "distribution_id": "org.jyavani.php",
         "implementation_id": "org.jyavani.php.mysql",
         "name": "Jyavani PHP",
-        "version": "2.4.3",
+        "version": "2.4.4",
         "platform_contract": "1.0.0",
         "runtime": {
             "language": "PHP",
@@ -87,10 +87,10 @@
         "distribution_descriptor": "1.0.0",
         "portable_archive": "1.0.0"
     },
-    "total_files": 655,
+    "total_files": 656,
     "files": {
         "LICENSE": "4ba0e25eb85d7e6256fbcc3a86fa4909f8c20864884180bc7c8fbff658006ee2",
-        "VERSION": "e4cf0f13257be2accc4bcb9613548624c13b7f1857229ed43e967fce34171b9a",
+        "VERSION": "9ecc8cb252b269596adeed39e2636ff205ca8235b44a3db8212d03255fd55c0b",
         "app/access_form.php": "e6917831a34ef4fe1c6c7769d45d46b764beeb1af3fcb110bf5580ef07aeb8e2",
         "app/access_settings.php": "7ccddb7099760e6dd004440f59991962753fd1d787a78b32b7b7a0dace80cee9",
         "app/archive_mode.php": "47441777e79db662e07a8ce669535900b1249fa8e5c1ab46c8939966f740c250",
@@ -225,6 +225,7 @@
         "dashboard/admin/categories/index.php": "e2425dc275c26ee7da8d443676c0245c4a78df376a238ee268b4c51d84256c42",
         "dashboard/admin/check_updates_ajax.php": "895211361587015d4b017e96271efc8281a8339dbedf001b6b3849cfb1262d93",
         "dashboard/admin/content/undo_bulk_status.php": "7f9934bc0ae9c2ca665efee8671774ea48c7454b53826d7e05e2c89076ef8dc0",
+        "dashboard/admin/editor_session.php": "f4f4515ad2b0ff3e0332cfebafd47ab354cb62446a41e90e1da340c2901f18e3",
         "dashboard/admin/file/add.php": "91b849df92574433e33ba75d1c9f13a2abdd7ffd124bf15bc4e27e175a7683f5",
         "dashboard/admin/file/delete.php": "7ab64133406ba748f9734477b9eb96c44014369bbd2f174c8c74950746e6b635",
         "dashboard/admin/file/delete_bulk.php": "7fe51650b7f6707dfbf2e2674c7c8e1dc03070cd63a917aa17957dd5246269dd",
@@ -350,7 +351,7 @@
         "dashboard/index.php": "a072de3b5d7a8f3c544b5a4097b49184b658b7380eca324a1e8c22141e24f829",
         "dashboard/logout.php": "7cc432154797bd3bb856d4720801ac55ce5155dd64e27229d75e8dcaf3b9dfb8",
         "dashboard/theme/adiwira/index.php": "4244e304011fec84d65ea37946716642804b3ee20d895d3b4634afc568660183",
-        "dashboard/theme/adiwira/layout.php": "76da5a2d454fe9478c1b79ed6139180b1542ace581a85156eba66ace939b9e4e",
+        "dashboard/theme/adiwira/layout.php": "70aaedcf06b79525f63ea81911add93e4e3f0753e53c7c3c76b779069e1263de",
         "dashboard/theme/adiwira/part/aside.php": "970cb1665e7309cecb4c7776f6523a48273e83d00acac08f3435d94868015435",
         "dashboard/theme/adiwira/part/details.php": "52359452e6d0d434230282d01c2afe32a6592d46eb8f1d863831590cf8bfd7b4",
         "dashboard/theme/adiwira/part/footer.php": "47384709ea04e2ba7e67df5d5bf050a7a8ab2cf7da516ed75621e5267a4d487f",
@@ -512,7 +513,7 @@
         "public/static/js/add/modal-helpers.js": "9687c4aac88a7e3c50c3a7f402d67e84b7d07e1c0ad796d157a4d05d94a90b60",
         "public/static/js/add/thumbnail-handler.js": "3543bf1c4ce4995c324893488134dcd82c5d72e070613d8c4c424b487250dfb4",
         "public/static/js/add/youtube_preview.js": "7f2b3d05aea47050052e52cd70071b7e2189cf8f4593b4770920b7b7246484c9",
-        "public/static/js/edit/ajax_save.js": "e93cbd7ea08766eacd797830401feeb5c54e8f5b70dcdc5a796e94b71f78ddda",
+        "public/static/js/edit/ajax_save.js": "9f1cdd8d3e83046b93a9f35557af16fb94bb9ec6e52f4bcc8fe2ddc18c68dc2d",
         "public/static/js/edit/codemirror.js": "3bbee71df3ff5b93bec0f0e3703d37f44070de158b241b6b71feac8acb96fbd8",
         "public/static/js/edit/editor_mode.js": "708cd3202287a432209c48a050a1bd31741dc174a67fd6dfdb1be66dd47a973a",
         "public/static/js/edit/main-init.js": "1cd155fdd75d415cf255c73dd26e10741dcb1797000cf74e6308faffe8b07b23",
@@ -733,7 +734,7 @@
         "schema/platform/implementation-package-profile.schema.json": "ed49f6ba203cd6419c31d09f7d390a17a14115e2e35ab9bfb3f90877192b6923",
         "schema/platform/portable-archive-manifest-v1.schema.json": "70574ecfba6e4a3c4e990fb9117e6c43e59ffc836c02d95fd713a195d3d20b23",
         "schema/platform/portable-core-record-v1.schema.json": "bd15a2d82619bba09bfe89edc12593555c5ea97e13b89f77e20c6532b9ee3951",
-        "schema/translations.sql": "b7fb7e73e8080207a2b4ca679969f575e4a58c27e9353b9fcce41b90cf834c6b",
+        "schema/translations.sql": "0facdf8b4bd474face1e3256ee14d005a02fd876e96bca43005541912c17be29",
         "tools/build-demo-content.php": "e4fa652393c285c1144ad1a8cd2b8385dfcb2f050b4776055cfaadc2911af5ba",
         "tools/build-package.php": "876b44c7c1c46a4bcc03cb82024da51fc9e6bc9889bf29c2391c2979fdc2fc5c",
         "tools/check-dashboard-i18n.php": "a1a0095f883fa4caf6fd0def06c2d459c44366ca3ad7003bde9ee0c39f961cae",
@@ -743,6 +744,6 @@
         "tools/prune-access-log.php": "d4504706837cad2c5001d887c49d3bc07e4b941c416a3beb0ba1caad789d2e1f",
         "tools/public-cache.php": "be2938a73d78f463a67382d27b83cba7491fe8802d1b6cb1e1b68516dc885202",
         "tools/publish-scheduled.php": "bd0c59590cd79e96c87edeaa9e0def6e9864b5c13fde4049426a7bc357726349",
-        "version.json": "bcf123368f111b2341371b962781971989b661eb2fbb652b8600a072607afa85"
+        "version.json": "8d9bd5d82ac5bb15cdc10cff9e86dff5cd425093a3b5b04234fc26a4bb6f6b74"
     }
 }
