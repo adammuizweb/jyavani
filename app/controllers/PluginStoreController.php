@@ -4,6 +4,7 @@ require_once dirname(__DIR__, 2) . '/cfg/helpers/package_archive.php';
 require_once dirname(__DIR__, 2) . '/cfg/helpers/migration_helper.php';
 require_once dirname(__DIR__, 2) . '/cfg/helpers/update_metadata_http.php';
 require_once dirname(__DIR__, 2) . '/cfg/helpers/extension_compatibility.php';
+require_once dirname(__DIR__, 2) . '/cfg/helpers/extension_release_manifest.php';
 
 class PluginStoreController
 {
@@ -61,8 +62,8 @@ class PluginStoreController
             if (preg_match('/\A[a-zA-Z0-9_-]{1,100}\z/', $name) !== 1 || isset($seen[$name])
                 || $title === '' || strlen($title) > 1020 || $version === '' || strlen($version) > 50) return null;
             $seen[$name] = true;
-            $icon = self::validatedStoreUrl((string)($plugin['icon'] ?? ''), '/plugin-store/static/' . rawurlencode($name) . '/');
-            $pluginUri = self::validatedPublicUrl((string)($plugin['plugin_uri'] ?? ''));
+            $icon = extension_store_artwork_url('plugin', $name, (string)($plugin['icon'] ?? ''));
+            $pluginUri = extension_store_plugin_link(self::validatedPublicUrl((string)($plugin['plugin_uri'] ?? '')));
             $technology = self::technologyMetadata($plugin);
             if ($technology === false) return null;
             $parsed = [
@@ -172,7 +173,7 @@ class PluginStoreController
         $remainingEligible = 0;
         foreach ($plugins as $manifest) {
             if (($manifest['store'] ?? null)
-                || str_starts_with((string)($manifest['plugin_uri'] ?? ''), 'https://jyavani.org/plugin/')) {
+                || extension_release_manifest_official_plugin_uri((string)($manifest['plugin_uri'] ?? ''))) {
                 $remainingEligible++;
             }
         }
@@ -181,12 +182,12 @@ class PluginStoreController
             $store = $manifest['store'] ?? null;
             // Store packages published before manifest metadata existed can still
             // discover their first update from the official Jyavani store.
-            if (!$store && str_starts_with((string)($manifest['plugin_uri'] ?? ''), 'https://jyavani.org/plugin/')) {
-                $store = ['url' => 'https://jyavani.org/plugin-store'];
+            if (!$store && extension_release_manifest_official_plugin_uri((string)($manifest['plugin_uri'] ?? ''))) {
+                $store = ['url' => self::STORE_URL];
             }
             if (!$store) continue;
             $eligible[$name] = true;
-            $storeUrl = rtrim($store['url'] ?? 'https://jyavani.org/plugin-store/', '/');
+            $storeUrl = extension_store_base_url('plugin', $store['url'] ?? self::STORE_URL);
             $currentVersion = $manifest['version'] ?? '0.0.0';
 
             $itemDeadline = self::itemDeadline($deadline, $remainingEligible);
@@ -416,7 +417,7 @@ class PluginStoreController
             if ($progressToken !== '') self::writeProgress($progressToken, 0, $error, true, $error);
             return ['success' => false, 'error' => $error];
         }
-        $storeUrl = rtrim((string)($update['store_url'] ?? self::STORE_URL), '/');
+        $storeUrl = extension_store_base_url('plugin', (string)($update['store_url'] ?? self::STORE_URL));
         $authoritative = self::fetchVersionInfo($storeUrl . '/' . rawurlencode($name) . '/version.json');
         $authoritativeChecksum = strtolower((string)($authoritative['checksum'] ?? ''));
         $metadataErrors = is_array($authoritative) && function_exists('plugin_package_requirement_errors')

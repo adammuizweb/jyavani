@@ -43,13 +43,46 @@ function extension_release_manifest_url(string $type, string $slug, string $vers
 
 function extension_release_manifest_canonical_store(string $type, string $url): bool
 {
-    $expected = $type === 'plugin'
-        ? 'https://jyavani.org/plugin-store'
-        : ($type === 'theme' ? 'https://jyavani.org/theme-store' : '');
+    if (!in_array($type, ['plugin', 'theme'], true)) return false;
+    $path = '/' . $type . '-store';
     $url = trim($url);
-    // Historical plugin metadata identifies the package only. Fetch from the canonical host.
-    if ($type === 'plugin' && in_array($url, ['https://jyavani.com/plugin-store', 'https://jyavani.com/plugin-store/'], true)) return true;
-    return $expected !== '' && ($url === $expected || $url === $expected . '/');
+    foreach (['https://jyavani.org', 'https://jyavani.com'] as $origin) {
+        if ($url === $origin . $path || $url === $origin . $path . '/') return true;
+    }
+    return false;
+}
+
+/** Historical manifests identify a Store, but never select its old host for network requests. */
+function extension_store_base_url(string $type, string $url): string
+{
+    return extension_release_manifest_canonical_store($type, $url)
+        ? 'https://jyavani.org/' . $type . '-store'
+        : rtrim($url, '/');
+}
+
+/** Normalize only public artwork. Package downloads keep their own origin checks. */
+function extension_store_artwork_url(string $type, string $name, string $url): string
+{
+    if (!preg_match('~\Ahttps://jyavani\.(?:org|com)(/[^?#\s\\\\]+)(\?[^#\s\\\\]*)?\z~iD', $url, $parts)) return '';
+    $path = $parts[1];
+    if ($type === 'plugin') {
+        $prefix = '/plugin-store/static/' . rawurlencode($name) . '/';
+        if (!str_starts_with($path, $prefix)) return '';
+        $file = rawurldecode(substr($path, strlen($prefix)));
+        if (!preg_match('~\A[^/\\\\\x00-\x1f]+\.(?:png|jpe?g|gif|webp|avif|svg|ico)\z~iD', $file)) return '';
+        $path = $prefix . rawurlencode($file);
+    } elseif ($type !== 'theme' || ($path !== '/theme-store/screenshot/' . rawurlencode($name) . '/'
+        && !preg_match('~\A/theme-store/preview/[0-9]+/[a-f0-9]{16}/\z~D', $path))) {
+        return '';
+    }
+    return 'https://jyavani.org' . $path . ($parts[2] ?? '');
+}
+
+function extension_store_plugin_link(string $url): string
+{
+    return extension_release_manifest_official_plugin_uri($url)
+        ? 'https://jyavani.org' . parse_url(trim($url), PHP_URL_PATH)
+        : $url;
 }
 
 function extension_release_manifest_official_plugin_uri(string $url): bool

@@ -336,14 +336,14 @@ $buildUrl = function(array $overrides = []) use ($base): string {
       $version = $p['version'] ?? '—';
       $author = $p['author'] ?? '';
       $authorUri = $p['author_uri'] ?? '';
-      $pluginUri = $p['plugin_uri'] ?? '';
+      $pluginUri = extension_store_plugin_link((string)($p['plugin_uri'] ?? ''));
       $isActive = isset($activePlugins[$name]);
       $requirementDiagnostic = $requirementDiagnostics[$name] ?? '';
       $hasUpdate = isset($availableUpdates[$name]);
       $updateInfo = $hasUpdate ? $availableUpdates[$name] : null;
       $updateActionable = !$hasUpdate || (($updateInfo['actionable'] ?? false) === true);
       $updateCompatible = !$hasUpdate || (($updateInfo['compatible'] ?? true) === true);
-      $hasStore = !empty($p['store']) || str_starts_with((string)($p['plugin_uri'] ?? ''), 'https://jyavani.org/plugin/');
+      $hasStore = !empty($p['store']) || extension_release_manifest_official_plugin_uri($pluginUri);
     ?>
     <?php
       $iconRaw = $p['icon'] ?? '';

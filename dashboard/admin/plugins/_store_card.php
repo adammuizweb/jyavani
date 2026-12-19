@@ -10,6 +10,7 @@ function plugin_store_card_html(array $plugin, array $installedPlugins, string $
     $installedVersion = is_array($installed) ? (string)($installed['version'] ?? '') : '';
     $hasUpdate = is_array($installed) && $installedVersion !== '' && version_compare($version, $installedVersion, '>');
     $icon = (string)($plugin['icon'] ?? '');
+    if ($icon !== '' && $version !== '' && !str_contains($icon, '?')) $icon .= '?v=' . rawurlencode($version);
     $firstLetter = mb_strtoupper(mb_substr($title, 0, 1));
     $colors = ['#6366f1','#ec4899','#14b8a6','#f97316','#8b5cf6','#ef4444','#06b6d4','#84cc16','#d946ef','#0ea5e9'];
     $color = $colors[abs(crc32($name)) % count($colors)];
@@ -18,10 +19,9 @@ function plugin_store_card_html(array $plugin, array $installedPlugins, string $
     <article class="plugin-card" data-plugin="<?= h($name) ?>">
       <div class="plugin-card-head">
         <?php if ($icon !== ''): ?>
-          <img class="plugin-icon" src="<?= h($icon) ?>" alt="" loading="lazy" width="48" height="48">
-        <?php else: ?>
-          <span class="plugin-icon-placeholder" style="background:<?= h($color) ?>"><?= h($firstLetter) ?></span>
+          <img class="plugin-icon" src="<?= h($icon) ?>" alt="" loading="lazy" width="48" height="48" data-store-artwork>
         <?php endif; ?>
+        <span class="plugin-icon-placeholder" aria-hidden="true" style="background:<?= h($color) ?>"><?= h($firstLetter) ?></span>
         <div>
           <div class="plugin-card-title"><?= h($title) ?></div>
           <div class="plugin-card-meta">

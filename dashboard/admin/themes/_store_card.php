@@ -49,8 +49,8 @@ function theme_store_card_html(array $theme, array $installedThemes, string $bas
     ?>
     <article class="theme-card" data-theme="<?= h($name) ?>">
       <div class="theme-card-shot">
-        <?php if ($screenshot !== ''): ?><img src="<?= h($screenshot) ?>" alt="<?= h($title) ?>" loading="lazy">
-        <?php else: ?><span class="theme-card-placeholder"><?= h(mb_strtoupper(mb_substr($title, 0, 1))) ?></span><?php endif; ?>
+        <?php if ($screenshot !== ''): ?><img src="<?= h($screenshot) ?>" alt="<?= h($title) ?>" loading="lazy" data-store-artwork><?php endif; ?>
+        <span class="theme-card-placeholder" aria-hidden="true"><?= h(mb_strtoupper(mb_substr($title, 0, 1))) ?></span>
       </div>
       <div class="theme-card-body">
         <div class="theme-card-title"><?= h($title) ?></div>

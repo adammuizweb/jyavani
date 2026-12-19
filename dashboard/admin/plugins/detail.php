@@ -85,12 +85,12 @@ $allPassed = !empty($checks) && count(array_filter($checks, fn($c) => $c['passed
     <h3 class="card-title"><?=_e('Store Information')?></h3>
     <table class="info-table">
       <?php
-        $storeDisplayUrl = $manifest['plugin_uri'] ?? $manifest['homepage'] ?? '';
+        $storeDisplayUrl = extension_store_plugin_link((string)($manifest['plugin_uri'] ?? $manifest['homepage'] ?? ''));
         if ($storeDisplayUrl === '' && !empty($storeInfo['slug'])) {
             $storeDisplayUrl = 'https://jyavani.org/plugin/' . $storeInfo['slug'] . '/';
         }
         if ($storeDisplayUrl === '') {
-            $storeDisplayUrl = rtrim($storeInfo['url'] ?? '', '/');
+            $storeDisplayUrl = extension_store_base_url('plugin', $storeInfo['url'] ?? '');
         }
       ?>
       <tr><th><?=_e('Store URL')?></th><td><a href="<?= h($storeDisplayUrl) ?>" target="_blank" rel="noopener"><?= h(rtrim($storeDisplayUrl, '/')) ?></a></td></tr>

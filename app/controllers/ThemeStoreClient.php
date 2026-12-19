@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 2) . '/cfg/helpers/package_archive.php';
 require_once dirname(__DIR__, 2) . '/cfg/helpers/update_metadata_http.php';
 require_once dirname(__DIR__, 2) . '/cfg/helpers/extension_compatibility.php';
+require_once dirname(__DIR__, 2) . '/cfg/helpers/extension_release_manifest.php';
 
 class ThemeStoreClient
 {
@@ -57,7 +58,7 @@ class ThemeStoreClient
             if (preg_match('/\A[a-zA-Z0-9_-]{1,100}\z/', $name) !== 1 || isset($seen[$name])
                 || $title === '' || strlen($title) > 1020 || $version === '' || strlen($version) > 50) return null;
             $seen[$name] = true;
-            $screenshot = self::validatedThemeAssetUrl((string)($theme['screenshot'] ?? ''), $name);
+            $screenshot = extension_store_artwork_url('theme', $name, (string)($theme['screenshot'] ?? ''));
             $homepage = self::validatedPublicUrl((string)($theme['homepage'] ?? ''));
             $technology = self::technologyMetadata($theme);
             if ($technology === false) return null;
@@ -103,13 +104,6 @@ class ThemeStoreClient
         $data['checksum'] = strtolower((string)$data['checksum']);
         if ($technology !== []) $data['technology'] = $technology;
         return $data;
-    }
-
-    private static function validatedThemeAssetUrl(string $url, string $name): string
-    {
-        if ($url === '') return '';
-        $preview = self::validatedStoreUrl($url, '/theme-store/preview/');
-        return $preview !== '' ? $preview : self::validatedStoreUrl($url, '/theme-store/screenshot/' . rawurlencode($name) . '/');
     }
 
     private static function validatedStoreUrl(string $url, string $pathPrefix): string
@@ -173,7 +167,7 @@ class ThemeStoreClient
             $store = $manifest['store'] ?? null;
             if (!$store) continue;
             $eligible[$folder] = true;
-            $storeUrl = rtrim($store['url'] ?? self::STORE_BASE, '/');
+            $storeUrl = extension_store_base_url('theme', $store['url'] ?? self::STORE_BASE);
             $storeSlug = $store['slug'] ?? $folder;
             $currentVersion = $manifest['version'] ?? '0.0.0';
 
@@ -426,7 +420,7 @@ class ThemeStoreClient
                 return $fail(__('Installed theme version changed. Run "Check for Updates" again.'));
             }
             $store = is_array($oldManifest['store'] ?? null) ? $oldManifest['store'] : [];
-            $storeUrl = rtrim((string)($store['url'] ?? self::STORE_BASE), '/');
+            $storeUrl = extension_store_base_url('theme', (string)($store['url'] ?? self::STORE_BASE));
             $storeSlug = (string)($store['slug'] ?? $folderName);
             $authoritative = self::fetchVersionInfo($storeUrl . '/' . $storeSlug . '/version.json');
             $authoritativeChecksum = strtolower((string)($authoritative['checksum'] ?? ''));

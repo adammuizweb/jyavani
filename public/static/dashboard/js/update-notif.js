@@ -24,6 +24,7 @@ function showCriticalAdvisory(advisory) {
   var title = document.getElementById('critical-update-title');
   var message = document.getElementById('critical-update-message');
   var version = document.getElementById('critical-update-version');
+  var review = document.getElementById('critical-update-action');
   var details = document.getElementById('critical-update-details');
   var dismiss = document.getElementById('critical-update-dismiss');
   if (!modal || !title || !message || !version || !dismiss) return;
@@ -39,10 +40,12 @@ function showCriticalAdvisory(advisory) {
       details.style.display = 'none';
     }
   }
-  dismiss.onclick = function() {
+  function acknowledge() {
     try { localStorage.setItem(storageKey, '1'); } catch (_) {}
     modal.style.display = 'none';
-  };
+  }
+  dismiss.onclick = acknowledge;
+  if (review) review.onclick = acknowledge;
   modal.style.display = 'flex';
 }
 
