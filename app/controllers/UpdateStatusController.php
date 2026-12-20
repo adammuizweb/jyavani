@@ -151,6 +151,7 @@ final class UpdateStatusController
             ];
         }
         $themes = [];
+        unset($themeUpdates['default']);
         foreach ($themeUpdates as $folder => $info) {
             if (!is_array($info) || ($info['actionable'] ?? true) !== true) continue;
             $themes[] = [
@@ -468,6 +469,9 @@ final class UpdateStatusController
 
     private static function withSummary(array $snapshot): array
     {
+        if (is_array($snapshot['components']['themes']['updates'] ?? null)) {
+            unset($snapshot['components']['themes']['updates']['default']);
+        }
         $core = $snapshot['components']['core'] ?? [];
         $plugins = $snapshot['components']['plugins']['updates'] ?? [];
         $themes = $snapshot['components']['themes']['updates'] ?? [];
@@ -523,7 +527,9 @@ final class UpdateStatusController
         if (!is_array($data) || ($data['schema'] ?? null) !== self::SCHEMA || !is_array($data['components'] ?? null)) {
             return self::emptySnapshot();
         }
-        return array_replace_recursive(self::emptySnapshot(), $data);
+        $snapshot = array_replace_recursive(self::emptySnapshot(), $data);
+        // Older snapshots may still advertise the Core-managed theme.
+        return isset($snapshot['components']['themes']['updates']['default']) ? self::withSummary($snapshot) : $snapshot;
     }
 
     private static function writeSnapshot(array $snapshot): void

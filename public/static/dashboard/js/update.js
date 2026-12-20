@@ -118,7 +118,7 @@ window.createUpdateProcessUI = function(options) {
         var done = document.createElement('button');
         done.type = 'button';
         done.className = 'btn btn-primary update-process-done';
-        done.textContent = text('done', 'Done');
+        done.textContent = outcome === 'failed' ? text('failedAction', text('done', 'Done')) : text('done', 'Done');
         done.addEventListener('click', function() {
             setBackgroundInert(false);
             if (typeof options.onDone === 'function') options.onDone(outcome);

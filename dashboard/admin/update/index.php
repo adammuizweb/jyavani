@@ -320,6 +320,7 @@ window.CMS_UPDATE_CONFIG = <?= json_encode([
         'cancelling' => __('Cancelling...'),
         'finishing' => __('Finishing process...'),
         'done' => __('Done'),
+        'failedAction' => __('Reload'),
         'timeout' => __('The update is taking longer than expected. Waiting for a confirmed result.'),
         'invalidResponse' => __('The update server returned an invalid response.'),
         'requestFailed' => __('The update request failed.'),

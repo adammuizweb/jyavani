@@ -5436,6 +5436,7 @@ html.theme-dark .adam-modal .adam-button:hover { box-shadow: 0 8px 24px rgba(0,0
 .theme-preflight-choice { display: flex; gap: 8px; align-items: flex-start; margin-top: 9px; cursor: pointer; }
 .theme-preflight-choice.is-destructive { color: #b91c1c; font-weight: 700; }
 .theme-preflight-actions { justify-content: flex-end; margin-top: 18px; }
+.theme-preflight-actions .tm-install:disabled { background: #e2e8f0; color: #475569; border-color: #cbd5e1; box-shadow: none; cursor: not-allowed; transform: none; }
 
 /* lucide icon base */
 .adam-svg-icon{

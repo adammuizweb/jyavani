@@ -44,6 +44,7 @@ $providers = [
     'themes' => static function (PDO $pdo) use (&$calls): array {
         $calls['themes']++;
         return ['state' => 'ok', 'errors' => [], 'updates' => [
+            'default' => ['current_version' => '1.7.1', 'new_version' => '1.7.2'],
             'sample-theme' => ['current_version' => '2.0.0', 'new_version' => '2.1.0'],
         ]];
     },
@@ -231,6 +232,8 @@ try {
         && update_metadata_redirect_url('https://[::1]/store/version.json', '/next.json') === 'https://[::1]/next.json',
         'the no-cURL redirect resolver preserves query-only targets and IPv6 origins');
 
+    $check(!isset($snapshot['components']['themes']['updates']['default'])
+        && isset($snapshot['components']['themes']['updates']['sample-theme']), 'Core manages default while other themes remain independent');
     $payload = UpdateStatusController::publicPayload($snapshot);
     $serializedPayload = json_encode($payload, JSON_UNESCAPED_SLASHES);
     $check($payload['total'] === 2 && $payload['cms']['has_update'] === false

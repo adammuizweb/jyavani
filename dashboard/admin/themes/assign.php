@@ -1566,10 +1566,14 @@ window.ADIWIRA.scriptBase = <?= json_encode($scriptBase, JSON_HEX_TAG|JSON_HEX_A
               var choiceLabel = document.createElement('label');
               choiceLabel.className = 'theme-preflight-choice' + (choice.destructive ? ' is-destructive' : '');
               var radio = document.createElement('input');
-              radio.type = 'radio';
+              radio.type = issue.choices.length === 1 ? 'checkbox' : 'radio';
               radio.name = 'theme-preflight-' + issue.id;
               radio.value = choice.id;
-              radio.addEventListener('change', function(){ selected[issue.id] = choice.id; });
+              radio.addEventListener('change', function(){
+                if (radio.checked) selected[issue.id] = choice.id;
+                else delete selected[issue.id];
+                syncProceed();
+              });
               choiceLabel.appendChild(radio);
               choiceLabel.appendChild(document.createTextNode(choice.label));
               card.appendChild(choiceLabel);
@@ -1587,18 +1591,22 @@ window.ADIWIRA.scriptBase = <?= json_encode($scriptBase, JSON_HEX_TAG|JSON_HEX_A
         var proceed = document.createElement('button');
         proceed.type = 'button';
         proceed.className = 'tm-install';
+        function syncProceed(){
+          proceed.disabled = (issues || []).some(function(issue){
+            return issue.blocking && !issue.resolved && !selected[issue.id];
+          });
+        }
+        syncProceed();
         proceed.textContent = <?= json_encode(__('Continue')) ?>;
         cancel.addEventListener('click', function(){ overlayEl.remove(); resolve(null); });
         proceed.addEventListener('click', function(){
           var decisions = Object.assign({}, retained);
-          var missing = false;
+          if (proceed.disabled) return;
           (issues || []).forEach(function(issue){
-            if (issue.blocking && !issue.resolved && !selected[issue.id]) missing = true;
             if (selected[issue.id]) {
               decisions[issue.id] = {choice: selected[issue.id], state_token: issue.state_token || ''};
             }
           });
-          if (missing) return;
           overlayEl.remove();
           resolve(decisions);
         });

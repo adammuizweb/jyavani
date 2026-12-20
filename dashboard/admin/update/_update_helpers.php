@@ -531,20 +531,12 @@ function _apply_cms_update_from_zip(string $zipPath, array $remoteManifest, stri
 
     foreach ($changed + $obsolete + [$manifestLogicalPath => $manifestPath] as $filename => $targetPath) {
         _cms_update_checkpoint($progressToken, $zip);
-        if (file_exists($targetPath)) {
-            if (!is_file($targetPath) || is_link($targetPath)
-                || (isset($obsolete[$filename]) ? !is_writable(dirname($targetPath)) : !_cms_atomic_replace_ready($targetPath))) {
-                $writeErrors[] = $filename;
-            }
-            continue;
-        }
-        $writePath = dirname($targetPath);
-        while (!is_dir($writePath) && dirname($writePath) !== $writePath) $writePath = dirname($writePath);
-        if (!is_writable($writePath)) $writeErrors[] = $filename;
+        $issue = _cms_write_issue($filename, $targetPath, isset($obsolete[$filename]));
+        if ($issue !== null) $writeErrors[] = $issue;
     }
     if ($writeErrors) {
         $zip->close();
-        return _cms_update_failure($progressToken, __('Update cannot write:') . ' ' . implode(', ', array_slice($writeErrors, 0, 5)));
+        return _cms_update_failure($progressToken, $writeErrors[0]);
     }
 
     $backupDir = _cms_new_backup_dir($projectRoot);
@@ -706,6 +698,39 @@ function _apply_cms_update_from_zip(string $zipPath, array $remoteManifest, stri
     return ['success' => true, 'message' => $msg];
 }
 
+// Report logical paths only, including the existing ancestor needed for new directories.
+function _cms_write_issue(string $name, string $path, bool $remove = false): ?string {
+    $parent = dirname($path);
+    $label = dirname($name);
+    while (!is_dir($parent) && dirname($parent) !== $parent) {
+        $parent = dirname($parent);
+        $label = dirname($label);
+    }
+    if (!is_writable($parent) || (DIRECTORY_SEPARATOR === '/' && !is_executable($parent))) {
+        return sprintf(__('PHP cannot write to directory %s (needed for %s).'), $label === '.' ? './' : $label . '/', $name);
+    }
+    if (is_link($path) || (file_exists($path) && (!is_file($path) || (!$remove && !_cms_atomic_replace_ready($path))))) {
+        return sprintf(__('Cannot replace %s in %s. Check directory permissions and file group.'), $name, dirname($name) . '/');
+    }
+    return null;
+}
+
+function _cms_preflight(string $root, array $files, string $token): ?string {
+    $preserve = _get_preserve_patterns();
+    $required = ['VERSION' => null, 'version.json' => null, 'tools/cms-manifest.json' => null];
+    $count = 0;
+    foreach ($required + $files as $name => $hash) {
+        if ($count++ % 32 === 0) _cms_update_checkpoint($token);
+        if (!is_string($name) || (!array_key_exists($name, $required) && _cms_is_preserved($name, $preserve))) continue;
+        $path = _cms_target_path($name, $root);
+        if ($path === null) return __('Unsafe update target:') . ' ' . $name;
+        if (is_string($hash) && is_file($path) && hash_equals($hash, (string)@hash_file('sha256', $path))) continue;
+        $issue = _cms_write_issue($name, $path);
+        if ($issue !== null) return $issue;
+    }
+    return null;
+}
+
 // --- Helper: remote download + apply ---
 function _apply_cms_update(array $remoteManifest, string $baseUrl, string $currentVer, string $progressToken = ''): array {
     $projectRoot = dirname(DASH_PATH);
@@ -715,6 +740,9 @@ function _apply_cms_update(array $remoteManifest, string $baseUrl, string $curre
             throw new RuntimeException(__('Core update source is not official.'));
         }
         $remoteManifest = UpdateStatusController::validateOfficialCoreMetadata($remoteManifest);
+        $files = $remoteManifest['files'] ?? [];
+        $issue = _cms_preflight($projectRoot, is_array($files) ? $files : [], $progressToken);
+        if ($issue !== null) return _cms_update_failure($progressToken, $issue);
         $downloadUrl = $remoteManifest['download_url'];
 
         if ($progressToken !== '') _cms_write_progress($progressToken, 0, __('Downloading update package…'), false, null, 'download', true);

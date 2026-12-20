@@ -142,6 +142,8 @@ class ThemeStoreClient
             $baselineGeneration = (string)($transient['generation'] ?? '');
             $baselineUpdates = is_array($transient['updates'] ?? null) ? $transient['updates'] : [];
             $baselineInstalledVersions = is_array($transient['installed_versions'] ?? null) ? $transient['installed_versions'] : [];
+            // Core ships and replaces the bundled default theme.
+            unset($themes['default']);
             $baselinePhysical = [];
             foreach (array_keys($themes) as $folder) {
                 try {
@@ -324,6 +326,7 @@ class ThemeStoreClient
 
     public static function refreshCompatibility(array $updates): array
     {
+        unset($updates['default']);
         foreach ($updates as &$update) {
             if (!is_array($update)) continue;
             $metadata = [];

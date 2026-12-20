@@ -566,8 +566,20 @@ pre{background:#1e293b;color:#e2e8f0;padding:16px;border-radius:8px;font-size:.7
 
 // ---------- build body ----------
 if ($step === 1) {
+    // Keep manual deployments possible. Never widen code permissions from a web request.
+    $blocked = [];
+    foreach (['./' => $projectRoot, 'tools/' => $projectRoot . '/tools', 'cfg/' => $cfgDir,
+              'app/' => $projectRoot . '/app', 'dashboard/' => $projectRoot . '/dashboard',
+              'schema/' => $schemaDir, 'public/' => $publicDir] as $label => $dir) {
+        if ($label === 'tools/' && !file_exists($dir) && !is_link($dir)) continue;
+        if (is_link($dir) || !is_dir($dir) || !is_writable($dir) || (DIRECTORY_SEPARATOR === '/' && !is_executable($dir))) {
+            $blocked[] = $label;
+        }
+    }
     $s = '<div class="steps"><span class="on"></span><span></span><span></span></div>'
         . ($error ? '<div class="alert">' . h($error) . '</div>' : '')
+        . ($blocked ? '<div class="alert">Pembaruan dari dashboard memerlukan akses tulis PHP ke direktori berikut. '
+            . h(implode(', ', $blocked)) . ' (./ berarti folder utama CMS). Periksa grup dan izin direktori di server sebelum mengaktifkan pembaruan.</div>' : '')
         . '<p style="margin-bottom:16px;font-size:.875rem;color:#475569;">Masukkan detail database MySQL/MariaDB.</p>'
         . '<form method="post"><input type="hidden" name="_step" value="1">'
         . input('DB_HOST','Host','text','localhost','Server database')

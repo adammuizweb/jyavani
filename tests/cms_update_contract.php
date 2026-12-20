@@ -78,6 +78,25 @@ $check = static function (bool $condition, string $message) use (&$failures): vo
     if (!$condition) $failures[] = $message;
 };
 
+if (DIRECTORY_SEPARATOR === '/') {
+    foreach ([$projectRoot => './', $projectRoot . '/tools' => 'tools/'] as $directory => $expected) {
+        $mode = fileperms($directory) & 07777;
+        try {
+            chmod($directory, 0555);
+            clearstatcache();
+            if (!is_writable($directory)) {
+                $issue = _cms_preflight($projectRoot, [], '');
+                $check(str_contains((string)$issue, 'directory ' . $expected . ' '),
+                    'preflight identifies blocked directory ' . $expected . ' before download');
+            }
+        } finally {
+            chmod($directory, $mode);
+            clearstatcache();
+        }
+    }
+    $check(_cms_preflight($projectRoot, [], '') === null, 'preflight passes after restoring permissions');
+}
+
 $updatePageSource = (string)file_get_contents($sourceRoot . '/dashboard/admin/update/index.php');
 $updateActionsSource = (string)file_get_contents($sourceRoot . '/dashboard/admin/update/_update_actions.php');
 $updateStatusSource = (string)file_get_contents($sourceRoot . '/app/controllers/UpdateStatusController.php');
