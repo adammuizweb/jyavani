@@ -25,7 +25,12 @@ try {
             $queue->run($argv[2]);
             $store->sweep();
         }
-        else $queue->schedule($cmd==='stop'?'clear':$cmd);
+        else {
+            $action = $cmd === 'stop' ? 'clear' : $cmd;
+            $before = audit_cache_state($store, $action);
+            $queue->schedule($action);
+            audit_cache_published($pdo, null, $store, $action, $before);
+        }
     }
     $job = $store->json('queue');
     echo json_encode(['enabled'=>$store->json('config')['enabled']??false,'usage'=>$store->json('usage'),

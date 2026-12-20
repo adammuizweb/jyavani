@@ -107,6 +107,8 @@ try {
         ['parent_id' => $parentId]
     );
     $undoItems = [['id' => $id, 'audit_id' => $auditId, 'parent_id' => $parentId]];
+    audit_mutation($pdo, $uid, 'category', 'trashed', $id, 'admin.categories.delete',
+        ['is_deleted' => false], ['is_deleted' => true], null, $auditId);
     $pdo->commit();
 
     try {

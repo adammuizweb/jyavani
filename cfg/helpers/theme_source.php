@@ -569,6 +569,11 @@ final class ThemeSourceService
             $this->releasePrivateLock($privateLock);
             if ($coreLocks !== []) theme_operation_release($coreLocks);
         }
+        if ($committed && function_exists('audit_published')) {
+            audit_published($this->pdo, fn() => audit_mutation($this->pdo, $actorId, 'theme_source',
+                $revisionToRestore === null ? 'updated' : 'restored', $fileId, 'admin.themes.source',
+                ['source' => false], ['source' => true]));
+        }
         if ($committed && is_array($event) && function_exists('do_action_isolated')) {
             foreach (do_action_isolated('theme_source_changed', $event, $this->pdo) as $hookError) {
                 error_log('[theme_source_changed] ' . $hookError['message']);

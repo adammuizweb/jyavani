@@ -92,9 +92,12 @@ $performUndo = static function () use ($pdo, $uid, $resource, $config, $items, $
         $restore = $pdo->prepare("UPDATE categories SET is_deleted = 0, deleted_at = NULL, updated_at = NOW() WHERE id IN ($in) AND is_deleted = 1");
         $restore->execute($ids);
         if ($restore->rowCount() !== count($ids)) throw new RuntimeException('Category Undo selection changed.');
+        $operationId = audit_log_operation_id();
         foreach ($ids as $id) {
             do_action('admin_category_before_restore_commit', $id, $pdo);
-            adiwira_bin_record_audit($pdo, $resource, $id, $uid, 'category.trash_undone', ['undo' => true]);
+            $securityId = adiwira_bin_record_audit($pdo, $resource, $id, $uid, 'category.trash_undone', ['undo' => true]);
+            audit_mutation($pdo, $uid, 'category', 'trash_undone', $id, 'admin.bin.undo',
+                ['is_deleted' => true], ['is_deleted' => false], $operationId, $securityId);
         }
     } else {
         $in = implode(',', array_fill(0, count($ids), '?'));
@@ -145,7 +148,10 @@ $performUndo = static function () use ($pdo, $uid, $resource, $config, $items, $
         $operationId = audit_log_operation_id();
         foreach ($ids as $id) {
             $undoAuditId = adiwira_bin_record_audit($pdo, $resource, $id, $uid, $resource . '.trash_undone', ['undo' => true]);
-            if ($resource === 'article' || $resource === 'page') {
+            if ($resource === 'theme') {
+                audit_mutation($pdo, $uid, 'theme_content', 'trash_undone', $id, 'admin.bin.undo',
+                    ['is_deleted' => true], ['is_deleted' => false], $operationId, $undoAuditId);
+            } elseif ($resource === 'article' || $resource === 'page') {
                 audit_log_content_event(
                     $pdo,
                     $resource,

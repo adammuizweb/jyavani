@@ -45,6 +45,13 @@ if (!is_array($files) || $files === []) {
 
 try {
     $deleted = shortcode_layout_delete_files($pdo, $layoutScope, $files);
+    audit_published($pdo, static function () use ($pdo, $uid, $layoutScope, $files): void {
+        $operation = audit_log_operation_id();
+        foreach (array_unique($files) as $file) {
+            audit_mutation($pdo, $uid, 'layout', 'deleted', "$layoutScope:$file", 'admin.shortcodes.bulk_layout',
+                ['exists' => true], ['exists' => false], $operation);
+        }
+    });
     adiwira_redirect_with_flash($returnTo, 'success', sprintf(__('%d layout(s) removed to recoverable quarantine outside the public web root.'), $deleted));
 } catch (ShortcodeLayoutManagerException|ShortcodeCollectionLayoutLockException $error) {
     adiwira_redirect_with_flash($returnTo, 'error', $error->getMessage());

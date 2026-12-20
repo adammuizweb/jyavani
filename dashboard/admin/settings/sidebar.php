@@ -91,19 +91,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!$errors) {
-        $ok1 = settings_set($pdo, 'sidebar_enabled', $enabled, 1);
-        $ok2 = settings_set($pdo, 'sidebar_position', $position, 1);
-        if (!($ok1 && $ok2)) {
+        try {
+            $pdo->beginTransaction();
+            $before = audit_settings_snapshot($pdo, 'sidebar');
+            $encoded = !empty($new_overrides) ? json_encode($new_overrides, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) : '';
+            if (!settings_set($pdo, 'sidebar_enabled', $enabled, 1)
+                || !settings_set($pdo, 'sidebar_position', $position, 1)
+                || !settings_set($pdo, 'sidebar_controller_overrides', $encoded, 1)) {
+                throw new RuntimeException('Sidebar write failed.');
+            }
+            audit_editor_change($pdo, $uid, 'sidebar', 'settings', $before, audit_settings_snapshot($pdo, 'sidebar'));
+            if (!$pdo->commit()) throw new RuntimeException('Sidebar commit failed.');
+        } catch (Throwable $error) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            unset($GLOBALS['__jy_settings_autoload_cache']);
             $errors[] = __('Failed to save global settings.');
-        }
-    }
-
-    if (!$errors) {
-        $encoded = !empty($new_overrides) ? json_encode($new_overrides, JSON_UNESCAPED_UNICODE) : '';
-        $ok3 = settings_set($pdo, 'sidebar_controller_overrides', $encoded, 1);
-
-        if ($ok3 === false) {
-            $errors[] = __('Failed to save per-controller override.');
         }
     }
 

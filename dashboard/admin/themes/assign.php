@@ -237,11 +237,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 $folder = trim((string)($_POST['theme_folder'] ?? ''));
                 if ($folder === '') throw new RuntimeException(__('Theme folder not specified.'));
 
-                set_site_active_theme($pdo, $folder, (int)$user_id);
+                $operation = audit_log_operation_id();
+                set_site_active_theme($pdo, $folder, (int)$user_id, $operation);
                 $messages[] = __('Active theme changed to: ') . $folder;
 
                 try {
-                    $ok = bulk_assign_theme($pdo, $folder, null, $user_id);
+                    $ok = audit_apply_theme($pdo, $user_id, $folder, $operation);
                     if ($ok) {
                         $messages[] = __("Theme '{$folder}' also applied to all slots.");
                     } else {
@@ -256,7 +257,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 $folder = trim((string)($_POST['theme_folder'] ?? ''));
                 if ($folder === '') throw new RuntimeException(__('Theme folder not specified.'));
 
-                $ok = bulk_assign_theme($pdo, $folder, null, $user_id);
+                $ok = audit_apply_theme($pdo, $user_id, $folder, audit_log_operation_id());
                 if ($ok) {
                     $messages[] = __("Theme '{$folder}' successfully applied to all slots.");
                 } else {
@@ -266,12 +267,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             } elseif ($action === 'save_assignments') {
                 $incoming = $_POST['assign'] ?? [];
                 if (!is_array($incoming)) $incoming = [];
+                $pdo->beginTransaction();
+                $assignmentBefore = audit_assignment_snapshot($pdo);
 
                 foreach ($SLOTS as $slot_key => $slot_label) {
                     $val = trim((string)($incoming[$slot_key] ?? ''));
 
                     if ($val === '') {
-                        clear_assignment($pdo, $slot_key);
+                        if (!clear_assignment($pdo, $slot_key)) throw new RuntimeException('Cannot clear assignment.');
                         continue;
                     }
 
@@ -281,7 +284,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                             $errors[] = __("Custom template not valid for slot {$slot_label}.");
                             continue;
                         }
-                        assign_custom_post_to_slot($pdo, $slot_key, $post_id, $user_id);
+                        if (!assign_custom_post_to_slot($pdo, $slot_key, $post_id, $user_id)) throw new RuntimeException('Cannot assign template.');
                         continue;
                     }
 
@@ -292,7 +295,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                             continue;
                         }
                         $theme_folder = $themes_by_id[$theme_id]['folder_name'];
-                        assign_theme_to_slot($pdo, $slot_key, $theme_folder, null, $user_id);
+                        if (!assign_theme_to_slot($pdo, $slot_key, $theme_folder, null, $user_id)) throw new RuntimeException('Cannot assign theme.');
                         continue;
                     }
 
@@ -300,7 +303,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 }
 
                 if (empty($errors)) {
+                    audit_assignment_changes($pdo, $user_id, $assignmentBefore, audit_log_operation_id());
+                    $pdo->commit();
                     $messages[] = __('Theme settings saved successfully.');
+                } else {
+                    $pdo->rollBack();
                 }
 
             } elseif ($action === 'delete_theme') {
@@ -366,6 +373,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     }
 
                     $activeBefore = audit_active_themes($pdo);
+                    $assignmentBefore = audit_assignment_snapshot($pdo);
                     if ($wasActive) {
                         $stmt0 = $pdo->prepare("UPDATE themes SET is_active = 0 WHERE is_active = 1");
                         $stmt0->execute();
@@ -388,6 +396,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     $stmt3->execute([':id' => $theme_id]);
 
                     $operation = audit_log_operation_id();
+                    audit_assignment_changes($pdo, $user_id, $assignmentBefore, $operation);
                     audit_theme_selection($pdo, (int)$user_id, $activeBefore, 'admin.themes.delete', $operation);
                     audit_extension_event($pdo, (int)$user_id, 'theme', 'deleted', (string)$th['folder_name'],
                         (string)$th['version'], 'admin.themes.delete', $operation, ['delete_files_requested' => $deleteFilesRequested]);
@@ -546,6 +555,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
 
         } catch (Throwable $e) {
+            if ($action === 'save_assignments' && $pdo->inTransaction()) $pdo->rollBack();
             $errors[] = 'Error: ' . $e->getMessage();
             if (defined('THEME_DEBUG') && THEME_DEBUG) error_log('[ADMIN ASSIGN] ' . $e->getMessage());
         } finally {

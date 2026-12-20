@@ -192,14 +192,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if (!$errors) {
-                $st = $pdo->prepare("INSERT INTO sidebar_zone_items (zone_id, type, title, config, ordering, active) VALUES (:zid, :typ, :title, :cfg, :ord, 1)");
-                $st->execute([
+                $params = [
                     ':zid' => $selectedZoneId,
                     ':typ' => $type,
                     ':title' => $cfg['title'] ?? $widget_types[$type]['label'],
                     ':cfg' => json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                     ':ord' => $maxOrder + 1,
-                ]);
+                ];
+                audit_transaction($pdo, static function () use ($pdo, $params, $uid): void {
+                    $st = $pdo->prepare("INSERT INTO sidebar_zone_items (zone_id, type, title, config, ordering, active) VALUES (:zid, :typ, :title, :cfg, :ord, 1)");
+                    $st->execute($params);
+                    audit_row_changes($pdo, $uid, 'widget', 'admin.sidebar.add', [], audit_rows($pdo, 'widget', [(int)$pdo->lastInsertId()]));
+                });
             }
         }
     } elseif ($action === 'delete') {
@@ -223,6 +227,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             if ($pdo->inTransaction()) throw new LogicException('Sidebar settings save owns its transaction.');
             $pdo->beginTransaction();
+            $auditBefore = audit_rows($pdo, 'widget', [$selectedZoneId], 'zone');
             foreach ($orderIds as $wid) {
             $wid = (int)$wid;
             if ($wid <= 0 || !isset($submitted[$wid])) continue;
@@ -335,6 +340,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     );
                 }
             }
+            audit_row_changes($pdo, $uid, 'widget', 'admin.sidebar.save', $auditBefore, audit_rows($pdo, 'widget', [$selectedZoneId], 'zone'));
             if (!$pdo->commit()) throw new RuntimeException('Unable to commit sidebar settings.');
         } catch (Throwable $error) {
             if ($pdo->inTransaction()) $pdo->rollBack();

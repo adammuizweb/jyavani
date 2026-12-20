@@ -256,39 +256,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($accessError !== '') $errors[] = $accessError;
-    if (!$errors && $accessNext !== null && $accessNext !== $accessData) {
-        try {
-            jy_access_save($accessPath, $accessData, $accessNext);
-            $accessData = $accessNext;
-            $self_url .= '&section=access#access';
-        } catch (Throwable $e) {
-            $errors[] = $accessError = __('Could not save access settings. Check private storage permissions.');
-        }
-    }
     if (!$errors) {
-        $ok1 = settings_set($pdo, 'site_title', $site_title, 1);
-        $ok2 = settings_set($pdo, 'site_url', $site_url, 1);
-        $ok3 = function_exists('set_permalink_structure')
-            ? (set_permalink_structure($pdo, 'post', $posts_permalink) && set_permalink_structure($pdo, 'page', $pages_permalink))
-            : true;
-        $ok4 = settings_set($pdo, 'posts_list_path', $posts_list_path, 1);
-        $ok5 = settings_set($pdo, 'pages_list_path', $pages_list_path, 1);
-        $ok6 = settings_set($pdo, 'category_path', $category_path, 1);
-        $enable_custom_meta = (string)($_POST['enable_custom_meta'] ?? '0') === '1' ? '1' : '0';
-        $ok7  = settings_set($pdo, 'site_language', $current_site_language, 1);
-        $ok8  = settings_set($pdo, 'favicon_url', $favicon_url, 1);
-        $ok9  = settings_set($pdo, 'enable_custom_meta', $enable_custom_meta, 1);
-        $ok10 = settings_set($pdo, 'content_default_language', $current_content_language, 1);
-        $ok11 = settings_set($pdo, 'site_description', $site_description, 1);
-        $ok12 = settings_set($pdo, 'search_engines_enabled', $search_engines_enabled ? '1' : '0', 1);
-        $ok13 = settings_set($pdo, 'search_engine_indexing', $search_engine_indexing ? '1' : '0', 1);
-        $ok14 = settings_set($pdo, 'robots_txt_custom', site_robots_txt_normalize($robots_txt_custom), 1);
-        $ok15 = settings_set($pdo, 'site_timezone', $current_site_timezone, 1);
-        $ok16 = settings_set($pdo, 'date_format', $current_date_format, 1);
-        $ok17 = settings_set($pdo, 'time_format', $current_time_format, 1);
-        $ok18 = settings_set($pdo, 'content_scheduling_enabled', $current_content_scheduling_enabled ? '1' : '0', 1);
+        $accessWritten = false;
+        $writingAccess = false;
+        try {
+            $pdo->beginTransaction();
+            $before = audit_settings_snapshot($pdo, 'site');
+            $ok1 = settings_set($pdo, 'site_title', $site_title, 1);
+            $ok2 = settings_set($pdo, 'site_url', $site_url, 1);
+            $ok3 = function_exists('set_permalink_structure')
+                ? (set_permalink_structure($pdo, 'post', $posts_permalink) && set_permalink_structure($pdo, 'page', $pages_permalink))
+                : true;
+            $ok4 = settings_set($pdo, 'posts_list_path', $posts_list_path, 1);
+            $ok5 = settings_set($pdo, 'pages_list_path', $pages_list_path, 1);
+            $ok6 = settings_set($pdo, 'category_path', $category_path, 1);
+            $enable_custom_meta = (string)($_POST['enable_custom_meta'] ?? '0') === '1' ? '1' : '0';
+            $ok7  = settings_set($pdo, 'site_language', $current_site_language, 1);
+            $ok8  = settings_set($pdo, 'favicon_url', $favicon_url, 1);
+            $ok9  = settings_set($pdo, 'enable_custom_meta', $enable_custom_meta, 1);
+            $ok10 = settings_set($pdo, 'content_default_language', $current_content_language, 1);
+            $ok11 = settings_set($pdo, 'site_description', $site_description, 1);
+            $ok12 = settings_set($pdo, 'search_engines_enabled', $search_engines_enabled ? '1' : '0', 1);
+            $ok13 = settings_set($pdo, 'search_engine_indexing', $search_engine_indexing ? '1' : '0', 1);
+            $ok14 = settings_set($pdo, 'robots_txt_custom', site_robots_txt_normalize($robots_txt_custom), 1);
+            $ok15 = settings_set($pdo, 'site_timezone', $current_site_timezone, 1);
+            $ok16 = settings_set($pdo, 'date_format', $current_date_format, 1);
+            $ok17 = settings_set($pdo, 'time_format', $current_time_format, 1);
+            $ok18 = settings_set($pdo, 'content_scheduling_enabled', $current_content_scheduling_enabled ? '1' : '0', 1);
 
-        if ($ok1 && $ok2 && $ok3 && $ok4 && $ok5 && $ok6 && $ok7 && $ok8 && $ok9 && $ok10 && $ok11 && $ok12 && $ok13 && $ok14 && $ok15 && $ok16 && $ok17 && $ok18) {
+            if (!($ok1 && $ok2 && $ok3 && $ok4 && $ok5 && $ok6 && $ok7 && $ok8 && $ok9 && $ok10 && $ok11 && $ok12 && $ok13 && $ok14 && $ok15 && $ok16 && $ok17 && $ok18)) {
+                throw new RuntimeException('Site settings write failed.');
+            }
+            $operation = audit_log_operation_id();
+            audit_editor_change($pdo, $uid, 'site', 'settings', $before, audit_settings_snapshot($pdo, 'site'), $operation);
+            if ($accessNext !== null && $accessNext !== $accessData) {
+                audit_editor_change($pdo, $uid, 'site_access', 'access', $accessData, $accessNext, $operation);
+                $writingAccess = true;
+                jy_access_save($accessPath, $accessData, $accessNext);
+                $accessWritten = true;
+                $writingAccess = false;
+            }
+            if (!$pdo->commit()) throw new RuntimeException('Site settings commit failed.');
+            if ($accessWritten) {
+                $accessData = $accessNext;
+                $self_url .= '&section=access#access';
+            }
+        } catch (Throwable $error) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            unset($GLOBALS['__jy_settings_autoload_cache']);
+            if ($accessWritten) {
+                try {
+                    // Compare before restoring so a concurrent edit is never overwritten.
+                    jy_access_save($accessPath, $accessNext, $accessData);
+                } catch (Throwable $restoreError) {
+                    error_log('[site-settings] Unable to restore access settings after failed commit.');
+                    $writingAccess = true;
+                }
+            }
+            error_log('[site-settings] ' . get_class($error));
+            if ($writingAccess) {
+                $errors[] = $accessError = __('Could not save access settings. Check private storage permissions.');
+            } else {
+                $errors[] = __('Failed to save settings.');
+            }
+        }
+        if (!$errors) {
             app_time_bootstrap($pdo);
             do_action('site_settings_after_save', $pdo, $_POST);
             if (function_exists('adiwira_redirect_with_flash')) {
@@ -297,8 +329,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $success_msg = __('Site settings saved successfully.');
-        } else {
-            $errors[] = __('Failed to save settings.');
         }
     }
 }

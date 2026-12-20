@@ -261,7 +261,12 @@ function sidebar_delete_items(
     $event = null;
     try {
         $pdo->beginTransaction();
+        $auditBefore = function_exists('audit_rows') ? audit_rows($pdo, 'widget', [$zoneId], 'zone') : [];
         $event = sidebar_delete_items_in_transaction($pdo, $zoneId, $itemIds, $actorId, $reason);
+        if ($auditBefore && $event !== null) {
+            audit_row_changes($pdo, $actorId, 'widget', 'core.sidebar_manager', $auditBefore,
+                audit_rows($pdo, 'widget', [$zoneId], 'zone'), operation: $event['event_id']);
+        }
         if (!$pdo->commit()) throw new RuntimeException('Unable to commit sidebar item deletion.');
     } catch (Throwable $error) {
         if ($pdo->inTransaction()) $pdo->rollBack();
@@ -321,6 +326,11 @@ function sidebar_delete_zone(PDO $pdo, int $zoneId, int $actorId): array
             $event = resource_lifecycle_before_commit($pdo, $event, ['result' => ['affected' => count($event['items'])]]);
         }
         unset($event);
+        if (function_exists('audit_row_changes')) {
+            $operation = $events[0]['event_id'];
+            audit_row_changes($pdo, $actorId, 'widget', 'core.sidebar_manager', array_column($items, null, 'id'), [], operation: $operation);
+            audit_mutation($pdo, $actorId, 'sidebar_zone', 'deleted', $zoneId, 'core.sidebar_manager', $zone, [], $operation);
+        }
         if (!$pdo->commit()) throw new RuntimeException('Unable to commit sidebar zone deletion.');
     } catch (Throwable $error) {
         if ($pdo->inTransaction()) $pdo->rollBack();

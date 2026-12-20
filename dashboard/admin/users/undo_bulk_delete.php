@@ -106,6 +106,7 @@ try {
             throw new RuntimeException('Bulk user undo audit failed for user ID ' . $id);
         }
     }
+    audit_user_bin($pdo, $uid, $ids, 'delete_undone');
     $pdo->commit();
 
     try {

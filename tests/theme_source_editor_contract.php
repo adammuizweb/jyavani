@@ -45,6 +45,7 @@ function site_health_invalidate_report(): bool
 }
 
 require_once $root . '/cfg/helpers/theme_source.php';
+require_once $root . '/cfg/helpers/audit_log.php';
 
 $failures = [];
 $checks = 0;
@@ -75,6 +76,14 @@ if (!in_array('sqlite', PDO::getAvailableDrivers(), true)) {
 
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$pdo->exec('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, username TEXT, email TEXT)');
+$pdo->exec("INSERT INTO users VALUES (7,'Tester','tester','tester@example.test')");
+$pdo->exec('CREATE TABLE audit_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, event_id TEXT UNIQUE, request_id TEXT, session_correlation_id TEXT,
+    operation_id TEXT, provider TEXT, event_key TEXT, actor_user_id INTEGER, actor_label TEXT, actor_email TEXT,
+    resource_type TEXT, resource_id TEXT, resource_label TEXT, source TEXT, route TEXT, request_method TEXT,
+    request_path TEXT, ip_address BLOB, user_agent_hash TEXT, changes TEXT, metadata TEXT,
+    authorization_audit_id INTEGER UNIQUE, occurred_at_utc TEXT)');
 $pdo->exec('CREATE TABLE themes (id INTEGER PRIMARY KEY, folder_name TEXT UNIQUE, name TEXT, version TEXT, is_active INTEGER, is_system INTEGER, store_url TEXT, store_slug TEXT)');
 $pdo->exec('CREATE TABLE assignments (id INTEGER PRIMARY KEY AUTOINCREMENT, slot_key TEXT, theme_id INTEGER)');
 $insert = $pdo->prepare('INSERT INTO themes (id,folder_name,name,version,is_active,is_system,store_url,store_slug) VALUES (?,?,?,?,?,?,?,?)');
@@ -185,6 +194,12 @@ try {
     $check(($restored['success'] ?? false) === true && str_contains(file_get_contents($views . '/local/index.php'), "echo 'one'"),
         'revision restore atomically restores exact prior source');
     $check(count($service->revisions('local', $fileId)) === 2, 'restore creates a new undo revision for displaced bytes');
+    $auditRows = $pdo->query('SELECT * FROM audit_events ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    $check(array_column($auditRows, 'event_key') === ['theme_source.updated', 'theme_source.restored']
+        && array_column($auditRows, 'resource_id') === [$fileId, $fileId]
+        && !str_contains(json_encode($auditRows), 'echo') && !str_contains(json_encode($auditRows), 'contract save')
+        && !str_contains(json_encode($auditRows), $fresh['target_token']),
+        'only committed source replacements are audited, without bytes, notes or target tokens');
     $dirty = $service->dirtyState('local');
     $check(($dirty['tracked'] ?? false) === true && ($dirty['locally_modified'] ?? true) === false,
         'pre-edit baseline and restored source produce a clean dirty state');

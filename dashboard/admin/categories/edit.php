@@ -239,6 +239,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 WHERE id = :id
                 LIMIT 1
             ");
+            $auditBefore = audit_rows($pdo, 'category', [$id]);
             $ok = $stmtUpd->execute([
                 ':name'   => $name,
                 ':slug'   => $slug,
@@ -254,6 +255,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     'description' => $description,
                     'parent_id' => $parent_id,
                 ]);
+                audit_row_changes($pdo, $uid, 'category', 'admin.categories.edit', $auditBefore, audit_rows($pdo, 'category', [$id]));
                 $pdo->commit();
                 adiwira_redirect_with_flash($return_to, 'success', __('Category updated successfully.'));
             } else {

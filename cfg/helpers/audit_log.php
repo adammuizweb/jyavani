@@ -58,7 +58,7 @@ function audit_log_sensitive_key(string $key): bool
     $key = (string)preg_replace('/([A-Z]+)([A-Z][a-z])/', '$1_$2', $key);
     $key = (string)preg_replace('/([a-z0-9])([A-Z])/', '$1_$2', $key);
     $normalized = strtolower((string)preg_replace('/[^a-z0-9]+/i', '_', $key));
-    return preg_match('/(?:^|_)(?:password|passwd|secret|token|csrf|cookie|authorization|auth|bearer|api_key|private_key|session|credential)(?:_|$)/', $normalized) === 1;
+    return preg_match('/(?:^|_)(?:password|passwd|pwd|secret|token|csrf|cookie|authorization|auth|bearer|api_key|private_key|session|credentials?|smtp|passphrase)(?:_|$)/', $normalized) === 1;
 }
 
 function audit_log_id_set(array $ids): array
@@ -301,10 +301,12 @@ function audit_log_content_event(
     array $after,
     array $options = []
 ): int {
-    if (!in_array($resource, ['article', 'page'], true) || $resourceId <= 0
+    if (!in_array($resource, ['article', 'page', 'theme_content'], true) || $resourceId <= 0
         || array_diff(array_keys($options), ['operation_id', 'metadata', 'authorization_audit_id', 'redacted_fields']) !== []) {
         throw new InvalidArgumentException('Invalid content audit event.');
     }
+    $changes = audit_log_changes($before, $after, (array)($options['redacted_fields'] ?? []));
+    if (!$changes) return 0;
     return audit_log_record($pdo, [
         'provider' => 'core',
         'event_key' => $resource . '.' . audit_log_name($operation, 80, 'content operation'),
@@ -314,7 +316,7 @@ function audit_log_content_event(
         'resource_label' => $resourceLabel,
         'source' => $source,
         'operation_id' => $options['operation_id'] ?? audit_log_operation_id(),
-        'changes' => audit_log_changes($before, $after, (array)($options['redacted_fields'] ?? [])),
+        'changes' => $changes,
         'metadata' => is_array($options['metadata'] ?? null) ? $options['metadata'] : [],
         'authorization_audit_id' => $options['authorization_audit_id'] ?? null,
     ]);
@@ -354,14 +356,14 @@ function audit_plugin_published(
         if ($pdo->inTransaction() || !($owned = $pdo->beginTransaction())) {
             throw new RuntimeException('Plugin audit requires a dedicated transaction.');
         }
-        $operation = audit_log_operation_id();
+        $operation = $details['operation_id'] ?? audit_log_operation_id();
         foreach ($actions as $action) {
             audit_extension_event($pdo, $actor, 'plugin', $action, $folder, $version, $source, $operation, $details);
         }
         if (!$pdo->commit()) throw new RuntimeException('Plugin audit commit failed.');
     } catch (Throwable $error) {
         if ($owned && $pdo->inTransaction()) $pdo->rollBack();
-        error_log('[plugin-audit] ' . json_encode(compact('actor', 'folder', 'version', 'source', 'actions')) . ' ' . $error->getMessage());
+        error_log('[plugin-audit] published change could not be recorded');
     }
 }
 
@@ -380,3 +382,87 @@ function audit_theme_selection(PDO $pdo, int $actor, array $before, string $sour
         audit_extension_event($pdo, $actor, 'theme', 'activated', (string)$folder, (string)$version, $source, $operation);
     }
 }
+
+/** Project only fields owned by the editor. Never serialize a request or a complete asset row. */
+function audit_editor_change(PDO $pdo, int $actor, string $type, string $id, array $before, array $after, ?string $operation = null): void
+{
+    [$event, $source, $fields, $redact] = match ($type) {
+        'media', 'file' => ['metadata_updated', "admin.{$type}.save",
+            ['title', 'alt', 'caption', 'credit', 'access_scope', 'is_downloadable', 'link_url', 'link_target', 'target_url', 'target_attribute'],
+            ['link_url', 'target_url']],
+        'profile' => ['updated', 'admin.profile.index',
+            ['name', 'email', 'phone', 'bio', 'img', 'password_changed'],
+            ['name', 'email', 'phone', 'bio', 'img', 'password_changed']],
+        'site' => ['settings_changed', 'admin.settings.site', audit_settings_keys($type), ['robots_txt_custom', 'favicon_url']],
+        'auth', 'email', 'sidebar' => ['settings_changed', "admin.settings.{$type}", audit_settings_keys($type),
+            ['recaptcha_secret', 'recaptcha_sitekey', 'login_path', 'register_path', 'admin_path',
+             'mail_from_name', 'mail_from_address', 'mail_reply_to', 'sidebar_controller_overrides']],
+        'site_access' => ['settings_changed', 'admin.settings.site',
+            ['mode', 'behavior', 'redirect', 'routes', 'files', 'hash'], ['redirect', 'routes', 'files', 'hash']],
+    };
+    if (in_array($type, ['media', 'file'], true)) {
+        foreach ([$before, $after] as $asset) {
+            if (($asset['visibility'] ?? '') !== 'public' || ($asset['storage_disk'] ?? 'public') !== 'public'
+                || ($asset['access_scope'] ?? 'public') !== 'public') {
+                $redact = $fields;
+                break;
+            }
+        }
+    }
+    $keys = array_flip($fields);
+    $changes = audit_log_changes(array_intersect_key($before, $keys), array_intersect_key($after, $keys), $redact);
+    if (!$changes) return;
+    audit_log_record($pdo, [
+        'provider' => 'core', 'event_key' => $type . '.' . $event, 'actor_user_id' => $actor,
+        'resource_type' => $type, 'resource_id' => $id, 'resource_label' => $type . ' ' . $id,
+        'source' => $source, 'changes' => $changes, 'operation_id' => $operation ?? audit_log_operation_id(),
+    ]);
+}
+
+function audit_settings_keys(string $section): array
+{
+    return match ($section) {
+        'auth' => ['registration_enabled', 'registration_approval_required', 'recaptcha_enabled',
+            'recaptcha_sitekey', 'recaptcha_secret', 'login_path', 'register_path', 'admin_path',
+            'bruteforce_max_attempts', 'bruteforce_block_minutes'],
+        'email' => ['mail_transport', 'mail_fallback_transport', 'mail_from_name', 'mail_from_address', 'mail_reply_to', 'mail_log'],
+        'sidebar' => ['sidebar_enabled', 'sidebar_position', 'sidebar_controller_overrides'],
+        'site' => ['site_title', 'site_url', 'permalink_posts', 'permalink_pages', 'posts_list_path',
+            'pages_list_path', 'category_path', 'site_language', 'favicon_url', 'enable_custom_meta',
+            'content_default_language', 'site_description', 'search_engines_enabled', 'search_engine_indexing',
+            'robots_txt_custom', 'site_timezone', 'date_format', 'time_format', 'content_scheduling_enabled'],
+    };
+}
+
+function audit_settings_snapshot(PDO $pdo, string $section): array
+{
+    $keys = audit_settings_keys($section);
+    $marks = implode(',', array_fill(0, count($keys), '?'));
+    $suffix = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : '';
+    $stmt = $pdo->prepare("SELECT `key`, `value` FROM settings WHERE `key` IN ($marks) ORDER BY `key`" . $suffix);
+    $stmt->execute($keys);
+    return $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+}
+
+function audit_asset_action(PDO $pdo, int $actor, string $type, string $action, array $ids,
+    ?string $operation = null, array $securityIds = [], bool $undo = false): void
+{
+    $ids = array_unique($ids);
+    [$before, $after] = match ($action) {
+        'uploaded' => ['absent', 'active'], 'trashed' => ['active', 'trash'],
+        'restored' => ['trash', 'active'], 'purged' => ['trash', 'absent'],
+    };
+    $operation ??= audit_log_operation_id();
+    foreach ($ids as $id) {
+        audit_log_record($pdo, [
+            'provider' => 'core', 'event_key' => $type . '.' . $action, 'actor_user_id' => $actor,
+            'resource_type' => $type, 'resource_id' => (string)$id, 'resource_label' => $type . ' #' . $id,
+            'source' => 'admin.' . $type, 'operation_id' => $operation,
+            'authorization_audit_id' => $securityIds[$id] ?? null,
+            'metadata' => ['bulk' => count($ids) > 1, 'undo' => $undo],
+            'changes' => audit_log_changes(['state' => $before], ['state' => $after]),
+        ]);
+    }
+}
+
+require_once __DIR__ . '/audit_mutations.php';

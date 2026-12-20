@@ -183,6 +183,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 )) {
                     throw new RuntimeException('Registration role audit failed.');
                 }
+                audit_mutation($pdo, null, 'auth', 'registered', $newUserId, 'public.register', [], ['registered' => true, 'is_locked' => (bool)$isLocked],
+                    null, (int)$pdo->lastInsertId());
                 $pdo->commit();
                 if ($roleChange !== null && function_exists('do_action')) {
                     try {

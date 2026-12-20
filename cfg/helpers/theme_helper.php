@@ -1494,6 +1494,7 @@ function register_all_themes_from_fs($pdoOrNull = null, ?int $actor = null): arr
     if (!is_dir($base)) return $registered;
 
     $dirs = array_filter(glob($base . '/*'), 'is_dir');
+    $scanOperation = $actor !== null && function_exists('audit_transaction') ? audit_log_operation_id() : null;
     foreach ($dirs as $d) {
         $folder = basename($d);
         $manifest = read_theme_manifest($d);
@@ -1502,7 +1503,19 @@ function register_all_themes_from_fs($pdoOrNull = null, ?int $actor = null): arr
             $activateOnScan = !empty($manifest['is_active']);
             $registration = $manifest;
             if ($actor !== null) $registration['is_active'] = false;
-            register_theme_in_db($pdo, $folder, $registration, $actor === null && $activateOnScan);
+            if ($scanOperation !== null) {
+                audit_transaction($pdo, static function () use ($pdo, $folder, $registration, $actor, $scanOperation): void {
+                    $read = $pdo->prepare('SELECT version, manifest_json FROM themes WHERE folder_name = ? FOR UPDATE');
+                    $read->execute([$folder]);
+                    $before = $read->fetch(PDO::FETCH_ASSOC) ?: [];
+                    if (!register_theme_in_db($pdo, $folder, $registration, false)) throw new RuntimeException('Registration failed.');
+                    $read->execute([$folder]);
+                    audit_mutation($pdo, $actor, 'theme', 'registered', $folder, 'admin.themes.scan',
+                        $before, $read->fetch(PDO::FETCH_ASSOC) ?: [], $scanOperation);
+                });
+            } else {
+                register_theme_in_db($pdo, $folder, $registration, $actor === null && $activateOnScan);
+            }
             $registered[] = $folder;
             if (!empty($manifest['is_active'])) {
                 try {

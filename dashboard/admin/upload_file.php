@@ -344,6 +344,7 @@ if ($auto_save) {
             ];
         }
 
+        $pdo->beginTransaction();
         $sql = "INSERT INTO `file` ({$commonCols}{$extraCols}) VALUES ({$commonVals}{$extraVals})";
         $stmt = $pdo->prepare($sql);
         $stmt->execute(array_merge([
@@ -387,7 +388,10 @@ if ($auto_save) {
             'access_scope'    => $access_scope,
             'is_downloadable' => $is_downloadable,
         ];
+        audit_asset_action($pdo, $uid, 'file', 'uploaded', [$file_id]);
+        if (!$pdo->commit()) throw new RuntimeException('File upload commit failed.');
     } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
         error_log('upload_file.php insert error: ' . $e->getMessage());
         @unlink($target_path);
         $response['success'] = false;

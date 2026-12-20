@@ -649,6 +649,7 @@ function asset_lifecycle_trash(PDO $pdo, string $resource, array $ids, int $acto
             'result' => ['affected' => count($ids), 'audit_ids' => array_column($items, 'audit_id')],
             'warnings' => $warnings,
         ]);
+        audit_asset_action($pdo, $actorUserId, $resource, 'trashed', $ids, $event['event_id'], array_column($items, 'audit_id', 'id'));
         if (!$pdo->commit()) {
             throw new RuntimeException('Unable to commit asset trash transaction.');
         }
@@ -779,6 +780,8 @@ function asset_lifecycle_restore(PDO $pdo, string $resource, array $ids, int $ac
             'result' => ['affected' => count($ids), 'audit_ids' => $auditIds],
             'warnings' => $warnings,
         ]);
+        audit_asset_action($pdo, $actorUserId, $resource, 'restored', $ids, $event['event_id'],
+            array_combine(array_column($rows, 'id'), $auditIds), $expected !== null);
         if (!$pdo->commit()) {
             throw new RuntimeException('Unable to commit asset restore transaction.');
         }
@@ -919,6 +922,8 @@ function asset_lifecycle_purge(PDO $pdo, string $resource, array $ids, int $acto
             'result' => ['affected' => count($ids), 'audit_ids' => $auditIds],
             'warnings' => $warnings,
         ]);
+        audit_asset_action($pdo, $actorUserId, $resource, 'purged', $ids, $event['event_id'],
+            array_combine(array_column($rows, 'id'), $auditIds));
         if (!$pdo->commit()) {
             throw new RuntimeException('Unable to commit asset purge transaction.');
         }

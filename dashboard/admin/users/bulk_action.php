@@ -121,6 +121,8 @@ try {
         }
     }
 
+    $auditBefore = audit_rows($pdo, 'user', $ids);
+    $operation = audit_log_operation_id();
     if ($action === 'delete') {
         $in = implode(',', array_fill(0, count($ids), '?'));
         $sql = "UPDATE users SET is_deleted = 1, updated_at = NOW() WHERE id IN ($in) AND is_site_owner = 0";
@@ -134,7 +136,7 @@ try {
         $undoItems = [];
         foreach ($ids as $selectedId) {
             if (function_exists('auth_sessions_revoke_user')) {
-                auth_sessions_revoke_user($pdo, $selectedId, $uid, 'account_deleted');
+                auth_sessions_revoke_user($pdo, $selectedId, $uid, 'account_deleted', operation: $operation);
             }
             if (!authorization_audit($pdo, 'user.deleted', $uid, $selectedId, 'user', (string)$selectedId, ['bulk' => true])) {
                 throw new RuntimeException('Failed to audit bulk deletion for user ID ' . $selectedId);
@@ -147,6 +149,7 @@ try {
         }
 
         $successMessage = sprintf(__('%d user(s) moved to trash.'), $cnt);
+        audit_row_changes($pdo, $uid, 'user', 'admin.users.bulk', $auditBefore, audit_rows($pdo, 'user', $ids), 'deleted', $operation);
         $pdo->commit();
         try {
             $extra = ['count' => $cnt];
@@ -213,6 +216,7 @@ try {
             $cnt++;
         }
 
+        foreach ($roleChanges as $change) audit_role_change($pdo, $uid, $change['user_id'], $change, $operation);
         $pdo->commit();
         if (function_exists('do_action')) {
             foreach ($roleChanges as $roleChange) {
@@ -235,10 +239,11 @@ try {
 
         if (function_exists('auth_sessions_revoke_user')) {
             foreach ($ids as $selectedId) {
-                auth_sessions_revoke_user($pdo, $selectedId, $uid, 'account_locked');
+                auth_sessions_revoke_user($pdo, $selectedId, $uid, 'account_locked', operation: $operation);
             }
         }
 
+        audit_row_changes($pdo, $uid, 'user', 'admin.users.bulk', $auditBefore, audit_rows($pdo, 'user', $ids), 'locked', $operation);
         $pdo->commit();
         adiwira_users_bulk_respond(true, sprintf(__('%d user(s) locked.'), $cnt), 200, ['count' => $cnt], $returnTo);
     }
@@ -250,6 +255,7 @@ try {
         $stmt->execute($ids);
         $cnt = $stmt->rowCount();
 
+        audit_row_changes($pdo, $uid, 'user', 'admin.users.bulk', $auditBefore, audit_rows($pdo, 'user', $ids), 'unlocked');
         $pdo->commit();
         adiwira_users_bulk_respond(true, sprintf(__('%d user(s) approved / unlocked.'), $cnt), 200, ['count' => $cnt], $returnTo);
     }

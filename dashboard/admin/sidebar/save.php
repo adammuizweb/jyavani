@@ -18,7 +18,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     adiwira_redirect_with_flash($returnTo, 'error', __('Method not allowed.'));
 }
 
-adiwira_require_permission($pdo, 'core.sidebar.manage', false);
+[$uid] = adiwira_require_permission($pdo, 'core.sidebar.manage', false);
 
 $token = (string)($_POST['csrf_token'] ?? '');
 if (!adiwira_csrf_validate($token)) {
@@ -42,9 +42,13 @@ if ($action === 'create') {
         adiwira_redirect_with_flash($returnTo, 'error', 'Slug "' . htmlspecialchars($slug) . '" sudah digunakan.');
     }
 
-    $st = $pdo->prepare("INSERT INTO sidebar_zones (name, slug, description) VALUES (:name, :slug, :desc)");
-    $st->execute([':name' => $name, ':slug' => $slug, ':desc' => $desc]);
-    $zoneId = (int)$pdo->lastInsertId();
+    $zoneId = audit_transaction($pdo, static function () use ($pdo, $uid, $name, $slug, $desc): int {
+        $st = $pdo->prepare("INSERT INTO sidebar_zones (name, slug, description) VALUES (:name, :slug, :desc)");
+        $st->execute([':name' => $name, ':slug' => $slug, ':desc' => $desc]);
+        $id = (int)$pdo->lastInsertId();
+        audit_row_changes($pdo, $uid, 'sidebar_zone', 'admin.sidebar.save', [], audit_rows($pdo, 'sidebar_zone', [$id]));
+        return $id;
+    });
 
     $returnTo = ADMIN_BASE_PATH . '/?page=admin/sidebar/index&zone_id=' . $zoneId;
     adiwira_redirect_with_flash($returnTo, 'success', __('Zone') . ' "' . htmlspecialchars($name) . '" ' . __('created successfully.'));
@@ -66,8 +70,12 @@ if ($action === 'rename') {
         adiwira_redirect_with_flash($returnTo, 'error', 'Slug "' . htmlspecialchars($slug) . '" sudah digunakan.');
     }
 
-    $st = $pdo->prepare("UPDATE sidebar_zones SET name = :name, slug = :slug, description = :desc WHERE id = :id");
-    $st->execute([':name' => $name, ':slug' => $slug, ':desc' => $desc, ':id' => $zoneId]);
+    audit_transaction($pdo, static function () use ($pdo, $uid, $name, $slug, $desc, $zoneId): void {
+        $before = audit_rows($pdo, 'sidebar_zone', [$zoneId]);
+        $st = $pdo->prepare("UPDATE sidebar_zones SET name = :name, slug = :slug, description = :desc WHERE id = :id");
+        $st->execute([':name' => $name, ':slug' => $slug, ':desc' => $desc, ':id' => $zoneId]);
+        audit_row_changes($pdo, $uid, 'sidebar_zone', 'admin.sidebar.save', $before, audit_rows($pdo, 'sidebar_zone', [$zoneId]));
+    });
 
     adiwira_redirect_with_flash($returnTo, 'success', __('Zone berhasil diubah.'));
 }
@@ -78,9 +86,13 @@ if ($action === 'set_primary') {
         adiwira_redirect_with_flash($returnTo, 'error', __('Zone tidak valid.'));
     }
 
-    $pdo->exec("UPDATE sidebar_zones SET is_primary = 0");
-    $st = $pdo->prepare("UPDATE sidebar_zones SET is_primary = 1 WHERE id = :id");
-    $st->execute([':id' => $zoneId]);
+    audit_transaction($pdo, static function () use ($pdo, $uid, $zoneId): void {
+        $before = audit_rows($pdo, 'sidebar_zone', [0, 1], 'primary');
+        if (!isset($before[$zoneId])) throw new DomainException('Zone not found.');
+        $pdo->prepare('UPDATE sidebar_zones SET is_primary = (id = ?)')->execute([$zoneId]);
+        audit_row_changes($pdo, $uid, 'sidebar_zone', 'admin.sidebar.save', $before,
+            audit_rows($pdo, 'sidebar_zone', [0, 1], 'primary'), 'primary_changed');
+    });
 
     adiwira_redirect_with_flash($returnTo, 'success', __('Zone primary berhasil diubah.'));
 }

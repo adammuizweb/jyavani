@@ -24,6 +24,7 @@ try {
             $cacheError = __('Invalid CSRF token.');
         } else {
             $operation = $_POST['cache_action']??'';
+            $auditBefore = audit_cache_state($cacheStore, $operation);
             if ($operation==='save') {
                 $options = $_POST['cache']??[];
                 if (!is_array($options) || !$cacheOrigin['valid']) throw new InvalidArgumentException();
@@ -56,6 +57,7 @@ try {
                 (new PublicCacheQueue($cacheStore,$pdo))->schedule($operation);
                 $cacheMessage = $operation==='clear' ? __('Queue cleared.') : __('Queued for the next worker run.');
             } else throw new InvalidArgumentException();
+            if ($cacheMessage !== '') audit_cache_published($pdo, $cacheActorId, $cacheStore, $operation, $auditBefore);
         }
     }
 } catch (InvalidArgumentException|TypeError $e) {

@@ -211,6 +211,11 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
         && ($publicationEvents[0]['observer_in_transaction'] ?? true) === false
         && !$sqlite->inTransaction(),
         'scheduled Article publication emits the committed edge and a transaction-leaking legacy observer cannot roll it back or block later publications');
+    $sqlite->exec("INSERT INTO posts (type,title,status,publish_at_utc) VALUES ('theme','Private title','draft','2026-09-17 11:45:00')");
+    $check(count(content_scheduler_publish_due($sqlite, 10)) === 1 && content_scheduler_publish_due($sqlite, 10) === []
+        && (int)$sqlite->query("SELECT COUNT(*) FROM audit_events WHERE event_key='theme_content.status_changed'
+            AND actor_user_id IS NULL AND source='core.scheduler' AND resource_label <> 'Private title'")->fetchColumn() === 1,
+        'scheduled Theme Content emits one system event without exposing the template title');
 }
 unset($GLOBALS['__TEST_CONTENT_SCHEDULING_ENABLED']);
 

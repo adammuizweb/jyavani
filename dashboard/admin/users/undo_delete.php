@@ -86,6 +86,7 @@ try {
     if (!authorization_audit($pdo, 'user.delete_undone', $uid, $id, 'user', (string)$id)) {
         throw new RuntimeException('User undo audit failed.');
     }
+    audit_user_bin($pdo, $uid, [$id], 'delete_undone');
     $pdo->commit();
 
     try {

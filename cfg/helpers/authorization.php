@@ -604,12 +604,13 @@ if (!function_exists('authorization_change_user_status')) {
             }
             $update->execute([':id' => $targetUserId]);
 
+            $operation = function_exists('audit_log_operation_id') ? audit_log_operation_id() : null;
             if ($deactivates && function_exists('auth_sessions_revoke_user')) {
                 auth_sessions_revoke_user(
                     $pdo,
                     $targetUserId,
                     $actorUserId,
-                    $action === 'delete' ? 'account_deleted' : 'account_locked'
+                    $action === 'delete' ? 'account_deleted' : 'account_locked', null, true, $operation
                 );
             }
 
@@ -624,6 +625,14 @@ if (!function_exists('authorization_change_user_status')) {
             $auditId = (int)$pdo->lastInsertId();
             if ($auditId <= 0) {
                 throw new RuntimeException('Authorization audit ID unavailable.');
+            }
+            if (function_exists('audit_mutation')) {
+                $field = $action === 'delete' ? 'is_deleted' : 'is_locked';
+                audit_mutation($pdo, $actorUserId, 'user', match ($action) {
+                    'delete' => $actorUserId === $targetUserId ? 'self_deleted' : 'deleted',
+                    'lock' => 'locked', default => 'unlocked',
+                }, $targetUserId, 'core.authorization', [$field => (bool)$target[$field]],
+                    [$field => $deactivates], $operation, $auditId);
             }
 
             if ($ownsTransaction) {
@@ -1094,6 +1103,10 @@ if (!function_exists('authorization_set_site_owner')) {
             )) {
                 throw new RuntimeException('Site Owner audit failed.');
             }
+            if (function_exists('audit_mutation')) {
+                audit_mutation($pdo, $actorUserId, 'user', 'ownership_changed', $targetUserId, 'core.authorization',
+                    ['is_site_owner' => (bool)$target['is_site_owner']], ['is_site_owner' => $makeSiteOwner], null, (int)$pdo->lastInsertId());
+            }
 
             $finalRoleStmt = $pdo->prepare(
                 'SELECT role_id FROM user_roles
@@ -1245,6 +1258,10 @@ if (!function_exists('authorization_recover_site_owner')) {
                 ['source' => 'cli', 'previous_role' => (string)$target['role']]
             )) {
                 throw new RuntimeException('Recovery audit failed.');
+            }
+            if (function_exists('audit_mutation')) {
+                audit_mutation($pdo, null, 'user', 'ownership_recovered', $targetUserId, 'cli.recovery',
+                    ['is_site_owner' => false], ['is_site_owner' => true], null, (int)$pdo->lastInsertId());
             }
             $finalRoleStmt = $pdo->prepare(
                 'SELECT role_id FROM user_roles

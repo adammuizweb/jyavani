@@ -73,6 +73,7 @@ try {
     if (!authorization_audit($pdo, 'user.restored', $uid, $id, 'user', (string)$id)) {
         throw new RuntimeException('User restore audit failed.');
     }
+    audit_user_bin($pdo, $uid, [$id], 'restored');
     $pdo->commit();
 
     adiwira_redirect_with_flash($returnTo, 'success', __('User berhasil direstore.'));

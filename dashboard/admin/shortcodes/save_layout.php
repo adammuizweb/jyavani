@@ -97,6 +97,11 @@ try {
         $layoutThemeFolder
     );
 
+    if ($saved['changed']) {
+        audit_published($pdo, static fn() => audit_mutation($pdo, $uid, 'layout', $isNew ? 'created' : 'updated',
+            $layoutScope . ':' . $saved['file'], 'admin.shortcodes.save_layout',
+            ['exists' => !$isNew, 'source' => false], ['exists' => true, 'source' => true]));
+    }
     unset($_SESSION['sc_layout_nonce']);
 
     if ($wantsJson) {

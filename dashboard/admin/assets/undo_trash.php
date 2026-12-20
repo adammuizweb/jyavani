@@ -33,7 +33,8 @@ if ($items === []) {
 }
 
 try {
-    $result = asset_lifecycle_restore($pdo, $resource, array_keys($items), $uid, $items);
+    // The parser keys records by asset ID; restore expects a list of records or an ID => audit ID map.
+    $result = asset_lifecycle_restore($pdo, $resource, array_keys($items), $uid, array_values($items));
     try {
         adiwira_undo_consume($undoToken);
         adiwira_flash_push('success', sprintf(__('%d asset(s) restored.'), (int)$result['count']));

@@ -82,7 +82,8 @@ if ($action === 'bulk' && !empty($_POST['bulk_action']) && !empty($_POST['plugin
     $skipped = 0;
     $failureMessages = [];
 
-    foreach ($pluginNames as $pn) {
+    $bulkOperation = audit_log_operation_id();
+    foreach (array_unique($pluginNames) as $pn) {
         $manifest = plugin_manifest($pn);
         if (!$manifest) { $failed++; continue; }
         $title = $manifest['title'] ?? $pn;
@@ -118,7 +119,7 @@ if ($action === 'bulk' && !empty($_POST['bulk_action']) && !empty($_POST['plugin
                 'uninstall' => $wasActive ? ['deactivated', 'deleted'] : ['deleted'],
             };
             audit_plugin_published($pdo, (int)$uid, $pn, (string)($manifest['version'] ?? ''), 'admin.plugins.index',
-                $actions, ['bulk' => true] + ($bulkAction === 'uninstall' ? ['keep_data' => true] : []));
+                $actions, ['bulk' => true, 'operation_id' => $bulkOperation] + ($bulkAction === 'uninstall' ? ['keep_data' => true] : []));
         }
     }
 

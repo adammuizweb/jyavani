@@ -384,7 +384,7 @@ if (!function_exists('logout_user')) {
         if ($revokeRegistry && $userId > 0 && is_string($correlationId)
             && $registryPdo instanceof PDO && function_exists('auth_sessions_revoke')) {
             try {
-                auth_sessions_revoke($registryPdo, $correlationId, $userId, $reason, $userId, false);
+                auth_sessions_revoke($registryPdo, $correlationId, $userId, $reason, $userId, true);
             } catch (Throwable $error) {
                 error_log('[session] Unable to revoke session during logout: ' . $error->getMessage());
             }
@@ -651,6 +651,10 @@ if (!function_exists('login_user')) {
                     auth_sessions_revoke($registryPdo, $previousCorrelationId, $user_id, 'reauthenticated', $user_id, false);
                 }
                 auth_sessions_establish($registryPdo, $user_id, $sessionCorrelationId, $GLOBALS['SESSION_LIFETIME']);
+                if (function_exists('audit_mutation')) {
+                    audit_mutation($registryPdo, $user_id, 'auth', 'login', $user_id, 'core.login',
+                        ['active' => false], ['active' => true]);
+                }
             } catch (Throwable $error) {
                 if ($ownsRegistryTransaction && $registryPdo->inTransaction()) $registryPdo->rollBack();
                 session_destroy_local();

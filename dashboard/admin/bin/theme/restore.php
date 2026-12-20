@@ -73,6 +73,7 @@ try {
             $stmt = $pdo->prepare("UPDATE posts SET is_deleted = 0, deleted_at = NULL, updated_at = NOW(), updated_by = :updated_by WHERE id = :id AND type = 'theme' AND is_deleted = 1 LIMIT 1");
             $stmt->execute([':id' => $id, ':updated_by' => $uid]);
             if ($stmt->rowCount() !== 1) throw new RuntimeException('Theme restore did not affect exactly one row.');
+            audit_mutation($pdo, $uid, 'theme_content', 'restored', $id, 'admin.bin.theme', ['is_deleted' => true], ['is_deleted' => false]);
             $pdo->commit();
         } catch (Throwable $error) {
             if ($pdo->inTransaction()) $pdo->rollBack();

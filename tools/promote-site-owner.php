@@ -46,6 +46,7 @@ try {
         }
     }
     // CLI recovery does not bootstrap plugins; hooks require listeners registered in-process.
+    require_once $root . '/cfg/helpers/audit_log.php';
     require_once $root . '/cfg/helpers/authorization.php';
 
     $stmt = $pdo->prepare(

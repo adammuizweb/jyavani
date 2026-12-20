@@ -222,6 +222,7 @@ try {
     $items = $event['items'];
     $items[0]['after'] = $after;
     $event = resource_lifecycle_before_commit($pdo, $event, ['items' => $items, 'result' => ['affected' => 1]]);
+    audit_editor_change($pdo, $uid, 'media', (string)$id, $mediaRow, $after, $event['event_id']);
     if ($pickerSave) $savedMedia = media_picker_data($pdo, $after, $pickerContext, $uid, $role);
     if (!$pdo->commit()) throw new RuntimeException('Unable to commit media update.');
     asset_lifecycle_committed($pdo, $event);

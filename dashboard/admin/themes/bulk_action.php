@@ -121,6 +121,11 @@ try {
             ];
         }
 
+        $operation = audit_log_operation_id();
+        foreach ($ids as $selectedId) {
+            audit_mutation($pdo, $uid, 'theme_content', 'trashed', $selectedId, 'admin.themes.bulk',
+                ['is_deleted' => false], ['is_deleted' => true], $operation);
+        }
         $pdo->commit();
         $successMessage = sprintf(__('%d theme partial(s) moved to trash.'), $affected);
         try {
@@ -185,6 +190,12 @@ try {
             ];
         }
 
+        $operation = audit_log_operation_id();
+        foreach ($changedThemes as $changed) {
+            audit_mutation($pdo, $uid, 'theme_content', 'status_changed', $changed['id'], 'admin.themes.bulk',
+                ['status' => $changed['status'], 'publish_at_utc' => $changed['publish_at_utc']],
+                ['status' => $new_status, 'publish_at_utc' => null], $operation);
+        }
         $pdo->commit();
         $successMessage = sprintf(__('%d theme partial(s) status changed to "%s".'), $affected, $new_status);
         $extra = ['count' => $affected];

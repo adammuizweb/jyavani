@@ -102,6 +102,9 @@ try {
         || !settings_set($pdo, 'dashboard_widget_layout_version', '2', 1)) {
         throw new RuntimeException('Failed to save dashboard layout');
     }
+    audit_mutation($pdo, $uid, 'dashboard', 'layout_changed', 'dashboard_widget_layout', 'admin.dashboard.layout',
+        ['layout' => $preservationBaseline, 'count' => count($preservationBaseline)],
+        ['layout' => $decoded, 'count' => count($decoded)]);
     $pdo->commit();
 } catch (InvalidArgumentException $exception) {
     if ($startedTransaction && $pdo->inTransaction()) $pdo->rollBack();

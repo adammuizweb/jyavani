@@ -1,14 +1,14 @@
 {
     "name": "Jyavani",
-    "version": "2.4.6",
+    "version": "2.5.0",
     "build": "2026-12-20",
-    "changelog": "Dashboard audit logs now cover Core updates and reinstalls, plus theme and plugin installs, updates, deletions, activations and deactivations. Core updates also synchronize the bundled default theme registry without changing the active theme.",
+    "changelog": "Audit Log now covers more changes across content, media, navigation, themes, user access, settings and cache management. Related bulk actions are grouped and sensitive changes are redacted. This release also fixes Media and File Undo and improves unsaved-change detection for profile photos.",
     "edition": "Phoenix",
     "php_required": "8.1",
     "mysql_required": "5.7",
     "author": "Adam Muiz",
     "homepage": "https://jyavani.org",
-    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.4.6",
+    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.5.0",
     "product": {
         "schema_version": 1,
         "id": "org.jyavani",
@@ -20,7 +20,7 @@
         "distribution_id": "org.jyavani.php",
         "implementation_id": "org.jyavani.php.mysql",
         "name": "Jyavani PHP",
-        "version": "2.4.6",
+        "version": "2.5.0",
         "platform_contract": "1.0.0",
         "runtime": {
             "language": "PHP",

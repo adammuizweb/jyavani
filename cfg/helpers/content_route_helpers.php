@@ -330,6 +330,10 @@ if (!function_exists('content_route_normalize_path')) {
 
             $route = content_route_find_canonical($pdo, $postId, $locale);
             if ($route === null) throw new RuntimeException('Canonical route was not persisted.');
+            if (function_exists('audit_mutation')) {
+                audit_mutation($pdo, (int)($_SESSION['user_id'] ?? 0) ?: null, 'content_route', 'canonical_changed',
+                    $postId, 'core.routes', ['path' => $current['path'] ?? null], ['path' => $route['path'], 'locale' => $locale]);
+            }
             content_route_transaction_finish($pdo, $transaction);
             return $route;
         } catch (Throwable $error) {
@@ -365,6 +369,10 @@ if (!function_exists('content_route_normalize_path')) {
             $stmt->execute([':locale' => $locale, ':path' => $path]);
             $route = $stmt->fetch(PDO::FETCH_ASSOC);
             if (!is_array($route)) throw new RuntimeException('Content route alias was not persisted.');
+            if (function_exists('audit_mutation')) {
+                audit_mutation($pdo, (int)($_SESSION['user_id'] ?? 0) ?: null, 'content_route', 'alias_added',
+                    $postId, 'core.routes', [], ['path' => $route['path'], 'locale' => $locale]);
+            }
             content_route_transaction_finish($pdo, $transaction);
             return $route;
         } catch (Throwable $error) {
@@ -434,9 +442,21 @@ if (!function_exists('content_route_normalize_path')) {
         if (function_exists('jy_cache_invalidate')) jy_cache_invalidate();
         if ($postId <= 0) throw new InvalidArgumentException('Post ID must be positive.');
         $locale = content_route_normalize_locale($locale);
-        $stmt = $pdo->prepare('DELETE FROM content_routes WHERE post_id = :post_id AND locale = :locale');
-        $stmt->execute([':post_id' => $postId, ':locale' => $locale]);
-        return $stmt->rowCount();
+        $transaction = content_route_transaction_begin($pdo);
+        try {
+            $stmt = $pdo->prepare('DELETE FROM content_routes WHERE post_id = :post_id AND locale = :locale');
+            $stmt->execute([':post_id' => $postId, ':locale' => $locale]);
+            $deleted = $stmt->rowCount();
+            if ($deleted && function_exists('audit_mutation')) {
+                audit_mutation($pdo, (int)($_SESSION['user_id'] ?? 0) ?: null, 'content_route', 'deleted',
+                    $postId, 'core.routes', ['count' => $deleted, 'locale' => $locale], ['count' => 0]);
+            }
+            content_route_transaction_finish($pdo, $transaction);
+            return $deleted;
+        } catch (Throwable $error) {
+            content_route_transaction_cancel($pdo, $transaction);
+            throw $error;
+        }
     }
 
     function content_route_conflicts_with_setting_path(PDO $pdo, string $path, bool $prefix = true): bool

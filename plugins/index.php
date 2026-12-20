@@ -1909,6 +1909,7 @@ function plugin_sync_permissions(PDO $pdo): array {
         $existing = [];
         foreach ($rows as $row) $existing[(string)$row['permission_key']] = $row;
         $oldPolicy = $existing;
+        $auditPolicy = ($existing || $desired) && function_exists('audit_plugin_policy') ? audit_plugin_policy($pdo) : null;
 
         foreach ($installedPermissions + $desired as $key => $permission) {
             if (!isset($existing[$key])) continue;
@@ -1996,6 +1997,14 @@ function plugin_sync_permissions(PDO $pdo): array {
             }
         }
 
+        if ($auditPolicy !== null) {
+            $afterPolicy = audit_plugin_policy($pdo);
+            $operation = audit_log_operation_id();
+            foreach ($auditPolicy + $afterPolicy as $key => $_) {
+                audit_mutation($pdo, null, 'plugin_permission', 'synced', $key, 'core.plugin_sync',
+                    $auditPolicy[$key] ?? [], $afterPolicy[$key] ?? [], $operation);
+            }
+        }
         if ($started) $pdo->commit();
         $GLOBALS['_plugin_ready_permissions'] = array_fill_keys(array_keys($desired), true);
         if ($started && function_exists('do_action')) {

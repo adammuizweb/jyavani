@@ -130,6 +130,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     'parent_id' => $parent_id,
                     'created_by' => $uid,
                 ]);
+                audit_row_changes($pdo, $uid, 'category', 'admin.categories.add', [], audit_rows($pdo, 'category', [$categoryId]));
                 $pdo->commit();
                 adiwira_redirect_with_flash($return_to, 'success', __('Category saved successfully.'));
             } else {

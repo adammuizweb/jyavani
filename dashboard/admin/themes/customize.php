@@ -232,7 +232,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !empty($_POST['tc_main_save
             $raw = $_POST[$key] ?? '';
             $mods[$key] = $field_sanitizers[$type]($raw);
         }
-        theme_mods_save($pdo, $folder, $mods);
+        audit_transaction($pdo, static function () use ($pdo, $uid, $folder, $mods): void {
+            $read = $pdo->prepare('SELECT `value` FROM settings WHERE `key` = ? FOR UPDATE');
+            $read->execute(['theme_mods_' . $folder]);
+            $before = $read->fetchColumn();
+            if (!theme_mods_save($pdo, $folder, $mods)) throw new RuntimeException('Theme settings write failed.');
+            $read->execute(['theme_mods_' . $folder]);
+            audit_mutation($pdo, $uid, 'theme', 'customized', $folder, 'admin.themes.customize',
+                ['mods' => $before], ['mods' => $read->fetchColumn()]);
+        });
     }
     adiwira_redirect_with_flash($selfUrl . '&partial=main', 'success', __('Main layout saved.'));
     return;
@@ -743,7 +751,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !empty($_POST['tz_action'])
         $config = (isset($tzWidgets[$type]) && is_array($tzWidgets[$type]['default_config'] ?? null)) ? $tzWidgets[$type]['default_config'] : [];
         $title = trim((string)($_POST['tz_title'] ?? ''));
         if ($title !== '') $config['title'] = $title;
-        if (theme_zone_add_item($pdo, $zone, $type, $config, (string)($tzWidgets[$type]['label'] ?? $type), $position, $folder)) {
+        if (audit_theme_widgets($pdo, $uid, $folder, static fn() =>
+            theme_zone_add_item($pdo, $zone, $type, $config, (string)($tzWidgets[$type]['label'] ?? $type), $position, $folder))) {
             adiwira_redirect_with_flash($backUrl, 'success', sprintf(__('Widget added to %s.'), (string)($themeLayout[$zone]['positions'][$position]['label'] ?? $position)));
             return;
         }
@@ -761,7 +770,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !empty($_POST['tz_action'])
         foreach ($storedStmt->fetchAll(PDO::FETCH_ASSOC) as $storedItem) {
             $storedItems[(int)$storedItem['id']] = (string)$storedItem['type'];
         }
-        $idx = 0;
+        $changes = [];
         foreach ($orderIds as $wid) {
             $wid = (int)$wid;
             if ($wid <= 0 || !isset($submitted[$wid])) continue;
@@ -773,17 +782,26 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !empty($_POST['tz_action'])
             $active = !empty($data['active']);
             $newPosition = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)($data['position'] ?? ''));
             $config = tz_sanitize_config($type, $config, $tzWidgets);
-            theme_zone_update_item($pdo, $wid, $config, $title, $newPosition);
-            theme_zone_toggle_item($pdo, $wid, $active);
-            theme_zone_set_order($pdo, $wid, $idx++);
+            $changes[$wid] = [$config, $title, $newPosition, $active];
         }
+        audit_theme_widgets($pdo, $uid, $folder, static function (array $locked) use ($pdo, $changes, $zone): bool {
+            $idx = 0;
+            foreach ($changes as $wid => [$config, $title, $newPosition, $active]) {
+                if (($locked[$wid]['zone_slug'] ?? null) !== $zone
+                    || !theme_zone_update_item($pdo, $wid, $config, $title, $newPosition)
+                    || !theme_zone_toggle_item($pdo, $wid, $active)
+                    || !theme_zone_set_order($pdo, $wid, $idx++)) return false;
+            }
+            return true;
+        });
         adiwira_redirect_with_flash($backUrl, 'success', __('Zone settings saved.'));
         return;
     }
 
     if ($action === 'delete' && !empty($_POST['tz_id'])) {
         $id = (int)$_POST['tz_id'];
-        if (theme_zone_delete_item($pdo, $id)) {
+        if (audit_theme_widgets($pdo, $uid, $folder, static fn(array $locked) =>
+            ($locked[$id]['zone_slug'] ?? null) === $zone && theme_zone_delete_item($pdo, $id))) {
             adiwira_redirect_with_flash($backUrl, 'success', __('Widget removed.'));
             return;
         }
@@ -820,6 +838,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !empty($_POST['tz_action'])
             }
         }
 
+        $defaultsToAdd = [];
         foreach ($layoutDefaults as $position => $items) {
             if (!is_array($items)) continue;
             // A single default widget can be declared as an object instead of an array
@@ -834,10 +853,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !empty($_POST['tz_action'])
                     $config = theme_zone_prepare_default_config($pdo, $type, $config);
                 }
                 if (!array_key_exists('title', $config)) $config['title'] = $title;
-                theme_zone_add_item($pdo, $zone, $type, $config, $title, $position, $folder);
+                $defaultsToAdd[] = [$type, $config, $title, $position];
             }
         }
 
+        audit_theme_widgets($pdo, $uid, $folder, static function (array $locked) use ($pdo, $zone, $folder, $defaultsToAdd): bool {
+            if (in_array($zone, array_column($locked, 'zone_slug'), true)) return false;
+            foreach ($defaultsToAdd as [$type, $config, $title, $position]) {
+                if (!theme_zone_add_item($pdo, $zone, $type, $config, $title, $position, $folder)) return false;
+            }
+            return true;
+        });
         adiwira_redirect_with_flash($backUrl, 'success', __('Default layout loaded.'));
         return;
     }

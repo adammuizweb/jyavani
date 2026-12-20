@@ -128,7 +128,10 @@ $performUndo = static function () use ($pdo, $uid, $resource, $config, $items, $
                 'bulk' => true,
                 'undo' => true,
             ]);
-            if ($resource === 'article' || $resource === 'page') {
+            if ($resource === 'theme') {
+                audit_mutation($pdo, $uid, 'theme_content', 'status_change_undone', $id, 'admin.content.undo',
+                    ['status' => $items[$id]['changed_status']], ['status' => $items[$id]['previous_status']], $operationId, $undoAuditId);
+            } elseif ($resource === 'article' || $resource === 'page') {
                 audit_log_content_event(
                     $pdo,
                     $resource,

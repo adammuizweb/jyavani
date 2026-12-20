@@ -16,7 +16,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     exit;
 }
 
-adiwira_require_permission($pdo, 'core.menus.manage', true);
+[$uid] = adiwira_require_permission($pdo, 'core.menus.manage', true);
 $canTranslateMenus = function_exists('ct_user_can_integration')
     && ct_user_can_integration($pdo, 'core.menus.manage');
 
@@ -70,6 +70,7 @@ try {
         ct_ensure_schema($pdo);
     }
     $pdo->beginTransaction();
+    $auditBefore = audit_rows($pdo, 'menu_item', [$menuId], 'menu');
 
     // Map temp negative client IDs → real DB IDs (for new items that are parents)
     $idMap = [];
@@ -170,6 +171,7 @@ try {
         $st->execute([$menuId]);
     }
 
+    audit_row_changes($pdo, $uid, 'menu_item', 'admin.menus.items_save', $auditBefore, audit_rows($pdo, 'menu_item', [$menuId], 'menu'));
     $pdo->commit();
     echo json_encode(['ok' => true, 'message' => 'Menu items saved']);
 

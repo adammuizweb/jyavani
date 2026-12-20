@@ -54,6 +54,7 @@ try {
     $stmt = $pdo->prepare("UPDATE posts SET is_deleted = 1, deleted_at = NOW(), updated_at = NOW(), updated_by = :updated_by WHERE id = :id AND type = 'sc_preset' AND is_deleted = 0 LIMIT 1");
     $stmt->execute([':id' => $id, ':updated_by' => $uid]);
     if ($stmt->rowCount() !== 1) throw new RuntimeException('Preset delete did not affect one row.');
+    audit_mutation($pdo, $uid, 'preset', 'trashed', $id, 'admin.shortcodes.delete', ['is_deleted' => false], ['is_deleted' => true]);
     $pdo->commit();
 
     try {

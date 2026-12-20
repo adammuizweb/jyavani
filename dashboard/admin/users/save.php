@@ -194,6 +194,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         try {
             $pdo->beginTransaction();
             $targetUserId = $id;
+            $operation = audit_log_operation_id();
             $assignRoles = $actorIsSiteOwner;
             if ($assignRoles && !authorization_lock_site_owner_actor($pdo, $uid)) {
                 throw new RuntimeException('Site Owner authorization changed.');
@@ -262,12 +263,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     $params[':password'] = password_hash($plain_password, PASSWORD_DEFAULT);
                 }
 
+                $auditBefore = audit_rows($pdo, 'user', [$id]);
                 $stmtUpd = $pdo->prepare($sql);
                 if (!$stmtUpd->execute($params)) {
                     throw new RuntimeException('User update failed.');
                 }
                 if ($plain_password !== '' && function_exists('auth_sessions_revoke_user')) {
-                    auth_sessions_revoke_user($pdo, $id, $uid, 'password_reset');
+                    auth_sessions_revoke_user($pdo, $id, $uid, 'password_reset', operation: $operation);
                 }
             } else {
                 $stmtIns = $pdo->prepare("
@@ -310,6 +312,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 }
             }
 
+            audit_row_changes($pdo, $uid, 'user', 'admin.users.save', $editing ? $auditBefore : [],
+                audit_rows($pdo, 'user', [$targetUserId]), operation: $operation);
+            if ($roleChange !== null) audit_role_change($pdo, $uid, $targetUserId, $roleChange, $operation);
             $pdo->commit();
             if ($roleChange !== null && function_exists('do_action')) {
                 // authorization_user_roles_changed(user ID, old role IDs, new role IDs, actor ID, PDO)

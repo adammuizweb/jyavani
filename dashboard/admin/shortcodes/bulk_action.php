@@ -49,6 +49,7 @@ try {
     $params = $ids;
     if ($role !== 'admin') $params[] = $uid;
 
+    $before = audit_rows($pdo, 'preset', $ids);
     $deletedIds = [];
     if ($action === 'delete') {
         $select = $pdo->prepare("SELECT id FROM posts WHERE id IN ($placeholders) AND type = 'sc_preset' AND is_deleted = 0$ownership FOR UPDATE");
@@ -72,6 +73,8 @@ try {
     if ($action === 'delete' && count($deletedIds) !== $affected) {
         throw new RuntimeException('Preset bulk delete count changed during transaction.');
     }
+    audit_row_changes($pdo, $uid, 'preset', 'admin.shortcodes.bulk', $before,
+        audit_rows($pdo, 'preset', $ids), $action === 'delete' ? 'trashed' : 'status_changed');
     $pdo->commit();
 
     if ($action === 'delete') {

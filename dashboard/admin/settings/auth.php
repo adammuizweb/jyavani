@@ -108,8 +108,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
         adiwira_json(['ok' => false, 'error' => __('Invalid CSRF token.')]);
         exit;
     }
-    $stmt = $pdo->prepare("DELETE FROM login_attempts WHERE id = ?");
-    $stmt->execute([$id]);
+    audit_transaction($pdo, static function () use ($pdo, $id, $uid): void {
+        $stmt = $pdo->prepare("DELETE FROM login_attempts WHERE id = ?");
+        $stmt->execute([$id]);
+        if ($stmt->rowCount() === 1) {
+            audit_mutation($pdo, $uid, 'auth', 'attempt_deleted', $id, 'admin.settings.auth', ['exists' => true], ['exists' => false]);
+        }
+    });
     adiwira_json(['ok' => true]);
     exit;
 }
@@ -287,11 +292,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new RuntimeException('Failed to start authentication settings transaction.');
             }
             $transaction = ['owned' => true, 'savepoint' => null];
+            $auditBefore = audit_settings_snapshot($pdo, 'auth');
             foreach ($settings as $key => $value) {
                 if (!settings_set($pdo, $key, $value, 1)) {
                     throw new RuntimeException('Failed to persist authentication setting.');
                 }
             }
+            audit_editor_change($pdo, $uid, 'auth', 'settings', $auditBefore, audit_settings_snapshot($pdo, 'auth'));
             if (!$pdo->commit()) throw new RuntimeException('Failed to commit authentication settings.');
             $saved = true;
         } catch (Throwable $e) {

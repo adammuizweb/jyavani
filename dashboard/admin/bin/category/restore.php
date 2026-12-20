@@ -84,6 +84,7 @@ try {
     ]);
 
     do_action('admin_category_before_restore_commit', $id, $pdo);
+    audit_mutation($pdo, $uid, 'category', 'restored', $id, 'admin.bin.category', ['is_deleted' => true], ['is_deleted' => false]);
     $pdo->commit();
 
     adiwira_redirect_with_flash($returnTo, 'success', __('Category restored successfully.'));

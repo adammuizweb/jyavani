@@ -76,6 +76,7 @@ try {
         LIMIT 1
     ")->execute([':id' => $id]);
 
+    audit_mutation($pdo, $uid, 'theme_content', 'purged', $id, 'admin.bin.theme', ['is_deleted' => true], []);
     $pdo->commit();
 
     adiwira_redirect_with_flash($returnTo, 'success', __('Theme permanently deleted.'));

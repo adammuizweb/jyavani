@@ -342,10 +342,11 @@ function update_operation_request_cancel(string $token, int $ownerId): array
         if ($record['done'] || !$record['cancel_allowed']) {
             return ['ok' => false, 'reason' => 'not_allowed', 'record' => $record];
         }
+        $changed = !$record['cancel_requested'];
         $record['cancel_requested'] = true;
         $record['updated_at'] = time();
         if (!update_operation_write_locked($path, $record)) return ['ok' => false, 'reason' => 'unavailable'];
-        return ['ok' => true, 'reason' => 'requested', 'record' => $record];
+        return ['ok' => true, 'reason' => 'requested', 'record' => $record, 'changed' => $changed];
     } finally {
         @flock($lock, LOCK_UN);
         @fclose($lock);

@@ -50,15 +50,19 @@ try {
         $params[':uid'] = $uid;
     }
 
-    $sql .= " LIMIT 1";
+    $pdo->beginTransaction();
+    $sql .= " LIMIT 1 FOR UPDATE";
 
     $check = $pdo->prepare($sql);
     $check->execute($params);
     $row = $check->fetch(PDO::FETCH_ASSOC);
 
     if (!$row) {
+        $pdo->rollBack();
         adiwira_json(['ok' => false, 'error' => __('File not found')], 404);
+        exit;
     }
+    $before = $row;
 
     $setClause = "title = :title, caption = :caption, credit = :credit, updated_at = NOW()";
     $execParams = [
@@ -95,8 +99,12 @@ try {
     $q->execute($params2);
     $row = $q->fetch(PDO::FETCH_ASSOC);
     if (!$row) {
+        $pdo->rollBack();
         adiwira_json(['ok' => false, 'error' => __('File is no longer active.')], 409);
+        exit;
     }
+    audit_editor_change($pdo, $uid, 'file', (string)$id, $before, $row);
+    $pdo->commit();
 
     adiwira_json([
         'ok'   => true,
@@ -105,7 +113,8 @@ try {
     ], 200);
 
 } catch (Throwable $e) {
-    error_log('modal_file/save.php error: ' . $e->getMessage());
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    error_log('modal_file/save.php update failed');
     adiwira_json([
         'ok'    => false,
         'error' => __('DB error'),

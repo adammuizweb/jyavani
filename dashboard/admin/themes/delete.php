@@ -64,6 +64,7 @@ try {
         'audit_id' => adiwira_bin_record_audit($pdo, 'theme', $id, $uid, 'theme.trashed'),
     ]];
 
+    audit_mutation($pdo, $uid, 'theme_content', 'trashed', $id, 'admin.themes.delete', ['is_deleted' => false], ['is_deleted' => true]);
     $pdo->commit();
     $successMessage = adiwira_notification_identity($theme['title'] ?? '', $id) . ': ' . __('Theme partial moved to trash successfully.');
     try {

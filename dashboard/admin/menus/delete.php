@@ -19,7 +19,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     adiwira_redirect_with_flash($returnTo, 'error', __('Method not allowed.'));
 }
 
-adiwira_require_permission($pdo, 'core.menus.manage', false);
+[$uid] = adiwira_require_permission($pdo, 'core.menus.manage', false);
 
 $token = (string)($_POST['csrf_token'] ?? '');
 if (!adiwira_csrf_validate($token)) {
@@ -48,10 +48,15 @@ if (!empty($menu['is_default'])) {
 
 try {
     $pdo->beginTransaction();
+    $before = audit_rows($pdo, 'menu', [$menuId]);
+    $children = audit_rows($pdo, 'menu_item', [$menuId], 'menu');
 
     $pdo->prepare("DELETE FROM menu_items WHERE menu_id = :mid")->execute([':mid' => $menuId]);
     $pdo->prepare("DELETE FROM menus WHERE id = :id")->execute([':id' => $menuId]);
 
+    $operation = audit_log_operation_id();
+    audit_row_changes($pdo, $uid, 'menu_item', 'admin.menus.delete', $children, [], operation: $operation);
+    audit_row_changes($pdo, $uid, 'menu', 'admin.menus.delete', $before, [], operation: $operation);
     $pdo->commit();
     adiwira_redirect_with_flash($returnTo, 'success', __('Menu deleted successfully.'));
 

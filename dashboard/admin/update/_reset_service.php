@@ -17,7 +17,7 @@ function cms_reinstall_hard_reset_plugin_names(): array
     return $names;
 }
 
-function cms_reinstall_hard_reset(PDO $pdo): array
+function cms_reinstall_hard_reset(PDO $pdo, ?int $actor = null): array
 {
     if ($pdo->inTransaction()) throw new RuntimeException(__('Hard reset requires transaction ownership.'));
     $messages = [];
@@ -30,7 +30,7 @@ function cms_reinstall_hard_reset(PDO $pdo): array
 
     $pdo->beginTransaction();
     try {
-        $pdo->exec("UPDATE settings SET value = 'default' WHERE key = 'active_theme'");
+        $pdo->exec("UPDATE settings SET value = 'default' WHERE `key` = 'active_theme'");
         $messages[] = __('Theme reset to default.');
 
         $pdo->exec("UPDATE themes SET is_active = 0");
@@ -73,6 +73,9 @@ function cms_reinstall_hard_reset(PDO $pdo): array
         $messages[] = __('Auth paths reset (admin: /dashboard/, login: /login/).');
 
         $pdo->exec("REPLACE INTO settings (`key`, `value`, `autoload`) VALUES ('posts_per_page', '10', 1)");
+        if ($actor !== null) {
+            audit_mutation($pdo, $actor, 'cms', 'reset', 'core', 'admin.update.reset', [], ['reset' => true]);
+        }
         $pdo->commit();
     } catch (Throwable $error) {
         if ($pdo->inTransaction()) $pdo->rollBack();

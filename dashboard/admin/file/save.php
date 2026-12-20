@@ -37,6 +37,7 @@ function _filesave_has_col(PDO $pdo, string $col): bool {
 }
 
 try {
+    $pdo->beginTransaction();
     $checkSql = "SELECT * FROM `file` WHERE id = :id AND is_deleted = 0";
     $checkParams = [':id' => $id];
 
@@ -45,16 +46,18 @@ try {
         $checkParams[':uid'] = $uid;
     }
 
-    $checkSql .= " LIMIT 1";
+    $checkSql .= " LIMIT 1 FOR UPDATE";
 
     $check = $pdo->prepare($checkSql);
     $check->execute($checkParams);
     $row = $check->fetch(PDO::FETCH_ASSOC);
 
     if (!$row) {
+        $pdo->rollBack();
         adiwira_json(['ok' => false, 'error' => __('File not found')], 404);
     }
 
+    $before = $row;
     $setClause = "title = :title, caption = :caption, credit = :credit, updated_at = NOW()";
     $execParams = [
         ':title'   => ($title !== '' ? $title : null),
@@ -90,8 +93,11 @@ try {
     $stmt2->execute($rowParams);
     $row = $stmt2->fetch(PDO::FETCH_ASSOC);
     if (!$row) {
+        $pdo->rollBack();
         adiwira_json(['ok' => false, 'error' => __('File is no longer active.')], 409);
     }
+    audit_editor_change($pdo, $uid, 'file', (string)$id, $before, $row);
+    if (!$pdo->commit()) throw new RuntimeException('File update commit failed.');
 
     adiwira_json([
         'ok'   => true,
@@ -100,6 +106,7 @@ try {
     ], 200);
 
 } catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
     error_log('file/save.php error: ' . $e->getMessage());
     adiwira_json(['ok' => false, 'error' => __('DB error')], 500);
 }

@@ -654,6 +654,7 @@ function shortcode_layout_atomic_save(
             if ($mode === 0) $mode = 0644;
         }
 
+        $changed = $isNew || !hash_equals(hash('sha256', $content), (string)hash_file('sha256', $target));
         $temporary = null;
         try {
             for ($attempt = 0; $attempt < 10; $attempt++) {
@@ -690,7 +691,7 @@ function shortcode_layout_atomic_save(
             if ($temporary !== null) @unlink($temporary);
             throw new ShortcodeLayoutManagerException(shortcode_layout_message('Failed to save layout file.'), 0, $error);
         }
-        return ['file' => $file, 'name' => substr($file, 0, -4), 'path' => $target, 'new' => $isNew];
+        return ['file' => $file, 'name' => substr($file, 0, -4), 'path' => $target, 'new' => $isNew, 'changed' => $changed];
     });
 }
 

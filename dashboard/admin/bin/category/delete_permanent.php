@@ -69,6 +69,7 @@ try {
         throw new DomainException(__('Cannot permanently delete: the category still has subcategories. Delete or move them first.'));
     }
 
+    $auditBefore = audit_rows($pdo, 'category', [$id]);
     $pdo->prepare("DELETE FROM post_categories WHERE category_id = :id")
         ->execute([':id' => $id]);
 
@@ -81,6 +82,7 @@ try {
         LIMIT 1
     ")->execute([':id' => $id]);
 
+    audit_row_changes($pdo, $uid, 'category', 'admin.bin.category', $auditBefore, audit_rows($pdo, 'category', [$id]), delete: 'purged');
     $pdo->commit();
 
     adiwira_redirect_with_flash($returnTo, 'success', __('Category permanently deleted.'));

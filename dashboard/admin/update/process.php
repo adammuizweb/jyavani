@@ -94,4 +94,8 @@ if (($result['ok'] ?? false) !== true) {
     }
     adiwira_json(['ok' => false, 'error' => __('Not found')], 404);
 }
+if (!empty($result['changed'])) {
+    audit_published($pdo, static fn() => audit_mutation($pdo, $uid, 'update', 'cancellation_requested',
+        $current['type'], 'admin.update.process', ['requested' => false], ['requested' => true]));
+}
 adiwira_json($publicState($current), 202);

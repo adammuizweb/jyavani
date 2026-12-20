@@ -19,7 +19,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     adiwira_redirect_with_flash($returnTo, 'error', __('Method not allowed.'));
 }
 
-adiwira_require_permission($pdo, 'core.menus.manage', false);
+[$uid] = adiwira_require_permission($pdo, 'core.menus.manage', false);
 
 $token = (string)($_POST['csrf_token'] ?? '');
 if (!adiwira_csrf_validate($token)) {
@@ -42,9 +42,13 @@ if ($action === 'create') {
         adiwira_redirect_with_flash($returnTo, 'error', 'Slug "' . htmlspecialchars($slug) . '" sudah digunakan.');
     }
 
-    $st = $pdo->prepare("INSERT INTO menus (name, slug) VALUES (:name, :slug)");
-    $st->execute([':name' => $name, ':slug' => $slug]);
-    $menuId = (int)$pdo->lastInsertId();
+    $menuId = audit_transaction($pdo, static function () use ($pdo, $uid, $name, $slug): int {
+        $st = $pdo->prepare("INSERT INTO menus (name, slug) VALUES (:name, :slug)");
+        $st->execute([':name' => $name, ':slug' => $slug]);
+        $id = (int)$pdo->lastInsertId();
+        audit_row_changes($pdo, $uid, 'menu', 'admin.menus.save', [], audit_rows($pdo, 'menu', [$id]));
+        return $id;
+    });
 
     $returnTo = ADMIN_BASE_PATH . '/?page=admin/menus/index&menu_id=' . $menuId;
     adiwira_redirect_with_flash($returnTo, 'success', __('Menu') . ' "' . htmlspecialchars($name) . '" ' . __('created successfully.'));
@@ -65,8 +69,12 @@ if ($action === 'rename') {
         adiwira_redirect_with_flash($returnTo, 'error', 'Slug "' . htmlspecialchars($slug) . '" sudah digunakan.');
     }
 
-    $st = $pdo->prepare("UPDATE menus SET name = :name, slug = :slug WHERE id = :id");
-    $st->execute([':name' => $name, ':slug' => $slug, ':id' => $menuId]);
+    audit_transaction($pdo, static function () use ($pdo, $uid, $name, $slug, $menuId): void {
+        $before = audit_rows($pdo, 'menu', [$menuId]);
+        $st = $pdo->prepare("UPDATE menus SET name = :name, slug = :slug WHERE id = :id");
+        $st->execute([':name' => $name, ':slug' => $slug, ':id' => $menuId]);
+        audit_row_changes($pdo, $uid, 'menu', 'admin.menus.save', $before, audit_rows($pdo, 'menu', [$menuId]));
+    });
 
     adiwira_redirect_with_flash($returnTo, 'success', __('Menu updated successfully.'));
 }
@@ -77,9 +85,12 @@ if ($action === 'set_default') {
         adiwira_redirect_with_flash($returnTo, 'error', __('Invalid menu.'));
     }
 
-    $pdo->exec("UPDATE menus SET is_default = 0");
-    $st = $pdo->prepare("UPDATE menus SET is_default = 1 WHERE id = :id");
-    $st->execute([':id' => $menuId]);
+    audit_transaction($pdo, static function () use ($pdo, $uid, $menuId): void {
+        $before = audit_rows($pdo, 'menu', [0, 1], 'default');
+        if (!isset($before[$menuId])) throw new DomainException('Menu not found.');
+        $pdo->prepare('UPDATE menus SET is_default = (id = ?)')->execute([$menuId]);
+        audit_row_changes($pdo, $uid, 'menu', 'admin.menus.save', $before, audit_rows($pdo, 'menu', [0, 1], 'default'), 'default_changed');
+    });
 
     adiwira_redirect_with_flash($returnTo, 'success', __('Default menu updated successfully.'));
 }

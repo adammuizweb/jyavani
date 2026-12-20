@@ -290,20 +290,30 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                         throw new RuntimeException('Profile credentials changed before save.');
                     }
                 }
+                $snapshot = $pdo->prepare('SELECT name, email, img, bio, phone FROM users WHERE id = ? AND is_deleted = 0 FOR UPDATE');
+                $snapshot->execute([$uid]);
+                $before = $snapshot->fetch(PDO::FETCH_ASSOC);
+                if (!$before) throw new RuntimeException('Profile unavailable.');
                 $stmtUpd = $pdo->prepare($sql);
                 if (!$stmtUpd->execute($params)) {
                     throw new RuntimeException('Profile update failed.');
                 }
+                $operation = audit_log_operation_id();
                 if ($pass !== '' && function_exists('auth_sessions_revoke_user')) {
                     auth_sessions_revoke_user(
                         $pdo,
                         $uid,
                         $uid,
                         'password_changed',
-                        session_correlation_id(false)
+                        session_correlation_id(false), true, $operation
                     );
                 }
-                $pdo->commit();
+                $snapshot->execute([$uid]);
+                $after = $snapshot->fetch(PDO::FETCH_ASSOC);
+                if (!$after) throw new RuntimeException('Saved profile unavailable.');
+                if ($pass !== '') $after['password_changed'] = true;
+                audit_editor_change($pdo, $uid, 'profile', (string)$uid, $before, $after, $operation);
+                if (!$pdo->commit()) throw new RuntimeException('Profile commit failed.');
 
                 $_SESSION['user_name'] = $name;
                 $_SESSION['user_email'] = $email;
@@ -694,6 +704,14 @@ if (!empty($errors) && function_exists('adiwira_bootstrap_toasts_script')) {
     if (previewInitial) previewInitial.hidden = false;
   }
 
+  function changeProfileImage(value){
+    const url = String(value || '').trim();
+    setPreview(url);
+    if (!imgInput || imgInput.value === url) return;
+    imgInput.value = url;
+    imgInput.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
   function openDeleteModal(){
     if (!deleteModal) return;
     deleteModalReturnFocus = document.activeElement;
@@ -758,8 +776,7 @@ if (!empty($errors) && function_exists('adiwira_bootstrap_toasts_script')) {
       .then(function(detail){
         const m = (typeof normalizeMedia === 'function') ? normalizeMedia(detail) : (detail || null);
         if (!m || !m.url) return;
-        setPreview(m.url);
-        if (imgInput) imgInput.value = m.url;
+        changeProfileImage(m.url);
         if (uploadError) {
           uploadError.style.display = 'none';
           uploadError.innerText = '';
@@ -772,8 +789,7 @@ if (!empty($errors) && function_exists('adiwira_bootstrap_toasts_script')) {
   });
 
   clearBtn?.addEventListener('click', function(){
-    if (imgInput) imgInput.value = '';
-    setPreview('');
+    changeProfileImage('');
     if (uploadError) {
       uploadError.style.display = 'none';
       uploadError.innerText = '';
@@ -792,6 +808,7 @@ if (!empty($errors) && function_exists('adiwira_bootstrap_toasts_script')) {
 
     const formData = new FormData();
     formData.append('image', file);
+    formData.append('csrf_token', profileSaveForm.elements.csrf_token.value);
 
     fetch('<?= ADMIN_BASE_PATH ?>/admin/upload_image.php', {
       method: 'POST',
@@ -803,8 +820,7 @@ if (!empty($errors) && function_exists('adiwira_bootstrap_toasts_script')) {
       if (uploadLoader) uploadLoader.style.display = 'none';
 
       if (data.success) {
-        setPreview(data.url);
-        if (imgInput) imgInput.value = data.url;
+        changeProfileImage(data.url);
       } else {
         if (uploadError) {
           uploadError.innerText = data.error || <?= json_encode(__('Failed to upload image.')) ?>;

@@ -205,6 +205,40 @@ if (!in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $check(!$pdo->query("SELECT COUNT(*) FROM audit_events WHERE resource_type='theme'")->fetchColumn(),
         'rolling back theme changes removes all corresponding audit rows');
 
+    $pdo->beginTransaction();
+    $media = ['visibility'=>'public','title'=>'Before','alt'=>'Old','updated_at'=>'yesterday','storage_path'=>'hidden'];
+    audit_editor_change($pdo, 7, 'media', '12', $media, array_replace($media, ['updated_at'=>'today']));
+    audit_editor_change($pdo, 7, 'media', '12', $media, array_replace($media, ['alt'=>'New','credit'=>'Photographer']));
+    $diff = json_decode($pdo->query("SELECT changes FROM audit_events WHERE event_key='media.metadata_updated'")->fetchColumn(), true);
+    $check(array_keys($diff) === ['alt','credit'] && $diff['alt'] === ['before'=>'Old','after'=>'New'],
+        'media metadata records the actual patch and ignores timestamp-only changes');
+    $site = audit_settings_snapshot($pdo, 'site');
+    $pdo->exec("INSERT INTO settings (`key`,value) VALUES ('site_title','New title'),('smtp_password','must-not-survive')");
+    audit_editor_change($pdo, 7, 'site', 'settings', $site, audit_settings_snapshot($pdo, 'site'));
+    audit_editor_change($pdo, 7, 'site_access', 'access', ['mode'=>'public'], ['mode'=>'dev','hash'=>'must-not-survive']);
+    audit_editor_change($pdo, 7, 'file', '9', ['visibility'=>'private'], ['visibility'=>'private','title'=>'must-not-survive']);
+    audit_editor_change($pdo, 7, 'profile', '7', ['img'=>null], ['img'=>'must-not-survive','password_changed'=>true,'phone'=>'must-not-survive']);
+    audit_asset_action($pdo, 7, 'media', 'uploaded', [13]);
+    audit_asset_action($pdo, 7, 'file', 'trashed', [90,91]);
+    $rows = $pdo->query("SELECT event_key, changes, operation_id FROM audit_events WHERE id > 1 ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
+    $check(count($rows) === 8 && $rows[1]['event_key'] === 'site.settings_changed'
+        && array_keys(json_decode($rows[1]['changes'], true)) === ['site_title']
+        && json_decode($rows[4]['changes'], true)['img']['changed'] === true
+        && !str_contains(json_encode($rows), 'must-not-survive')
+        && $rows[6]['operation_id'] === $rows[7]['operation_id'],
+        'site, access, profile and asset events exclude secrets and group bulk actions');
+    foreach (['auth'=>'recaptcha_secret','email'=>'mail_reply_to','sidebar'=>'sidebar_position'] as $section=>$key) {
+        $previous = audit_settings_snapshot($pdo, $section);
+        $pdo->prepare('INSERT INTO settings (`key`, value) VALUES (?, ?)')->execute([$key, $section === 'sidebar' ? 'left' : 'must-not-survive']);
+        audit_editor_change($pdo, 7, $section, 'settings', $previous, audit_settings_snapshot($pdo, $section));
+        $last = $pdo->query('SELECT event_key, changes FROM audit_events ORDER BY id DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC);
+        $check($last['event_key'] === $section . '.settings_changed' && !str_contains($last['changes'], 'must-not-survive')
+            && array_keys(json_decode($last['changes'], true)) === [$key], $section . ' settings record only safe changes');
+    }
+    $pdo->rollBack();
+    $check((int)$pdo->query('SELECT COUNT(*) FROM audit_events')->fetchColumn() === 1 && audit_settings_snapshot($pdo, 'site') === $site,
+        'rollback removes settings writes and associated audit rows together');
+
     audit_plugin_published($pdo, 7, 'sample', '1.0', 'admin.plugins.upload', ['installed','activated'],
         ['package_source'=>'zip', 'download_url'=>'must-not-survive']);
     audit_plugin_published($pdo, 7, 'sample', '1.1', 'admin.plugins.update', ['updated'],

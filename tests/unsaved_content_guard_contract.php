@@ -73,6 +73,12 @@ $userEditor = (string)file_get_contents($root . '/dashboard/admin/users/save.php
 $check(str_contains($profileSettings, "'save_profile' && \$errors")
     && str_contains($userEditor, "data-unsaved-guard-initial-dirty' : ''"),
     'Profile and User add/edit forms remain dirty after server-side validation errors');
+$check(str_contains($profileSettings, "imgInput.dispatchEvent(new Event('change', { bubbles: true }))")
+    && str_contains($profileSettings, 'changeProfileImage(m.url)')
+    && str_contains($profileSettings, 'changeProfileImage(data.url)')
+    && str_contains($profileSettings, "changeProfileImage('')")
+    && str_contains($profileSettings, "formData.append('csrf_token', profileSaveForm.elements.csrf_token.value)"),
+    'gallery, upload and clear notify the floating save control without forcing a permanent dirty state');
 $currentPasswordPosition = strpos($profileSettings, 'name="current_password"');
 $currentPasswordMarkup = $currentPasswordPosition !== false ? substr($profileSettings, $currentPasswordPosition, 220) : '';
 $newPasswordPosition = strpos($profileSettings, 'name="password"');

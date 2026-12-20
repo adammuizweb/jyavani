@@ -156,6 +156,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             )) {
                 throw new RuntimeException('Role deletion audit failed.');
             }
+            $operation = audit_log_operation_id();
+            audit_mutation($pdo, $uid, 'role', 'deleted', $roleId, 'admin.users.roles', $role, [], $operation, (int)$pdo->lastInsertId());
+            foreach ($roleChanges as $userId => $change) audit_role_change($pdo, $uid, $userId, $change, $operation);
             $pdo->commit();
             if (function_exists('do_action')) {
                 // authorization_role_deleted(old role, actor ID, PDO)
@@ -346,6 +349,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 foreach ($newGrantStmt->fetchAll(PDO::FETCH_ASSOC) as $newGrant) {
                     $newGrants[(string)$newGrant['permission_key']] = (string)$newGrant['scope'];
                 }
+                audit_mutation($pdo, $uid, 'role', $createdRole ? 'created' : 'updated', $roleId, 'admin.users.roles',
+                    $createdRole ? [] : $oldRole + ['grants' => $oldGrants, 'grant_count' => count($oldGrants)],
+                    $newRole + ['grants' => $newGrants, 'grant_count' => count($newGrants)]);
                 $pdo->commit();
                 if (function_exists('do_action')) {
                     // Role hooks receive old/new snapshots, actor ID, then PDO.

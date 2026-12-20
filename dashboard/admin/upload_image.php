@@ -408,6 +408,7 @@ try {
         $items = $event['items'];
         $items[0]['after'] = $createdRow;
         $event = resource_lifecycle_before_commit($pdo, $event, ['items' => $items, 'result' => ['affected' => 1]]);
+        audit_asset_action($pdo, $uid, 'media', 'uploaded', [$media_id], $event['event_id']);
         $uploadPhase = 'projection';
         $response['media'] = media_picker_data($pdo, $createdRow, $mediaContext, $uid, $role);
         $response['context'] = $mediaContext;

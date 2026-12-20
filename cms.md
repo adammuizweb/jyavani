@@ -422,6 +422,23 @@ screen is not a semantic mutation. A plugin must emit events such as
 `attempt.deleted` or `attempt.score_changed` only after the corresponding
 authorized database change succeeds.
 
+### Choosing an audit boundary
+
+The [Core action matrix](docs/audit-coverage.md) maps entry points, exceptions
+and test evidence. Plugins own their semantic events: authorize, lock, mutate,
+then compare explicit projections of the old and persisted state. If
+`audit_log_changes()` returns `[]`, skip the write. Share one operation ID
+across affected items and use a stable provider and source. Never pass raw
+request or lifecycle snapshots. For a background job use a null actor and
+identify the worker in `source`. No new plugin dependency is required.
+
+`audit_transaction($pdo, $write)` can wrap an otherwise autocommit write. It
+propagates exceptions and only commits or rolls back transactions it opened.
+An enclosing caller must roll back on failure. For already published files,
+`audit_published($pdo, $record)` opens an independent transaction and returns
+false with a generic diagnostic on failure; do not retry publication. The
+`audit_mutation_fields()` projections are Core-owned, not a plugin registry.
+
 ## Access logging
 
 Access logging is a separate, higher-volume stream in `access_events`. The Site

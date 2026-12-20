@@ -877,6 +877,26 @@ The `install.sh` runner defaults to 120 seconds and 64 KiB captured output. Depl
 - Timezone behavior follows the Database > Time system contract above.
 - `.gitignore` excludes: `.env`, `private_files/`, `cfg/var/sessions/`, `public/static/img/{year}/`
 
+## Audit Logging Requirements
+
+- Review every new or changed persistent mutation, including secondary dialogs,
+  APIs, permission reconciliation, bulk/undo, file publication and CLI workers.
+  Update `docs/audit-coverage.md` in the same change with the semantic action,
+  entry point, event, test evidence or explicit exclusion and reason.
+- Use the Core `audit_log_record()` stream and its projection helpers. Never
+  record SQL, request bodies, full rows, source, credentials, session IDs or
+  private content. Compare allowlisted locked state to the persisted result;
+  suppress no-ops and validate authorization before changing state.
+- Emit before commit on the same PDO connection. Preserve security-log IDs and
+  access-log policy. Share an operation ID across a bulk change and its effects;
+  do not log both a service and a controller for the same effect. For a published
+  filesystem change, document compensation or best-effort audit failure handling.
+- Add a runtime regression test with success, attribution, privacy, disabled
+  logging, rejection, rollback and replay as applicable. Run the standalone PHP
+  suite, including `tests/audit_coverage_contract.php` and the audit MySQL
+  contract with an explicit disposable `JY_TEST_MYSQL_DSN`. A scanner match
+  alone cannot establish runtime coverage.
+
 ## Conventions
 
 - Controllers: static methods receiving `PDO $pdo`

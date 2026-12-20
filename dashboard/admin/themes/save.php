@@ -237,6 +237,8 @@ try {
                 throw new DomainException('Published theme content cannot be scheduled directly.');
             }
             $slugLock = $pdo->prepare("SELECT id FROM posts WHERE slug = :slug AND id != :id AND type IN ('article', 'page', 'theme') AND is_deleted = 0 LIMIT 1 FOR UPDATE");
+            $explicitDate = isset($overrides['updated_at']);
+            $auditBefore = audit_rows($pdo, 'theme_content', [$id], explicitDate: $explicitDate);
             $slugLock->execute([':slug' => (string)$params[':slug'], ':id' => $id]);
             if ($slugLock->fetchColumn()) throw new DomainException('Theme slug changed.');
             $upd = $pdo->prepare("
@@ -267,6 +269,8 @@ try {
                 'status' => $params[':status'], 'editor_status' => $requestedStatus, 'publish_at_utc' => $params[':publish_at_utc'],
             ];
             do_action('admin_theme_before_edit_commit', $id, $pdo, $hookInput);
+            $auditAfter = audit_rows($pdo, 'theme_content', [$id], explicitDate: $explicitDate);
+            audit_row_changes($pdo, $user_id, 'theme_content', 'admin.themes.save', $auditBefore, $auditAfter);
             $pdo->commit();
         } catch (Throwable $error) {
             if ($pdo->inTransaction()) $pdo->rollBack();

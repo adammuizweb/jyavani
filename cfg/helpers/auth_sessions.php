@@ -162,22 +162,25 @@ function auth_sessions_audit_revoke(
     string $resourceType,
     string $resourceId,
     int $count,
-    string $reason
+    string $reason,
+    ?string $operation = null
 ): void {
     if (!function_exists('audit_log_record') || !$pdo->inTransaction()) return;
     try {
         audit_log_record($pdo, [
             'provider' => 'core',
             'event_key' => $eventKey,
+            'operation_id' => $operation ?? audit_log_operation_id(),
             'actor_user_id' => $actorUserId,
             'resource_type' => $resourceType,
             'resource_id' => $resourceId,
             'resource_label' => $resourceType === 'user' ? 'User #' . $resourceId : null,
             'source' => PHP_SAPI === 'cli' ? 'cli' : 'dashboard',
+            'changes' => audit_log_changes(['revoked' => false], ['revoked' => true]),
             'metadata' => ['count' => $count, 'reason' => $reason],
         ]);
     } catch (Throwable $error) {
-        error_log('[auth_sessions] revoke audit failed: ' . $error->getMessage());
+        error_log('[auth_sessions] revoke audit failed');
     }
 }
 
@@ -216,7 +219,8 @@ function auth_sessions_revoke(
         $stmt->execute($params);
         $count = $stmt->rowCount();
         if ($count === 1 && $audit) {
-            auth_sessions_audit_revoke($pdo, 'auth.session_revoked', $actorUserId, 'login_session', $sessionKeyHash, 1, $reason);
+            auth_sessions_audit_revoke($pdo, $reason === 'logout' ? 'auth.logout' : 'auth.session_revoked',
+                $actorUserId, 'login_session', $sessionKeyHash, 1, $reason);
         }
         if ($ownsTransaction) $pdo->commit();
         return $count;
@@ -232,7 +236,8 @@ function auth_sessions_revoke_user(
     ?int $actorUserId,
     string $reason,
     ?string $exceptSessionKeyHash = null,
-    bool $audit = true
+    bool $audit = true,
+    ?string $operation = null
 ): int {
     if ($targetUserId <= 0 || ($exceptSessionKeyHash !== null && !auth_sessions_hash_is_valid($exceptSessionKeyHash))
         || preg_match('/\A[a-z0-9][a-z0-9._-]{0,63}\z/D', $reason) !== 1) {
@@ -261,7 +266,7 @@ function auth_sessions_revoke_user(
         $stmt->execute($params);
         $count = $stmt->rowCount();
         if ($count > 0 && $audit) {
-            auth_sessions_audit_revoke($pdo, 'auth.sessions_revoked', $actorUserId, 'user', (string)$targetUserId, $count, $reason);
+            auth_sessions_audit_revoke($pdo, 'auth.sessions_revoked', $actorUserId, 'user', (string)$targetUserId, $count, $reason, $operation);
         }
         if ($ownsTransaction) $pdo->commit();
         return $count;

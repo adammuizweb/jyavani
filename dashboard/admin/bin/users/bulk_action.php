@@ -125,6 +125,8 @@ try {
             }
         }
 
+        if ($affected !== count($ids)) throw new RuntimeException('User restore selection changed.');
+        audit_user_bin($pdo, $uid, $ids, 'restored');
         $pdo->commit();
         respond_users_bin_bulk(true, "Successfully restored  {$affected} user.", 200, ['count' => $affected], $returnTo);
     }
@@ -143,6 +145,8 @@ try {
         $stmt->execute($ids);
         $affected = $stmt->rowCount();
 
+        if ($affected !== count($ids)) throw new RuntimeException('User purge selection changed.');
+        audit_user_bin($pdo, $uid, $ids, 'purged');
         $pdo->commit();
         respond_users_bin_bulk(true, "Permanently deleted  {$affected} user.", 200, ['count' => $affected], $returnTo);
     }

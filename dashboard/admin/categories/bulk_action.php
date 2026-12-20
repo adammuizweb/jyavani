@@ -123,6 +123,7 @@ try {
         }
     }
 
+    $auditBefore = audit_rows($pdo, 'category', $ids);
     if ($action === 'delete') {
         $chk = $pdo->prepare("
             SELECT DISTINCT parent_id
@@ -191,6 +192,7 @@ try {
         }
 
         $successMessage = sprintf(__('%d category(ies) moved to trash.'), $affected);
+        audit_row_changes($pdo, $uid, 'category', 'admin.categories.bulk', $auditBefore, audit_rows($pdo, 'category', $ids), 'trashed');
         $pdo->commit();
         try {
             $extra = ['count' => $affected];
@@ -288,6 +290,7 @@ try {
                 'parent_id' => $parent === 0 ? null : $parent,
             ]);
         }
+        audit_row_changes($pdo, $uid, 'category', 'admin.categories.bulk', $auditBefore, audit_rows($pdo, 'category', $ids), 'parent_changed');
         $pdo->commit();
         respond_categories_bulk(true, __('Parent changed for') . " {$affected} " . __('categories.'), 200, ['count' => $affected], $returnTo);
     }

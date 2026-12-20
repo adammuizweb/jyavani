@@ -114,6 +114,7 @@ try {
         }
     }
 
+    $auditBefore = audit_rows($pdo, 'category', $ids);
     if ($action === 'restore') {
         $selectedIdMap = array_fill_keys($ids, true);
         foreach ($selectedCategories as $selectedCategory) {
@@ -139,6 +140,7 @@ try {
             do_action('admin_category_before_restore_commit', (int)$selectedCategory['id'], $pdo);
         }
 
+        audit_row_changes($pdo, $uid, 'category', 'admin.bin.category', $auditBefore, audit_rows($pdo, 'category', $ids), 'restored');
         $pdo->commit();
         respond_category_bin_bulk(true, "Successfully restored  {$affected} kategori.", 200, ['count' => $affected], $returnTo);
     }
@@ -177,6 +179,7 @@ try {
         $stmt->execute($ids);
         $affected = $stmt->rowCount();
 
+        audit_row_changes($pdo, $uid, 'category', 'admin.bin.category', $auditBefore, audit_rows($pdo, 'category', $ids), delete: 'purged');
         $pdo->commit();
         respond_category_bin_bulk(true, "Permanently deleted  {$affected} kategori.", 200, ['count' => $affected], $returnTo);
     }

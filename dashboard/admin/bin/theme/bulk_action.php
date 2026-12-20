@@ -91,6 +91,7 @@ try {
                 if (!user_can($pdo, $uid, $permission, ['owner_id' => (int)$theme['created_by']])) throw new DomainException('Theme bin permission changed.');
             }
 
+            $auditBefore = audit_rows($pdo, 'theme_content', $ids);
             if ($action === 'restore') {
                 $slugs = array_map(static fn(array $theme): string => (string)$theme['slug'], $themes);
                 if (count(array_unique($slugs)) !== count($slugs)) throw new DomainException(__('One or more theme partial slugs are duplicated.'));
@@ -110,6 +111,8 @@ try {
 
             $affected = $stmt->rowCount();
             if ($affected !== count($ids)) throw new RuntimeException('Theme Bin bulk mutation did not affect the complete selection.');
+            audit_row_changes($pdo, $uid, 'theme_content', 'admin.bin.theme', $auditBefore,
+                audit_rows($pdo, 'theme_content', $ids), 'restored', delete: 'purged');
             $pdo->commit();
             return $affected;
         } catch (Throwable $error) {

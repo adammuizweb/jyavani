@@ -149,7 +149,9 @@ try {
         if ($errors !== []) return ['errors' => $errors, 'config' => $config];
 
         $metaJson = json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $pdo->beginTransaction();
         if ($isEdit) {
+            $before = audit_rows($pdo, 'preset', [$id]);
             $sql = "UPDATE posts SET title = :title, slug = :slug, meta = :meta, status = :status, updated_at = NOW(), updated_by = :updated_by WHERE id = :id AND type = 'sc_preset' AND is_deleted = 0";
             $params = [':title' => $title, ':slug' => $slug, ':meta' => $metaJson, ':status' => $status, ':updated_by' => $uid, ':id' => $id];
             if (!$isAdmin) {
@@ -167,17 +169,26 @@ try {
                 }
                 $exists = $pdo->prepare($existsSql . ' LIMIT 1');
                 $exists->execute($existsParams);
-                if (!$exists->fetchColumn()) return ['errors' => [__('Preset not found or you are not allowed to edit it.')], 'config' => $config];
+                if (!$exists->fetchColumn()) {
+                    $pdo->rollBack();
+                    return ['errors' => [__('Preset not found or you are not allowed to edit it.')], 'config' => $config];
+                }
             }
+            audit_row_changes($pdo, $uid, 'preset', 'admin.shortcodes.save', $before, audit_rows($pdo, 'preset', [$id]));
+            $pdo->commit();
             return ['errors' => [], 'config' => $config, 'id' => $id, 'event' => 'edit'];
         }
 
         $stmt = $pdo->prepare("INSERT INTO posts (title, slug, content, meta, type, status, created_by, updated_by, created_at, updated_at) VALUES (:title, :slug, '', :meta, 'sc_preset', :status, :uid, :uid, NOW(), NOW())");
         $stmt->execute([':title' => $title, ':slug' => $slug, ':meta' => $metaJson, ':status' => $status, ':uid' => $uid]);
         if ($stmt->rowCount() !== 1) throw new RuntimeException('Preset insert did not affect one row.');
-        return ['errors' => [], 'config' => $config, 'id' => (int)$pdo->lastInsertId(), 'event' => 'add'];
+        $presetId = (int)$pdo->lastInsertId();
+        audit_row_changes($pdo, $uid, 'preset', 'admin.shortcodes.save', [], audit_rows($pdo, 'preset', [$presetId]));
+        $pdo->commit();
+        return ['errors' => [], 'config' => $config, 'id' => $presetId, 'event' => 'add'];
     });
 } catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
     error_log('shortcodes/save.php error: ' . $e->getMessage());
     adiwira_redirect_with_flash($return_to, 'error', __('Failed to save preset.'));
 }

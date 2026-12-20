@@ -71,6 +71,7 @@ try {
           AND is_deleted = 1
         LIMIT 1
     ")->execute([':id' => $id]);
+    audit_user_bin($pdo, $uid, [$id], 'purged');
     $pdo->commit();
 
     adiwira_redirect_with_flash($returnTo, 'success', __('User permanently deleted.'));

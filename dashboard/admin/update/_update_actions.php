@@ -269,7 +269,7 @@ function cms_update_reinstall(PDO $pdo, array $currentVersion, string $selfUrl, 
 
         $resetMessages = [];
         if ($result['success'] && $hardReset) {
-            $resetMessages = cms_reinstall_hard_reset($pdo);
+            $resetMessages = cms_reinstall_hard_reset($pdo, $uid);
         }
     } catch (Throwable $error) {
         error_log('[core-reinstall] ' . $error->getMessage());

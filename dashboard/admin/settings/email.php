@@ -93,6 +93,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if ($pdo->inTransaction()) throw new RuntimeException('mail settings cannot join an existing transaction');
             if (!$pdo->beginTransaction()) throw new RuntimeException('mail settings transaction failed');
             $ownsTransaction = true;
+            $auditBefore = audit_settings_snapshot($pdo, 'email');
             foreach ([
                 'mail_transport' => $transport,
                 'mail_fallback_transport' => $fallbackTransport,
@@ -105,7 +106,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     throw new RuntimeException('mail setting write failed');
                 }
             }
-            $pdo->commit();
+            audit_editor_change($pdo, $uid, 'email', 'settings', $auditBefore, audit_settings_snapshot($pdo, 'email'));
+            if (!$pdo->commit()) throw new RuntimeException('Mail settings commit failed.');
             $ownsTransaction = false;
             try {
                 do_action('jy_mail_settings_saved', $pdo, $uid);

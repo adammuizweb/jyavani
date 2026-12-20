@@ -28,6 +28,9 @@ try {
     $wrongOwner = update_operation_request_cancel($progressToken, 42);
     $check(($wrongOwner['ok'] ?? true) === false && ($wrongOwner['reason'] ?? '') === 'owner_mismatch', 'cancellation is bound to the operation owner');
     $requested = update_operation_request_cancel($progressToken, 41);
+    $repeat = update_operation_request_cancel($progressToken, 41);
+    $check(($requested['changed'] ?? false) && ($repeat['changed'] ?? true) === false,
+        'only the first accepted cancellation is an auditable change');
     update_operation_progress($progressToken, 70, 'extract', 'Extracting', true);
     $afterProgress = update_operation_read($progressToken);
     $check(($requested['ok'] ?? false) === true && ($afterProgress['cancel_requested'] ?? false) === true, 'progress mutation preserves a concurrent cancellation request');
@@ -115,6 +118,9 @@ try {
     $router = (string)file_get_contents($root . '/public/router.php');
     $endpoint = (string)file_get_contents($root . '/dashboard/admin/update/process.php');
     $helperPosition = strpos($config, "helpers/update_operation.php");
+    $earlyConfig = strstr($config, "require_once __DIR__ . '/helpers/admin_details.php';", true);
+    $check(is_string($earlyConfig) && str_contains($earlyConfig, 'helpers/audit_log.php')
+        && str_contains($earlyConfig, 'helpers/auth_sessions.php'), 'process control can validate sessions and audit cancellation without loading extensions');
     $readerPosition = strpos($config, 'theme_lifecycle_reader_start();');
     $check($helperPosition !== false && $readerPosition !== false && $helperPosition < $readerPosition
         && str_contains($config, "!defined('UPDATE_PROCESS_CONTROL_REQUEST')"), 'config loads operation helpers before the suppressible lifecycle reader');

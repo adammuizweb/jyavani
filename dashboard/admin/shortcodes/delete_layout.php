@@ -41,6 +41,8 @@ $fileName = is_string($_POST['file'] ?? null) ? $_POST['file'] : '';
 
 try {
     shortcode_layout_delete_files($pdo, $layoutScope, [$fileName]);
+    audit_published($pdo, static fn() => audit_mutation($pdo, $uid, 'layout', 'deleted',
+        "$layoutScope:$fileName", 'admin.shortcodes.delete_layout', ['exists' => true], ['exists' => false]));
     adiwira_redirect_with_flash($return_to, 'success', __('Layout') . ' "' . $fileName . '" ' . __('removed to recoverable quarantine outside the public web root.'));
 } catch (ShortcodeLayoutManagerException|ShortcodeCollectionLayoutLockException $e) {
     adiwira_redirect_with_flash($return_to, 'error', $e->getMessage());

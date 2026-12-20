@@ -169,6 +169,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                         'created_by' => $authorId, 'updated_by' => $user_id,
                     ];
                     do_action('admin_theme_before_add_commit', $postId, $pdo, $hookInput);
+                    audit_row_changes($pdo, $user_id, 'theme_content', 'admin.themes.add', [], audit_rows($pdo, 'theme_content', [$postId]));
                     $pdo->commit();
                     return $postId;
                 } catch (Throwable $error) {
