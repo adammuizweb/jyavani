@@ -350,8 +350,61 @@ function _cms_validate_core_package_metadata(ZipArchive $zip, array $remoteManif
     return $packageVersion;
 }
 
+// Run after hash verification while the updater still owns the lifecycle lock
+// and can restore the previous files if the database transaction fails.
+function cms_update_finalizer(PDO $pdo, int $uid, string $source, bool $reinstall = false): Closure {
+    if ($uid <= 0) throw new InvalidArgumentException('Missing Core update actor.');
+    return static function (string $from, array $manifest, int $written, int $removed) use ($pdo, $uid, $source, $reinstall): void {
+        if ($pdo->inTransaction() || !$pdo->beginTransaction()) {
+            throw new RuntimeException('Core update requires a dedicated transaction.');
+        }
+        try {
+            $operation = audit_log_operation_id();
+            $metadata = ['package_source' => $source, 'files_written' => $written, 'files_removed' => $removed];
+            $themePath = 'public/views/themes/default/theme.json';
+            if (isset($manifest['files'][$themePath])) {
+                $path = _cms_target_path($themePath, dirname(DASH_PATH));
+                if ($path === null) throw new RuntimeException('Invalid bundled theme path.');
+                $theme = read_theme_manifest(dirname($path));
+                if (!is_string($theme['version']) || trim($theme['version']) === '') {
+                    throw new RuntimeException('Invalid bundled theme version.');
+                }
+                $row = $pdo->query("SELECT id, version, is_active FROM themes WHERE folder_name = 'default' FOR UPDATE")->fetch(PDO::FETCH_ASSOC);
+                // Ignore activation hints in a package. Keep the site's own selection.
+                $theme['is_active'] = false;
+                if (!register_theme_in_db($pdo, 'default', $theme, (bool)($row['is_active'] ?? false))) {
+                    throw new RuntimeException('Bundled theme registration failed.');
+                }
+                if ($row) db_cache_set('themes_by_id', (string)$row['id'], null);
+                $metadata['default_theme_before'] = $row['version'] ?? null;
+                $metadata['default_theme_after'] = $theme['version'];
+                if ($row && $row['version'] !== $theme['version']) {
+                    audit_extension_event($pdo, $uid, 'theme', 'updated', 'default', $theme['version'],
+                        'admin.update.core', $operation, ['previous_version' => $row['version'], 'package_source' => 'core']);
+                }
+            }
+            audit_log_record($pdo, [
+                'provider' => 'core',
+                'operation_id' => $operation,
+                'event_key' => $reinstall ? 'cms.reinstalled' : 'cms.updated',
+                'actor_user_id' => $uid,
+                'resource_type' => 'cms',
+                'resource_id' => 'core',
+                'resource_label' => 'Jyavani CMS',
+                'source' => $reinstall ? 'admin.update.reinstall' : 'admin.update.update_apply',
+                'changes' => audit_log_changes(['version' => $from], ['version' => $manifest['version']]),
+                'metadata' => $metadata + ['from_version' => $from, 'to_version' => $manifest['version']],
+            ]);
+            if (!$pdo->commit()) throw new RuntimeException('Core update commit failed.');
+        } catch (Throwable $error) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $error;
+        }
+    };
+}
+
 // --- Helper: apply update from zip ---
-function _apply_cms_update_from_zip(string $zipPath, array $remoteManifest, string $currentVer, string $progressToken = ''): array {
+function _apply_cms_update_from_zip(string $zipPath, array $remoteManifest, string $currentVer, string $progressToken = '', ?callable $finalize = null): array {
     $projectRoot = realpath(dirname(DASH_PATH)) ?: dirname(DASH_PATH);
     $zip = new ZipArchive();
     if ($zip->open($zipPath) !== true) {
@@ -681,8 +734,18 @@ function _apply_cms_update_from_zip(string $zipPath, array $remoteManifest, stri
         return _cms_update_failure($progressToken, $message);
     }
 
-    if ($progressToken !== '') {
-        _cms_write_progress($progressToken, 98, __('Finalizing…'), false, null, 'finalize', false);
+    try {
+        if ($progressToken !== '') {
+            _cms_write_progress($progressToken, 98, __('Finalizing…'), false, null, 'finalize', false);
+        }
+        if ($finalize !== null) $finalize($currentVer, $remoteManifest, $updated, $deleted);
+    } catch (Throwable $error) {
+        error_log('[core-update-finalize] ' . $error->getMessage());
+        $rollbackErrors = _cms_rollback_files($backupFiles, $createdFiles, $projectRoot);
+        $message = $rollbackErrors
+            ? __('Rollback incomplete:') . ' ' . implode(', ', array_slice($rollbackErrors, 0, 5))
+            : __('Update failed. Existing files were restored.');
+        return _cms_update_failure($progressToken, $message);
     }
 
     $msg = __('Update complete:') . ' ' . $updated . ' ' . __('files updated') . ', ' . $backedUp . ' ' . __('files backed up') . '.';
@@ -732,7 +795,7 @@ function _cms_preflight(string $root, array $files, string $token): ?string {
 }
 
 // --- Helper: remote download + apply ---
-function _apply_cms_update(array $remoteManifest, string $baseUrl, string $currentVer, string $progressToken = ''): array {
+function _apply_cms_update(array $remoteManifest, string $baseUrl, string $currentVer, string $progressToken = '', ?callable $finalize = null): array {
     $projectRoot = dirname(DASH_PATH);
 
     try {
@@ -784,7 +847,7 @@ function _apply_cms_update(array $remoteManifest, string $baseUrl, string $curre
             _cms_write_progress($progressToken, 15, __('Download complete. Validating…'), false, null, 'validate', true);
         }
 
-        $result = _apply_cms_update_from_zip($tmpZip, _cms_core_package_manifest($remoteManifest), $currentVer, $progressToken);
+        $result = _apply_cms_update_from_zip($tmpZip, _cms_core_package_manifest($remoteManifest), $currentVer, $progressToken, $finalize);
         @unlink($tmpZip);
         return $result;
 

@@ -200,8 +200,8 @@ try {
         && str_contains($endpoint, "adiwira_require_permission(\$pdo, 'core.themes.manage', true)")
         && str_contains($endpoint, 'adiwira_require_site_owner($pdo, true)')
         && str_contains($endpoint, 'ThemeStoreClient::preflightUpdate($pdo, $folder, $decisions)'), 'preflight endpoint is POST/CSRF Site Owner theme-manage only');
-    $check(str_contains($applyEndpoint, 'applyUpdate($pdo, $folderName, $token, $decisions)')
-        && str_contains($assign, 'applyUpdate($pdo, $folder, $token, $decisions)'), 'both update apply entry points pass bounded decisions without bypass');
+    $check(str_contains($applyEndpoint, 'applyUpdate($pdo, $folderName, $token, $decisions, (int)$uid)')
+        && str_contains($assign, 'applyUpdate($pdo, $folder, $token, $decisions, (int)$user_id)'), 'both update apply entry points pass bounded decisions without bypass');
     $check(str_contains($assign, "do_action_isolated('theme_manager_theme_actions', \$th, \$completePhysicalManifest, \$themeActionContext)")
         && str_contains($assign, 'theme_complete_physical_manifest_for_hook($folder)'), 'each card action area exposes the generic action with a safely read full manifest');
     $check(str_contains($assign, 'tm-action-group tm-action-group--core')

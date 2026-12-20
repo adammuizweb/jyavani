@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/_reset_service.php';
 require_once __DIR__ . '/../../../app/controllers/UpdateStatusController.php';
 
-function cms_update_handle_post(PDO $pdo, array $currentVersion, string $selfUrl, string $base): void
+function cms_update_handle_post(PDO $pdo, array $currentVersion, string $selfUrl, string $base, int $uid): void
 {
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') return;
 
@@ -29,7 +29,7 @@ function cms_update_handle_post(PDO $pdo, array $currentVersion, string $selfUrl
         $operation = !empty($_POST['hard_reset']) ? 'hard_reset' : 'reinstall';
         $policy = cms_update_operation_policy($operation, ['source' => 'official_remote']);
         if (!$policy['allowed']) adiwira_redirect_with_flash($selfUrl, 'error', $policy['message']);
-        cms_update_reinstall($pdo, $currentVersion, $selfUrl, $base);
+        cms_update_reinstall($pdo, $currentVersion, $selfUrl, $base, $uid);
     }
     if (in_array($action, ['apply_update', 'apply_uploaded'], true)) {
         adiwira_redirect_with_flash($selfUrl, 'error', __('Use the new AJAX-based update flow.'));
@@ -180,7 +180,7 @@ function cms_update_clear_pending(string $selfUrl): void
     adiwira_redirect_with_flash($selfUrl, 'info', __('Pending update cancelled.'));
 }
 
-function cms_update_reinstall(PDO $pdo, array $currentVersion, string $selfUrl, string $base): void
+function cms_update_reinstall(PDO $pdo, array $currentVersion, string $selfUrl, string $base, int $uid): void
 {
     $hardReset = !empty($_POST['hard_reset']);
     if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
@@ -262,7 +262,9 @@ function cms_update_reinstall(PDO $pdo, array $currentVersion, string $selfUrl, 
         $result = _apply_cms_update_from_zip(
             $temporaryZip,
             $reinstallManifest,
-            $lockedInstalledVersion
+            $lockedInstalledVersion,
+            '',
+            cms_update_finalizer($pdo, $uid, 'official_remote', true)
         );
 
         $resetMessages = [];

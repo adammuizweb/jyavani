@@ -182,6 +182,47 @@ if (!in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $pdo->rollBack();
     $check((int)$pdo->query('SELECT COUNT(*) FROM audit_events')->fetchColumn() === 1,
         'caller rollback removes plugin audit events atomically');
+
+    $pdo->exec("CREATE TABLE themes (folder_name TEXT PRIMARY KEY, version TEXT, is_active INTEGER)");
+    $pdo->exec("INSERT INTO themes VALUES ('old','1.0',1), ('new','2.0',0)");
+    $pdo->beginTransaction();
+    $op = audit_log_operation_id();
+    $before = audit_active_themes($pdo);
+    audit_extension_event($pdo, 7, 'theme', 'installed', 'new', '2.0', 'admin.themes.install', $op, ['package_source'=>'zip']);
+    $pdo->exec("UPDATE themes SET is_active = (folder_name = 'new')");
+    audit_theme_selection($pdo, 7, $before, 'admin.themes.activate', $op);
+    audit_theme_selection($pdo, 7, audit_active_themes($pdo), 'admin.themes.activate', $op);
+    $switch = $pdo->query("SELECT event_key, resource_id FROM audit_events WHERE operation_id='$op' ORDER BY id")->fetchAll(PDO::FETCH_NUM);
+    $check($switch === [['theme.installed','new'],['theme.deactivated','old'],['theme.activated','new']],
+        'theme switch records outgoing and incoming themes once, grouped with installation');
+    audit_extension_event($pdo, 7, 'theme', 'updated', 'new', '2.1', 'admin.themes.update', audit_log_operation_id(),
+        ['previous_version'=>'2.0','package_source'=>'store']);
+    audit_extension_event($pdo, 7, 'theme', 'deleted', 'old', '1.0', 'admin.themes.delete', audit_log_operation_id(),
+        ['delete_files_requested'=>true]);
+    $check((int)$pdo->query("SELECT COUNT(*) FROM audit_events WHERE resource_type='theme'")->fetchColumn() === 5,
+        'theme install, activation, deactivation, update and deletion are recorded');
+    $pdo->rollBack();
+    $check(!$pdo->query("SELECT COUNT(*) FROM audit_events WHERE resource_type='theme'")->fetchColumn(),
+        'rolling back theme changes removes all corresponding audit rows');
+
+    audit_plugin_published($pdo, 7, 'sample', '1.0', 'admin.plugins.upload', ['installed','activated'],
+        ['package_source'=>'zip', 'download_url'=>'must-not-survive']);
+    audit_plugin_published($pdo, 7, 'sample', '1.1', 'admin.plugins.update', ['updated'],
+        ['previous_version'=>'1.0','package_source'=>'store']);
+    audit_plugin_published($pdo, 7, 'sample', '1.1', 'admin.plugins.index', ['deactivated','deleted'],
+        ['bulk'=>true,'keep_data'=>true]);
+    $events = $pdo->query("SELECT * FROM audit_events WHERE resource_type='plugin' ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
+    $check(array_column($events, 'event_key') === ['plugin.installed','plugin.activated','plugin.updated','plugin.deactivated','plugin.deleted']
+        && count(array_unique(array_column($events, 'operation_id'))) === 3
+        && !str_contains(json_encode($events), 'must-not-survive')
+        && json_decode($events[2]['changes'], true)['version'] === ['before'=>'1.0','after'=>'1.1']
+        && json_decode($events[4]['metadata'], true)['keep_data'] === true,
+        'plugin events record only lifecycle metadata including versions and bulk uninstall policy');
+    $pdo->exec("UPDATE settings SET value='0' WHERE `key`='audit_dashboard_actions_enabled'");
+    unset($GLOBALS['__jy_settings_autoload_cache']);
+    audit_plugin_published($pdo, 7, 'sample', '1.1', 'admin.plugins.index', ['activated']);
+    $check((int)$pdo->query("SELECT COUNT(*) FROM audit_events WHERE resource_type='plugin'")->fetchColumn() === 5,
+        'extension actions respect disabled dashboard logging');
 }
 
 $schema = (string)file_get_contents($root . '/schema/default.sql');

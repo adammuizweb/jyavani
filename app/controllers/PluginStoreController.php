@@ -357,7 +357,7 @@ class PluginStoreController
         return $updates;
     }
 
-    public static function applyUpdate(PDO $pdo, string $name, string $progressToken = ''): array
+    public static function applyUpdate(PDO $pdo, string $name, string $progressToken = '', ?int $actor = null): array
     {
         if (preg_match('/\A[a-zA-Z0-9_-]+\z/', $name) !== 1) {
             return ['success' => false, 'error' => 'Invalid plugin name.'];
@@ -380,7 +380,7 @@ class PluginStoreController
             return ['success' => false, 'error' => 'Unable to lock plugin lifecycle operation.'];
         }
         try {
-            return self::applyUpdateAlreadyLocked($pdo, $name, $progressToken);
+            return self::applyUpdateAlreadyLocked($pdo, $name, $progressToken, $actor);
         } catch (UpdateOperationCancelled $error) {
             if ($progressToken !== '') update_operation_mark_cancelled($progressToken, __('Update cancelled.'));
             return ['success' => false, 'cancelled' => true, 'error' => null];
@@ -390,7 +390,7 @@ class PluginStoreController
         }
     }
 
-    private static function applyUpdateAlreadyLocked(PDO $pdo, string $name, string $progressToken): array
+    private static function applyUpdateAlreadyLocked(PDO $pdo, string $name, string $progressToken, ?int $actor): array
     {
         require_once __DIR__ . '/UpdateStatusController.php';
         if (!UpdateStatusController::isUpdateActionable('plugins', $name)) {
@@ -767,6 +767,10 @@ class PluginStoreController
                     . ($migrationStarted ? ' ' . __('Database changes remain; the plugin is inactive.') : '')];
         }
 
+        if ($actor !== null) {
+            audit_plugin_published($pdo, $actor, $name, (string)$update['new_version'], 'admin.plugins.update',
+                ['updated'], ['previous_version' => (string)$update['current_version'], 'package_source' => 'store']);
+        }
         $p(95, __('Finalizing…'), 'finalize', false);
         $metadataWarning = '';
         try {

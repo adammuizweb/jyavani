@@ -92,10 +92,11 @@ try {
         throw new RuntimeException(__('No update data in session. Run "Check for Updates" first.'));
     }
 
+    $finalize = cms_update_finalizer($pdo, (int)$uid, $source);
     if ($hasUploadedPackage) {
-        $result = _apply_cms_update_from_zip($packageZip, $remote, $currentVersion['version'] ?? '0.0.0', $token);
+        $result = _apply_cms_update_from_zip($packageZip, $remote, $currentVersion['version'] ?? '0.0.0', $token, $finalize);
     } elseif ($baseUrl !== '') {
-        $result = _apply_cms_update($remote, $baseUrl, $currentVersion['version'] ?? '0.0.0', $token);
+        $result = _apply_cms_update($remote, $baseUrl, $currentVersion['version'] ?? '0.0.0', $token, $finalize);
     } else {
         throw new RuntimeException(__('No download URL or uploaded package found.'));
     }

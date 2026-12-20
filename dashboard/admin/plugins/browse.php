@@ -64,6 +64,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     @unlink($tmpZip);
     if (!($prepared['success'] ?? false)) adiwira_redirect_with_flash($selfUrl, 'error', (string)$prepared['error']);
     $result = plugin_publish_staged_install_already_locked($prepared, $activatePlugin, $pdo);
+    if (!empty($result['success']) || !empty($result['installed'])) {
+        audit_plugin_published($pdo, (int)$uid, $pluginName, (string)($result['manifest']['version'] ?? ''),
+            'admin.plugins.browse', $result['activated'] ? ['installed', 'activated'] : ['installed'], ['package_source' => 'store']);
+    }
     if (!($result['success'] ?? false)) adiwira_redirect_with_flash($selfUrl, 'error', (string)$result['error']);
 
     $message = $activatePlugin ? __('Plugin installed and activated from store.') : __('Plugin installed from store.');

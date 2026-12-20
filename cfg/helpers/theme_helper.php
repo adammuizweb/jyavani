@@ -1487,7 +1487,7 @@ function theme_db_registration_matches(PDO $pdo, string $folderName, array $mani
     }
 }
 
-function register_all_themes_from_fs($pdoOrNull = null): array {
+function register_all_themes_from_fs($pdoOrNull = null, ?int $actor = null): array {
     $pdo = $pdoOrNull ?: get_pdo_from_global();
     $registered = [];
     $base = VIEWS_BASE;
@@ -1498,11 +1498,15 @@ function register_all_themes_from_fs($pdoOrNull = null): array {
         $folder = basename($d);
         $manifest = read_theme_manifest($d);
         try {
-            register_theme_in_db($pdo, $folder, $manifest, !empty($manifest['is_active']));
+            // Leave selection to set_site_active_theme so the previous state is observable.
+            $activateOnScan = !empty($manifest['is_active']);
+            $registration = $manifest;
+            if ($actor !== null) $registration['is_active'] = false;
+            register_theme_in_db($pdo, $folder, $registration, $actor === null && $activateOnScan);
             $registered[] = $folder;
             if (!empty($manifest['is_active'])) {
                 try {
-                    set_site_active_theme($pdo, $folder);
+                    set_site_active_theme($pdo, $folder, $actor);
                 } catch (Throwable $e) {
                     if (THEME_DEBUG) error_log("[THEME] set_site_active_theme failed for {$folder}: " . $e->getMessage());
                 }
@@ -1531,7 +1535,7 @@ function get_registered_themes($pdoOrNull = null): array {
  * - toggles themes.is_active flags inside a transaction
  * - does NOT touch any `settings` table
  */
-function set_site_active_theme($pdoOrNull, string $folder): bool {
+function set_site_active_theme($pdoOrNull, string $folder, ?int $actor = null, ?string $operation = null): bool {
     if (function_exists('jy_cache_invalidate')) jy_cache_invalidate();
     $pdo = $pdoOrNull ?: get_pdo_from_global();
     if (!$pdo) throw new RuntimeException('PDO required for set_site_active_theme');
@@ -1542,6 +1546,7 @@ function set_site_active_theme($pdoOrNull, string $folder): bool {
         if (is_dir($fsPath) || is_dir(realpath($fsPath))) {
             try {
                 $manifest = read_theme_manifest($fsPath);
+                if ($actor !== null) $manifest['is_active'] = false;
                 register_theme_in_db($pdo, $folder, $manifest, false);
                 $theme = get_theme_by_folder($pdo, $folder);
             } catch (Throwable $e) {
@@ -1557,10 +1562,14 @@ function set_site_active_theme($pdoOrNull, string $folder): bool {
 
     try {
         $pdo->beginTransaction();
+        if ($actor !== null) $activeBefore = audit_active_themes($pdo);
         $stmt0 = $pdo->prepare("UPDATE themes SET is_active = 0 WHERE is_active = 1");
         $stmt0->execute();
         $stmt1 = $pdo->prepare("UPDATE themes SET is_active = 1 WHERE folder_name = ? LIMIT 1");
         $stmt1->execute([$folder]);
+        if ($actor !== null) {
+            audit_theme_selection($pdo, $actor, $activeBefore, 'admin.themes.activate', $operation ?? audit_log_operation_id());
+        }
         $pdo->commit();
 
         db_cache_set('themes_by_folder', $folder, null);
@@ -1581,7 +1590,7 @@ function bulk_assign_theme($pdoOrNull, string $theme_folder, ?array $slots = nul
 
     if (!$theme) {
         try {
-            register_all_themes_from_fs($pdo);
+            register_all_themes_from_fs($pdo, $by_user_id ?: null);
         } catch (Throwable $e) {
             if (THEME_DEBUG) error_log("[THEME] register_all_themes_from_fs failed: " . $e->getMessage());
         }
@@ -2345,11 +2354,27 @@ function install_theme_from_zip($pdoOrNull, string $zipPath, bool $activate = fa
         foreach (['php_required', 'jyavani_required', 'requires', 'technology'] as $compatibilityKey) {
             if (array_key_exists($compatibilityKey, $manifestArray)) $manifestForDb[$compatibilityKey] = $manifestArray[$compatibilityKey];
         }
+        $auditTransaction = false;
+        $operation = null;
         try {
+            if ($by_user_id !== null && $pdo instanceof PDO) {
+                $operation = audit_log_operation_id();
+                $auditTransaction = $pdo->beginTransaction();
+                if (!$auditTransaction) throw new RuntimeException('Theme transaction failed.');
+                // An uploaded package cannot opt itself into activation.
+                $manifestForDb['is_active'] = false;
+            }
             if (register_theme_in_db($pdo, $finalFolder, $manifestForDb, !empty($manifestForDb['is_active'])) !== true) {
                 throw new RuntimeException('Theme registration returned an unsuccessful result.');
             }
+            if ($auditTransaction) {
+                audit_extension_event($pdo, $by_user_id, 'theme', 'installed', $finalFolder,
+                    (string)$manifestForDb['version'], 'admin.themes.install', $operation,
+                    ['package_source' => $storeMetadata === null ? 'zip' : 'store']);
+                if (!$pdo->commit()) throw new RuntimeException('Theme commit failed.');
+            }
         } catch (Throwable $e) {
+            if ($auditTransaction && $pdo->inTransaction()) $pdo->rollBack();
             $exactRegistration = $pdo instanceof PDO && theme_db_registration_matches($pdo, $finalFolder, $manifestForDb);
             if ($exactRegistration && package_tree_matches_identity($destFs, $stagedIdentity)) {
                 $ret['message'] = 'DB register result was indeterminate, but the exact registration and published theme are present. The theme was preserved; verify it before retrying. Cause: ' . $e->getMessage();
@@ -2369,7 +2394,7 @@ function install_theme_from_zip($pdoOrNull, string $zipPath, bool $activate = fa
 
         if ($activate) {
             try {
-                set_site_active_theme($pdo, $finalFolder);
+                set_site_active_theme($pdo, $finalFolder, $by_user_id, $operation);
                 try {
                     $ok = bulk_assign_theme($pdo, $finalFolder, null, $by_user_id ?? 0);
                     if (!$ok && defined('THEME_DEBUG') && THEME_DEBUG) {

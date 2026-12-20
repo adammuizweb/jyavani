@@ -57,7 +57,7 @@ require_once __DIR__ . '/../../../cfg/helpers/theme_helper.php';
 
 $result = ['success' => false, 'error' => __('Update failed.')];
 try {
-    $result = ThemeStoreClient::applyUpdate($pdo, $folderName, $token, $decisions);
+    $result = ThemeStoreClient::applyUpdate($pdo, $folderName, $token, $decisions, (int)$uid);
     if (($result['success'] ?? false) === true) {
         try {
             UpdateStatusController::removeUpdate('themes', $folderName, (string)$result['new_version']);

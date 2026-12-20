@@ -41,7 +41,7 @@ require_once __DIR__ . '/../../../app/controllers/UpdateStatusController.php';
 
 $result = ['success' => false, 'error' => __('Update failed.')];
 try {
-    $result = PluginStoreController::applyUpdate($pdo, $name, $token);
+    $result = PluginStoreController::applyUpdate($pdo, $name, $token, (int)$uid);
     if (($result['success'] ?? false) === true) {
         try {
             UpdateStatusController::removeUpdate('plugins', $name, (string)$result['new_version']);

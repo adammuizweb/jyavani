@@ -63,7 +63,7 @@ foreach ($permTestPaths as $rel) {
 }
 
 
-cms_update_handle_post($pdo, $currentVersion, $selfUrl, $base);
+cms_update_handle_post($pdo, $currentVersion, $selfUrl, $base, (int)$uid);
 
 // Use the shared detection snapshot directly; session remains authoritative for manual uploads.
 ensure_session_started(false);

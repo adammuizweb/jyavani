@@ -341,7 +341,7 @@ $hasActiveQuery = $searchActive || $activeFilterCount > 0;
       <span class="audit-hero__icon" aria-hidden="true"><?= svg_ico('history') ?></span>
       <div>
         <h1><?= _e('Audit Log') ?></h1>
-        <p><?php if ($tab === 'mutations'): ?><?= _e('Review successful dashboard actions recorded atomically with their database changes. Known credential fields and full editor content are redacted before storage.') ?><?php elseif ($tab === 'access'): ?><?= _e('Review successful dashboard navigation without query strings or form data.') ?><?php else: ?><?= _e('Control dashboard action and navigation logging. These settings are available only to the Site Owner.') ?><?php endif; ?></p>
+        <p><?php if ($tab === 'mutations'): ?><?= _e('Review successful dashboard actions, including Core, theme and plugin changes. Known credential fields and full editor content are redacted before storage.') ?><?php elseif ($tab === 'access'): ?><?= _e('Review successful dashboard navigation without query strings or form data.') ?><?php else: ?><?= _e('Control dashboard action and navigation logging. These settings are available only to the Site Owner.') ?><?php endif; ?></p>
       </div>
     </div>
     <span class="badge"><?= _e('Site Owner') ?></span>

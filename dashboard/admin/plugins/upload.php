@@ -104,6 +104,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['plugin_zip'])) {
         adiwira_redirect_with_flash($selfUrl, 'error', __('Plugin already exists. Delete or rename first.') . ' "' . htmlspecialchars($pluginName) . '"');
     }
     $result = plugin_publish_staged_install_already_locked($prepared, $activatePlugin, $pdo);
+    if (!empty($result['success']) || !empty($result['installed'])) {
+        audit_plugin_published($pdo, (int)$uid, $pluginName, (string)($result['manifest']['version'] ?? ''),
+            'admin.plugins.upload', $result['activated'] ? ['installed', 'activated'] : ['installed'], ['package_source' => 'zip']);
+    }
     if (!($result['success'] ?? false)) adiwira_redirect_with_flash($selfUrl, 'error', (string)$result['error']);
     $finalMsg = $activatePlugin ? __('Plugin uploaded and activated.') : __('Plugin uploaded and kept inactive.');
     theme_operation_release($installLocks);

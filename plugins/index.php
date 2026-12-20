@@ -1237,7 +1237,9 @@ function plugin_publish_staged_install_already_locked(array $prepared, bool $act
         return ['success' => false, 'error' => plugin_message('Plugin was installed and remains inactive, but reconciliation state could not be persisted.')];
     }
     if ($activate && !_plugin_enable_already_locked($name, $database)) {
-        return ['success' => false, 'error' => plugin_last_error() ?: plugin_message('Failed to activate plugin.')];
+        // The verified installation survived a failed optional activation.
+        return ['success' => false, 'installed' => true, 'manifest' => $manifest, 'activated' => false,
+            'error' => plugin_last_error() ?: plugin_message('Failed to activate plugin.')];
     }
     plugin_reset_runtime_cache();
     return ['success' => true, 'name' => $name, 'manifest' => $manifest, 'activated' => $activate];

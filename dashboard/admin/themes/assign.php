@@ -226,7 +226,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
 
             if ($action === 'register_themes') {
-                $registered = register_all_themes_from_fs($pdo);
+                $registered = register_all_themes_from_fs($pdo, (int)$user_id);
                 if (!empty($registered)) {
                     $messages[] = __('Scan complete. Found: ') . implode(', ', $registered);
                 } else {
@@ -237,7 +237,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 $folder = trim((string)($_POST['theme_folder'] ?? ''));
                 if ($folder === '') throw new RuntimeException(__('Theme folder not specified.'));
 
-                set_site_active_theme($pdo, $folder);
+                set_site_active_theme($pdo, $folder, (int)$user_id);
                 $messages[] = __('Active theme changed to: ') . $folder;
 
                 try {
@@ -365,6 +365,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                         $replacementId = (int)$anyRow['id'];
                     }
 
+                    $activeBefore = audit_active_themes($pdo);
                     if ($wasActive) {
                         $stmt0 = $pdo->prepare("UPDATE themes SET is_active = 0 WHERE is_active = 1");
                         $stmt0->execute();
@@ -386,6 +387,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     $stmt3 = $pdo->prepare("DELETE FROM themes WHERE id = :id");
                     $stmt3->execute([':id' => $theme_id]);
 
+                    $operation = audit_log_operation_id();
+                    audit_theme_selection($pdo, (int)$user_id, $activeBefore, 'admin.themes.delete', $operation);
+                    audit_extension_event($pdo, (int)$user_id, 'theme', 'deleted', (string)$th['folder_name'],
+                        (string)$th['version'], 'admin.themes.delete', $operation, ['delete_files_requested' => $deleteFilesRequested]);
                     $pdo->commit();
                 } catch (Throwable $e) {
                     if ($pdo->inTransaction()) $pdo->rollBack();
@@ -476,7 +481,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 }
                 session_write_close();
                 try {
-                    $result = ThemeStoreClient::applyUpdate($pdo, $folder, $token, $decisions);
+                    $result = ThemeStoreClient::applyUpdate($pdo, $folder, $token, $decisions, (int)$user_id);
                 } finally {
                     if (($result['success'] ?? false) !== true) {
                         $record = update_operation_read($token);

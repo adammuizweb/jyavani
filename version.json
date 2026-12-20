@@ -1,14 +1,14 @@
 {
     "name": "Jyavani",
-    "version": "2.4.5",
+    "version": "2.4.6",
     "build": "2026-12-20",
-    "changelog": "Core now handles updates for the bundled default theme. Theme updates wait for required confirmations. The installer and dashboard updater flag directory permission problems earlier and explain which path needs attention.",
+    "changelog": "Dashboard audit logs now cover Core updates and reinstalls, plus theme and plugin installs, updates, deletions, activations and deactivations. Core updates also synchronize the bundled default theme registry without changing the active theme.",
     "edition": "Phoenix",
     "php_required": "8.1",
     "mysql_required": "5.7",
     "author": "Adam Muiz",
     "homepage": "https://jyavani.org",
-    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.4.5",
+    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.4.6",
     "product": {
         "schema_version": 1,
         "id": "org.jyavani",
@@ -20,7 +20,7 @@
         "distribution_id": "org.jyavani.php",
         "implementation_id": "org.jyavani.php.mysql",
         "name": "Jyavani PHP",
-        "version": "2.4.5",
+        "version": "2.4.6",
         "platform_contract": "1.0.0",
         "runtime": {
             "language": "PHP",

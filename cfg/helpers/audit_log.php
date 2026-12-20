@@ -319,3 +319,64 @@ function audit_log_content_event(
         'authorization_audit_id' => $options['authorization_audit_id'] ?? null,
     ]);
 }
+
+/** Only project lifecycle fields, never package manifests, download URLs or update decisions. */
+function audit_extension_event(
+    PDO $pdo, int $actor, string $type, string $action, string $folder, string $version,
+    string $source, string $operation, array $details = []
+): void {
+    if (!in_array($type, ['theme', 'plugin'], true)) throw new InvalidArgumentException('Unknown extension type.');
+    [$before, $after] = match ($action) {
+        'installed' => [[], ['installed' => true, 'version' => $version]],
+        'deleted' => [['installed' => true, 'version' => $version], ['installed' => false]],
+        'activated' => [['active' => false], ['active' => true]],
+        'deactivated' => [['active' => true], ['active' => false]],
+        'updated' => [['version' => $details['previous_version']], ['version' => $version]],
+    };
+    audit_log_record($pdo, [
+        'provider' => 'core', 'event_key' => $type . '.' . $action,
+        'actor_user_id' => $actor, 'resource_type' => $type,
+        'resource_id' => $folder, 'resource_label' => $folder,
+        'source' => $source, 'operation_id' => $operation,
+        'changes' => audit_log_changes($before, $after),
+        'metadata' => ['version' => $version] + array_intersect_key($details,
+            array_flip(['keep_data', 'delete_files_requested', 'bulk', 'package_source'])),
+    ]);
+}
+
+// Plugin files and migration scripts have already been published. Never retry a
+// completed filesystem operation just because its separate audit transaction failed.
+function audit_plugin_published(
+    PDO $pdo, int $actor, string $folder, string $version, string $source, array $actions, array $details = []
+): void {
+    $owned = false;
+    try {
+        if ($pdo->inTransaction() || !($owned = $pdo->beginTransaction())) {
+            throw new RuntimeException('Plugin audit requires a dedicated transaction.');
+        }
+        $operation = audit_log_operation_id();
+        foreach ($actions as $action) {
+            audit_extension_event($pdo, $actor, 'plugin', $action, $folder, $version, $source, $operation, $details);
+        }
+        if (!$pdo->commit()) throw new RuntimeException('Plugin audit commit failed.');
+    } catch (Throwable $error) {
+        if ($owned && $pdo->inTransaction()) $pdo->rollBack();
+        error_log('[plugin-audit] ' . json_encode(compact('actor', 'folder', 'version', 'source', 'actions')) . ' ' . $error->getMessage());
+    }
+}
+
+function audit_active_themes(PDO $pdo): array
+{
+    return $pdo->query('SELECT folder_name, version FROM themes WHERE is_active = 1')->fetchAll(PDO::FETCH_KEY_PAIR);
+}
+
+/** Emit only actual changes, including the outgoing theme on a switch. */
+function audit_theme_selection(PDO $pdo, int $actor, array $before, string $source, string $operation): void {
+    $after = audit_active_themes($pdo);
+    foreach (array_diff_key($before, $after) as $folder => $version) {
+        audit_extension_event($pdo, $actor, 'theme', 'deactivated', (string)$folder, (string)$version, $source, $operation);
+    }
+    foreach (array_diff_key($after, $before) as $folder => $version) {
+        audit_extension_event($pdo, $actor, 'theme', 'activated', (string)$folder, (string)$version, $source, $operation);
+    }
+}

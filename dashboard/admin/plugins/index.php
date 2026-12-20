@@ -32,11 +32,13 @@ if ($action === 'toggle' && $pluginName !== '') {
     }
     if (plugin_is_active($pluginName)) {
         if (plugin_disable($pluginName)) {
+            audit_plugin_published($pdo, (int)$uid, $pluginName, (string)($manifest['version'] ?? ''), 'admin.plugins.index', ['deactivated']);
             adiwira_redirect_with_flash($selfUrl, 'success', __('Plugin') . ' "' . h($manifest['title'] ?? $pluginName) . '" ' . __('deactivated.'));
         }
         adiwira_redirect_with_flash($selfUrl, 'error', plugin_last_error() ?: __('Failed to deactivate plugin.'));
     } else {
         if (plugin_enable($pluginName, $pdo)) {
+            audit_plugin_published($pdo, (int)$uid, $pluginName, (string)($manifest['version'] ?? ''), 'admin.plugins.index', ['activated']);
             adiwira_redirect_with_flash($selfUrl, 'success', __('Plugin') . ' "' . h($manifest['title'] ?? $pluginName) . '" ' . __('activated.'));
         }
         adiwira_redirect_with_flash($selfUrl, 'error', plugin_last_error() ?: __('Failed to activate plugin.'));
@@ -54,8 +56,11 @@ if ($action === 'delete' && $pluginName !== '') {
         adiwira_redirect_with_flash($selfUrl, 'error', __('Plugin') . ' "' . h($pluginName) . '" ' . __('not found.'));
     }
     $keepData = !empty($_POST['keep_data']);
+    $wasActive = plugin_is_active($pluginName);
     $ok = plugin_uninstall($pluginName, $keepData, $pdo);
     if ($ok) {
+        audit_plugin_published($pdo, (int)$uid, $pluginName, (string)($manifest['version'] ?? ''), 'admin.plugins.index',
+            $wasActive ? ['deactivated', 'deleted'] : ['deleted'], ['keep_data' => $keepData]);
         $msg = __('Plugin') . ' "' . h($manifest['title'] ?? $pluginName) . '" ' . ($keepData ? __('uninstalled. Data kept.') : __('uninstalled completely.'));
         adiwira_redirect_with_flash($selfUrl, 'success', $msg);
     }
@@ -82,6 +87,8 @@ if ($action === 'bulk' && !empty($_POST['bulk_action']) && !empty($_POST['plugin
         if (!$manifest) { $failed++; continue; }
         $title = $manifest['title'] ?? $pn;
 
+        $previousSuccess = $success;
+        $wasActive = plugin_is_active($pn);
         switch ($bulkAction) {
             case 'activate':
                 if (!plugin_is_active($pn) && plugin_enable($pn, $pdo)) { $success++; }
@@ -103,6 +110,15 @@ if ($action === 'bulk' && !empty($_POST['bulk_action']) && !empty($_POST['plugin
 
             default:
                 $failed++;
+        }
+        if ($success > $previousSuccess) {
+            $actions = match ($bulkAction) {
+                'activate' => ['activated'],
+                'deactivate' => ['deactivated'],
+                'uninstall' => $wasActive ? ['deactivated', 'deleted'] : ['deleted'],
+            };
+            audit_plugin_published($pdo, (int)$uid, $pn, (string)($manifest['version'] ?? ''), 'admin.plugins.index',
+                $actions, ['bulk' => true] + ($bulkAction === 'uninstall' ? ['keep_data' => true] : []));
         }
     }
 
@@ -147,7 +163,7 @@ if ($action === 'apply-update' && $pluginName !== '') {
     if (!csrf_check($csrf)) {
         adiwira_redirect_with_flash($selfUrl, 'error', __('Invalid CSRF token.'));
     }
-    $updateResult = PluginStoreController::applyUpdate($pdo, $pluginName);
+    $updateResult = PluginStoreController::applyUpdate($pdo, $pluginName, '', (int)$uid);
     if ($updateResult['success']) {
         UpdateStatusController::removeUpdate('plugins', $pluginName, (string)$updateResult['new_version']);
         adiwira_redirect_with_flash($selfUrl, 'success', __('Plugin') . ' "' . h($pluginName) . '" ' . __('updated to v') . h($updateResult['new_version']) . '.');

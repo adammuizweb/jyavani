@@ -374,7 +374,7 @@ class ThemeStoreClient
         }
     }
 
-    public static function applyUpdate(PDO $pdo, string $folderName, string $progressToken = '', array $decisions = []): array
+    public static function applyUpdate(PDO $pdo, string $folderName, string $progressToken = '', array $decisions = [], ?int $actor = null): array
     {
         if (!self::validFolder($folderName)) {
             if ($progressToken !== '') self::writeProgress($progressToken, 0, __('Invalid theme name.'), true, __('Invalid theme name.'));
@@ -578,9 +578,23 @@ class ThemeStoreClient
                 || package_tree_identity($themeDir) === null) {
                 return $rollback(__('Updated theme verification failed.'), 'theme_update_verification_failed');
             }
+            $auditTransaction = false;
             try {
+                if ($actor !== null) {
+                    $auditTransaction = $pdo->beginTransaction();
+                    if (!$auditTransaction) throw new RuntimeException('Theme transaction failed.');
+                    $activeBefore = audit_active_themes($pdo);
+                }
                 if (register_theme_in_db($pdo, $folderName, $installedManifest) !== true) throw new RuntimeException('Theme registration failed.');
+                if ($actor !== null) {
+                    $operation = audit_log_operation_id();
+                    audit_theme_selection($pdo, $actor, $activeBefore, 'admin.themes.update', $operation);
+                    audit_extension_event($pdo, $actor, 'theme', 'updated', $folderName, (string)$update['new_version'],
+                        'admin.themes.update', $operation, ['previous_version' => $oldVersion, 'package_source' => 'store']);
+                    if (!$pdo->commit()) throw new RuntimeException('Theme commit failed.');
+                }
             } catch (Throwable $error) {
+                if ($auditTransaction && $pdo->inTransaction()) $pdo->rollBack();
                 error_log('[theme-update] ' . $error->getMessage());
                 return $rollback(__('Theme registration failed.'), 'theme_update_registration_failed');
             }

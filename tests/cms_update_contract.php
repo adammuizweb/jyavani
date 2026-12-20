@@ -222,6 +222,62 @@ try {
     $installedManifest = _cms_decode_json_array((string)file_get_contents($projectRoot . '/tools/cms-manifest.json'), 'installed manifest');
     $check($installedManifest === cms_manifest_validate($remoteManifest, 'contract remote manifest'), 'verified normalized remote logical manifest is installed verbatim');
 
+    // A failed database commit must restore the package, including its manifest.
+    $newFiles = $remoteFiles;
+    $newFiles['version.json'] = '{"version":"1.1.0"}';
+    $newFiles['public/views/themes/default/theme.json'] = '{"folder":"default","name":"Default","version":"1.7.2","is_active":true}';
+    $newManifest = contract_manifest('1.1.0', $newFiles);
+    $newZip = $fixtureBase . '/next.zip';
+    contract_zip($newZip, contract_entries($newFiles));
+    $called = false;
+    $reject = static function () use (&$called): void {
+        $called = true;
+        throw new RuntimeException('Simulated finalization failure');
+    };
+    $rejected = _apply_cms_update_from_zip($newZip, $newManifest, '1.0.0', '', $reject);
+    $check($called && !$rejected['success'] && !is_file($publicRoot . '/views/themes/default/theme.json')
+        && file_get_contents($projectRoot . '/version.json') === $remoteFiles['version.json']
+        && json_decode(file_get_contents($projectRoot . '/tools/cms-manifest.json'), true) === $installedManifest,
+        'failed finalization rolls back Core, bundled theme and installed manifest');
+
+    if (getenv('JY_TEST_MYSQL_DSN')) {
+        require_once $sourceRoot . '/cfg/helpers/theme_helper.php';
+        require_once $sourceRoot . '/cfg/helpers/audit_log.php';
+        $db = new PDO(getenv('JY_TEST_MYSQL_DSN'), (string)getenv('JY_TEST_MYSQL_USER'), (string)getenv('JY_TEST_MYSQL_PASSWORD'));
+        $db->exec("CREATE TEMPORARY TABLE users (id INT PRIMARY KEY, name TEXT, username TEXT, email TEXT)");
+        $db->exec("INSERT INTO users VALUES (7,'Test','test','test@example.test')");
+        $schema = file_get_contents($sourceRoot . '/schema/default.sql');
+        foreach (['themes', 'audit_events'] as $table) {
+            $start = strpos($schema, "CREATE TABLE IF NOT EXISTS `$table`");
+            $sql = substr($schema, $start, strpos($schema, ';', $start) - $start);
+            // Temporary InnoDB tables cannot reference permanent tables.
+            $sql = preg_replace('/,\s*CONSTRAINT .*?\) ENGINE=/s', ') ENGINE=', $sql);
+            $db->exec(str_replace('CREATE TABLE IF NOT EXISTS', 'CREATE TEMPORARY TABLE', $sql));
+        }
+        $db->exec("INSERT INTO themes (folder_name,name,version,is_active,is_system) VALUES
+            ('default','Default','1.7.1',0,1),('custom','Custom','2.0',1,0)");
+        $apply = cms_update_finalizer($db, 7, 'official_remote');
+        $db->exec('ALTER TABLE audit_events ADD CONSTRAINT reject_insert CHECK (actor_user_id <> 7)');
+        $failed = _apply_cms_update_from_zip($newZip, $newManifest, '1.0.0', '', $apply);
+        $check(!$failed['success'] && !$db->inTransaction() && !is_file($publicRoot . '/views/themes/default/theme.json')
+            && $db->query("SELECT version FROM themes WHERE folder_name='default'")->fetchColumn() === '1.7.1'
+            && !$db->query('SELECT COUNT(*) FROM audit_events')->fetchColumn(), 'audit failure restores files and rolls back theme metadata');
+        $db->exec('ALTER TABLE audit_events DROP CONSTRAINT reject_insert');
+        $applied = _apply_cms_update_from_zip($newZip, $newManifest, '1.0.0', '', $apply);
+        $event = $db->query("SELECT * FROM audit_events WHERE event_key='cms.updated'")->fetch(PDO::FETCH_ASSOC);
+        $theme = $db->query("SELECT * FROM themes WHERE folder_name='default'")->fetch(PDO::FETCH_ASSOC);
+        $check($applied['success'] && $theme['version'] === '1.7.2' && json_decode($theme['manifest_json'], true)['version'] === '1.7.2'
+            && (int)$theme['is_system'] === 1 && $db->query('SELECT folder_name FROM themes WHERE is_active=1')->fetchAll(PDO::FETCH_COLUMN) === ['custom'],
+            'Core updates bundled theme registry without changing theme selection or system flags');
+        $check($event && $event['event_key'] === 'cms.updated' && (int)$event['actor_user_id'] === 7
+            && json_decode($event['metadata'], true)['package_source'] === 'official_remote'
+            && json_decode($event['changes'], true) === audit_log_changes(['version'=>'1.0.0'], ['version'=>'1.1.0']),
+            'Core audit captures authenticated actor, source and version change');
+        $again = _apply_cms_update_from_zip($newZip, $newManifest, '1.1.0', '', cms_update_finalizer($db, 7, 'official_remote', true));
+        $check($again['success'] && $db->query('SELECT event_key FROM audit_events ORDER BY id')->fetchAll(PDO::FETCH_COLUMN)
+            === ['theme.updated', 'cms.updated', 'cms.reinstalled'], 'same-version reinstall has its own event');
+    }
+
     $downgradeFiles = ['app/downgrade.php' => "<?php\n"];
     $downgradeZip = $fixtureBase . '/downgrade.zip';
     contract_zip($downgradeZip, contract_entries($downgradeFiles));
