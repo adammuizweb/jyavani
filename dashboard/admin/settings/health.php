@@ -15,14 +15,17 @@ $base = ADMIN_BASE_PATH;
 $errors = [];
 $toasts = [];
 $report = site_health_read_report();
+$testStorage = false;
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $action = is_string($_POST['site_health_action'] ?? null) ? $_POST['site_health_action'] : '';
     $token = is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : '';
-    if ($action !== 'run_site_health') $errors[] = __('Invalid Site Health request.');
+    if (!in_array($action, ['run_site_health', 'test_storage'], true)) $errors[] = __('Invalid Site Health request.');
     if (!adiwira_csrf_validate($token)) $errors[] = __('Invalid CSRF token.');
 
-    if ($errors === []) {
+    if ($errors === [] && $action === 'test_storage') {
+        $testStorage = true;
+    } elseif ($errors === []) {
         try {
             $report = site_health_run_and_store(dirname(DASH_PATH), (string)PUBLIC_PATH);
             $toasts[] = ['type' => 'success', 'message' => __('Site Health scan completed.')];
@@ -31,6 +34,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $errors[] = __('Site Health scan could not be completed.');
         }
     }
+}
+
+$storageLabels = [
+    'runtime' => __('Private runtime storage'), 'sessions' => __('Session storage'),
+    'lock' => __('File locking'), 'replace' => __('Atomic file replacement'),
+    'updates' => __('Core update directories'), 'extensions' => __('Plugin and theme installation'),
+    'uploads' => __('Upload directories'), 'cache' => __('Cache directory'),
+];
+try {
+    $storageChecks = runtime_storage_checks(BACKEND_PATH, PUBLIC_PATH,
+        rtrim((string)(getenv('SESSION_SAVE_PATH') ?: BACKEND_PATH . '/var/sessions'), '/\\'), $testStorage);
+    $storageChecks['sessions'] = $storageChecks['sessions'] && !empty($GLOBALS['session_storage_ready']);
+} catch (Throwable) {
+    $storageChecks = array_fill_keys(array_keys($storageLabels), false);
 }
 
 $statusLabels = [
@@ -241,6 +258,21 @@ html.theme-dark .site-health__count--clean{--health-color:#4ade80;border-color:r
             <?php endforeach; ?>
           </details>
           <div class="site-health__runtime-note"><p><?=_e('Version-only assessment cannot detect vendor backports that retain an older PHP version number. Confirm the installed package or build with your vendor.')?></p><p><?=_e('Meeting this floor addresses only the listed advisories. It is not proof that PHP or the host is free from other vulnerabilities or compromise.')?></p></div>
+      </article>
+
+      <article class="site-health__panel site-health__section-gap" id="runtime-storage">
+        <div class="site-health__panel-head"><h2><?=_e('Filesystem & Runtime Compatibility')?></h2></div>
+        <p class="site-health__meta"><?=_e('Permission model')?>: <?=h(runtime_storage_model() === 'single' ? __('Single user') : __('Trusted group'))?></p>
+        <?php foreach ($storageLabels as $key => $label): $available = $storageChecks[$key]; ?>
+          <div class="site-health__scope-row"><b><?=h($label)?></b>
+            <span class="site-health__badge site-health__badge--<?=$available === null ? 'unknown' : ($available ? 'clean' : 'modified')?>"><?=h($available === null ? __('Not tested') : ($available ? __('Available') : __('Needs review')))?></span>
+          </div>
+        <?php endforeach; ?>
+        <p class="site-health__meta"><?=_e('Test temporary files with the current PHP worker. Check shared access separately for cron jobs. Updates also check individual targets.')?></p>
+        <?php if (in_array(false, $storageChecks, true)): ?>
+          <p class="site-health__alert site-health__alert--warning"><?=_e('Check ownership, PHP restrictions and the permission model with your hosting provider. Keep private storage outside the web root.')?></p>
+        <?php endif; ?>
+        <form method="post" action="#runtime-storage"><input type="hidden" name="csrf_token" value="<?=h(csrf_token())?>"><input type="hidden" name="site_health_action" value="test_storage"><button class="adam-button" type="submit"><?=_e('Test storage')?></button></form>
       </article>
 
       <article class="site-health__panel site-health__panel--accent site-health__status-color--<?=h($coreStatus)?> site-health__section-gap" id="core-integrity">

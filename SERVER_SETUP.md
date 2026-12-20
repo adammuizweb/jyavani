@@ -31,7 +31,24 @@ Lolos dari patch floor hanya menilai advisory yang tercantum. Hasil itu bukan au
 keamanan host, tidak membuktikan runtime bebas dari kerentanan lain, dan tidak
 membuktikan ada atau tidaknya kompromi.
 
-## 1. User & Groups
+## 1. Shared hosting dan grup tepercaya
+
+Pondasi memilih `RUNTIME_PERMISSION_MODEL` saat instalasi dan menyimpannya di `cfg/.env`.
+Gunakan satu model dan satu lokasi lock untuk PHP web, cron, dan CLI.
+
+| Model | Direktori runtime | Lock | Kapan digunakan |
+|---|---|---|---|
+| `single` | `0700` | `0600` | Semua proses situs berjalan sebagai satu akun hosting terisolasi. Tidak perlu grup khusus atau sudo. |
+| `group` | `02770` | `0660` | PHP dan proses deployment berbeda akun tetapi satu grup khusus situs yang tepercaya. |
+| `auto` atau kosong | mengikuti direktori lock | mengikuti model | Untuk instalasi lama. Lock privat `0700` memilih `single`; instalasi grup tetap `group`. |
+
+Pondasi memprioritaskan direktori grup setgid yang sudah disiapkan, lalu membandingkan pemilik direktori dengan proses PHP. Jika PHP dan cron berbeda akun, siapkan grup sebelum instalasi. Jangan berbagi grup penulis dengan pelanggan hosting lain. Mode `group` dapat menerima `0770` tanpa setgid hanya jika GID efektif sesuai dan berkas lock mempunyai grup yang benar. Jangan menggunakan `0777`.
+
+Sebelum mengubah model pada situs yang sudah berjalan, hentikan sementara semua pekerja web dan cron. Cadangkan state privat, sesuaikan pemilik, grup serta mode direktori dan berkas lock yang sudah ada, lalu jalankan kembali semua pekerja dengan konfigurasi yang sama. Jangan hapus atau pindahkan lock aktif. `php tools/fix-permissions.php` memeriksa dan menyesuaikan direktori runtime lokal yang sudah ada; alat ini tidak memigrasikan kepemilikan atau isi direktori. Pastikan akses cron dengan akun cron sebenarnya.
+
+**Settings → Site Health → Filesystem & Runtime Compatibility → Test storage** menguji tulis/baca, konflik lock dan penggantian file sementara dari PHP web. Status direktori hanya pemeriksaan awal. Jika `chmod` dibatasi, izin yang sudah benar tetap berfungsi. Operasi yang perlu mengganti mode (misalnya publikasi direktori tema dari staging privat), mempertahankan grup atau menjalankan skrip dapat memerlukan bantuan penyedia hosting. Gunakan instalasi manual bila perlu. Penyimpanan sesi, `flock` yang andal dan penggantian berkas pada filesystem yang sama tetap diperlukan. HTTP 503 saat bootstrap: periksa log PHP dengan penanda `[runtime-storage]`, model, pemilik dan akses direktori lock. Jangan menonaktifkan lock.
+
+### Contoh server terkelola (`group`)
 
 Gunakan satu trusted deployment group yang dipakai user CLI (`[user]`) dan PHP-FPM. Contoh berikut memakai grup `www-data`:
 
@@ -49,11 +66,10 @@ groups [user]     # harus ada www-data
 Jangan memberi group-write ke seluruh proyek tanpa kebutuhan. Beri PHP-FPM akses tulis ke runtime state, upload/private storage, dan target Core hanya bila dashboard-managed updates diaktifkan.
 
 ```bash
-# Session save path (custom — sesuaikan dengan SESSION_SAVE_PATH di .env)
-sudo chmod -R 770 /path/to/project/cfg/var
-sudo chgrp -R www-data /path/to/project/cfg/var
-sudo chmod g+s /path/to/project/cfg/var
-sudo chmod g+s /path/to/project/cfg/var/sessions
+# Siapkan direktori baru. Sesuaikan grup dan SESSION_SAVE_PATH dengan deployment.
+sudo install -d -o [user] -g www-data -m 2770 /path/to/project/cfg/var
+sudo install -d -o [user] -g www-data -m 2770 /path/to/project/cfg/var/sessions
+sudo install -d -o [user] -g www-data -m 2770 /path/to/project/cfg/var/theme-operation-locks
 
 # Theme lifecycle locks (gunakan filesystem Linux native, bukan /mnt/c)
 sudo install -d -o [user] -g www-data -m 2770 /var/lib/php/[project]-theme-locks
@@ -65,12 +81,7 @@ sudo install -d -o [user] -g www-data -m 2770 /var/lib/php/[project]-plugin-stat
 sudo install -d -o [user] -g www-data -m 2770 /var/lib/php/[project]-update-state
 
 # Private files (writeable by PHP-FPM)
-sudo chmod -R g+w /path/to/project/private_files
-sudo chmod g+s /path/to/project/private_files
-sudo chmod g+s /path/to/project/private_files/media
-
-# Session files (fix permission jika ada)
-sudo find /path/to/project/cfg/var/sessions -type f -exec chmod 660 {} \;
+sudo install -d -o [user] -g www-data -m 2770 /path/to/project/private_files
 ```
 
 For production, configure a separate `SESSION_INTEGRITY_SECRET` in `.env` with at
@@ -326,9 +337,9 @@ PLUGIN_INSTALL_OUTPUT_LIMIT=65536
 
 `DEV_LOCK_ENABLED=1` enables Core's pre-bootstrap gate for a staging or development environment. Set `DEV_LOCK_PASSWORD_HASH` to output generated offline with `php -r "echo password_hash('replace-me', PASSWORD_DEFAULT), PHP_EOL;"`; never store a plaintext gate password or commit the hash. The gate uses an isolated 12-hour host-only session and returns HTTP 503, `no-store`, and `noindex,nofollow,noarchive` until unlocked. Leave `DEV_LOCK_ENABLED=0` in production.
 
-`THEME_OPERATION_LOCK_DIR` is optional on a native Linux project filesystem. It is required when the project is served from a mounted filesystem that cannot reliably preserve Unix owner/group/mode semantics, including WSL paths below `/mnt/c`. Use an absolute native Linux directory owned by the deployment user, shared with the PHP-FPM group, and set to mode `02770`. Every web and CLI worker participating in theme/plugin operations must use the same directory.
+`THEME_OPERATION_LOCK_DIR` is optional on a native Linux project filesystem. It is required when the project is served from a mounted filesystem that cannot reliably preserve Unix owner/group/mode semantics, including WSL paths below `/mnt/c`. Use an absolute native Linux directory outside the public root, with the selected runtime model. Every web and CLI worker participating in theme/plugin operations must use the same directory.
 
-`PLUGIN_DISABLED_JSON` is likewise optional on a native Linux project filesystem and required when the configured project filesystem cannot provide reliable `fsync`, atomic rename, and Unix modes. Point it to a file inside an absolute native Linux directory that is not world-writable and is shared by the deployment user and PHP-FPM group. Core creates the state file atomically with mode `0640`.
+`PLUGIN_DISABLED_JSON` is likewise optional on a native Linux project filesystem and required when the configured project filesystem cannot provide reliable `fsync`, atomic rename, and Unix modes. Point it to a file inside an absolute private native Linux directory. Core publishes the state file atomically with mode `0600` (single) or `0640` (group).
 
 `UPDATE_STATUS_FILE` is optional on a native Linux project filesystem. Set it to an absolute file path on a native Linux filesystem when the project is served from WSL `/mnt` or another mount without reliable atomic rename and Unix mode behavior. Its parent directory must be writable by PHP-FPM; mode `02770` with the deployment user and PHP-FPM shared group is recommended.
 
@@ -383,7 +394,7 @@ Browser HTTPS
 
 ## Cache halaman publik
 
-Cache sisi server **nonaktif secara bawaan**. Cocok untuk satu host dengan penyimpanan lokal yang mendukung `flock` dan penggantian file atomik. PHP web dan CLI harus memakai direktori runtime dan grup tepercaya yang sama. Simpan `cfg/var/public-cache/` di luar web root (direktori `02770`, berkas `0660`). Jangan menyajikan file ini langsung lewat web server atau memulihkannya dari backup lama. Redis, plugin dan cron tidak diperlukan untuk pengisian saat halaman dikunjungi.
+Cache sisi server **nonaktif secara bawaan**. Cocok untuk satu host dengan penyimpanan lokal yang mendukung `flock` dan penggantian file atomik. PHP web dan CLI harus memakai direktori dan model runtime yang sama. Simpan `cfg/var/public-cache/` di luar web root. Jangan menyajikan file ini langsung lewat web server atau memulihkannya dari backup lama. Redis, plugin dan cron tidak diperlukan untuk pengisian saat halaman dikunjungi.
 
 1. Pastikan URL situs dan skema HTTPS sesuai dengan yang diterima PHP. Buka **Settings → Server-side cache** dengan izin `core.settings.manage`. Matikan mode debug dan periksa pengaturan akses. Lakukan pengaktifan pertama saat tidak ada proses impor atau penulisan CLI.
 2. Periksa tema aktif dan tema yang digunakan slot, router lokal, serta plugin. Hanya Site Owner yang dapat menyetujui komponen tanpa deklarasi kompatibilitas. Periksa kembali sesudah pembaruan versi atau perubahan kode lokal. Jangan menyetujui output yang berbeda antar pengunjung anonim pada URL sama. Lihat [kontrak ekstensi](cms.md#public-page-cache).

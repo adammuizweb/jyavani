@@ -73,14 +73,15 @@ function _cms_atomic_apply_metadata(string $temporaryPath, string $targetPath): 
     $temporary = @lstat($temporaryPath);
     if (!is_array($temporary) || (($temporary['mode'] ?? 0) & 0170000) !== 0100000 || is_link($temporaryPath)) return false;
 
-    if (!file_exists($targetPath) && !is_link($targetPath)) return @chmod($temporaryPath, 0644);
+    if (!file_exists($targetPath) && !is_link($targetPath)) return runtime_set_mode($temporaryPath, 0644);
     clearstatcache(true, $targetPath);
     $target = @lstat($targetPath);
     if (!is_array($target) || (($target['mode'] ?? 0) & 0170000) !== 0100000 || is_link($targetPath)) return false;
     // Atomic replacement necessarily gives the inode to the trusted updater
     // worker; preserve the deployment group and permission contract.
-    if (($temporary['gid'] ?? null) !== ($target['gid'] ?? null) && !@chgrp($temporaryPath, (int)$target['gid'])) return false;
-    if (!@chmod($temporaryPath, (int)$target['mode'] & 07777)) return false;
+    if (($temporary['gid'] ?? null) !== ($target['gid'] ?? null)
+        && (!function_exists('chgrp') || !@chgrp($temporaryPath, (int)$target['gid']))) return false;
+    if (!runtime_set_mode($temporaryPath, (int)$target['mode'] & 07777)) return false;
 
     clearstatcache(true, $temporaryPath);
     $updated = @lstat($temporaryPath);
@@ -119,13 +120,14 @@ function _cms_create_target_directory(string $directory): bool {
         $cursor = $parent;
     }
     if (!is_dir($cursor) || is_link($cursor) || !is_writable($cursor)) return false;
-    if (!@mkdir($directory, 02775, true) && !is_dir($directory)) return false;
+    $mode = runtime_public_mode(02775);
+    if (!@mkdir($directory, $mode, true) && !is_dir($directory)) return false;
 
     foreach (array_reverse($missing) as $created) {
         clearstatcache(true, $created);
         $stat = @lstat($created);
         if (!is_array($stat) || (($stat['mode'] ?? 0) & 0170000) !== 0040000
-            || is_link($created) || !@chmod($created, 02775)) return false;
+            || is_link($created) || !runtime_set_mode($created, $mode)) return false;
     }
     return is_dir($directory) && !is_link($directory) && is_writable($directory);
 }
@@ -185,8 +187,17 @@ function _cms_track_target(string $logicalPath, string $targetPath, string $back
 
     $backupPath = $backupDir . '/' . $logicalPath;
     $backupParent = dirname($backupPath);
-    if (!is_dir($backupParent) && !@mkdir($backupParent, 0755, true)) return false;
-    if (!@copy($targetPath, $backupPath)) return false;
+    if (!runtime_private_directory($backupParent)) return false;
+    $out = runtime_create_file($backupPath, runtime_private_mode(0640));
+    if (!$out) return false;
+    $in = @fopen($targetPath, 'rb');
+    try {
+        if (!$in || stream_copy_to_stream($in, $out) !== filesize($targetPath) || !fflush($out)
+            || (function_exists('fsync') && !fsync($out))) return false;
+    } finally {
+        if ($in) fclose($in);
+        fclose($out);
+    }
     $backupFiles[$logicalPath] = ['target' => $targetPath, 'backup' => $backupPath];
     return true;
 }
@@ -601,7 +612,7 @@ function _apply_cms_update_from_zip(string $zipPath, array $remoteManifest, stri
     if ($progressToken !== '') {
         update_operation_enter_critical($progressToken, 30, 'backup', __('Backing up existing files…'));
     }
-    if (!is_dir($backupDir) && !@mkdir($backupDir, 0755, true)) {
+    if (!@mkdir($backupDir, runtime_private_mode(02770)) || !runtime_private_directory($backupDir, false)) {
         $zip->close();
         return _cms_update_failure($progressToken, __('Failed to create backup directory.'));
     }

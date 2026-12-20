@@ -43,6 +43,8 @@ RECAPTCHA_SECRET=
 APP_DEBUG=0
 
 # Session / Cookie
+# single: one PHP/CLI owner, group: trusted shared writers, auto: preserve existing lock model
+RUNTIME_PERMISSION_MODEL=auto
 SESSION_SAVE_PATH=
 # Use a native Linux path when the project is served from /mnt/c.
 THEME_OPERATION_LOCK_DIR=

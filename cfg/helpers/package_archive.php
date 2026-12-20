@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/runtime_storage.php';
 
 if (defined('PACKAGE_ARCHIVE_HELPER_LOADED')) return;
 define('PACKAGE_ARCHIVE_HELPER_LOADED', true);
@@ -146,14 +147,16 @@ function package_private_directory(string $parent, string $label): ?string {
 function package_remove_tree(string $path): bool {
     if (is_link($path) || is_file($path)) return @unlink($path) || !file_exists($path);
     if (!is_dir($path)) return true;
-    @chmod($path, 0700);
+    if (!is_writable($path)) runtime_set_mode($path, 0700);
     $ok = true;
     try {
         $prepare = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($path, RecursiveDirectoryIterator::SKIP_DOTS),
             RecursiveIteratorIterator::SELF_FIRST
         );
-        foreach ($prepare as $entry) @chmod($entry->getPathname(), $entry->isDir() ? 0700 : 0600);
+        foreach ($prepare as $entry) {
+            if (!$entry->isLink() && $entry->isDir() && !$entry->isWritable()) runtime_set_mode($entry->getPathname(), 0700);
+        }
         $iterator = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($path, RecursiveDirectoryIterator::SKIP_DOTS),
             RecursiveIteratorIterator::CHILD_FIRST
@@ -176,14 +179,14 @@ function package_copy_path(string $source, string $destination): bool {
         if (file_exists($destination) || is_link($destination)) return false;
         $parent = dirname($destination);
         if (!is_dir($parent) && !@mkdir($parent, 0700, true) && !is_dir($parent)) return false;
-        return @copy($source, $destination) && @chmod($destination, ($stat['mode'] ?? 0644) & 0777);
+        return @copy($source, $destination) && runtime_set_mode($destination, ($stat['mode'] ?? 0644) & 0777);
     }
     if ($type !== 0040000 || !@mkdir($destination, 0700)) return false;
     foreach (scandir($source) ?: [] as $entry) {
         if ($entry === '.' || $entry === '..') continue;
         if (!package_copy_path($source . '/' . $entry, $destination . '/' . $entry)) return false;
     }
-    return @chmod($destination, ($stat['mode'] ?? 0755) & 0777);
+    return runtime_set_mode($destination, ($stat['mode'] ?? 0755) & 0777);
 }
 
 function package_copy_preserved_paths(string $oldTree, string $stage, array $names): bool {
@@ -197,14 +200,14 @@ function package_copy_preserved_paths(string $oldTree, string $stage, array $nam
 }
 
 function package_chmod_tree(string $directory, int $directoryMode = 0755, int $fileMode = 0644): bool {
-    if (!is_dir($directory) || is_link($directory) || !@chmod($directory, $directoryMode)) return false;
+    if (!is_dir($directory) || is_link($directory) || !runtime_set_mode($directory, $directoryMode)) return false;
     $iterator = new RecursiveIteratorIterator(
         new RecursiveDirectoryIterator($directory, RecursiveDirectoryIterator::SKIP_DOTS),
         RecursiveIteratorIterator::SELF_FIRST
     );
     foreach ($iterator as $entry) {
         if ($entry->isLink() || (!$entry->isDir() && !$entry->isFile())
-            || !@chmod($entry->getPathname(), $entry->isDir() ? $directoryMode : $fileMode)) return false;
+            || !runtime_set_mode($entry->getPathname(), $entry->isDir() ? $directoryMode : $fileMode)) return false;
     }
     return true;
 }

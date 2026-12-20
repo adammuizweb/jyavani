@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/runtime_storage.php';
 
 final class AssetLifecycleConflict extends RuntimeException
 {
@@ -198,11 +199,11 @@ function asset_lifecycle_quarantine_root(bool $create): string
         throw new RuntimeException('Asset quarantine root must not be a symlink.');
     }
     if (!is_dir($root)) {
-        if (!$create || file_exists($root) || !mkdir($root, 0750)) {
+        if (!$create || file_exists($root) || !mkdir($root, runtime_private_mode(0750))) {
             throw new RuntimeException('Asset quarantine root is unavailable.');
         }
     }
-    if (!chmod($root, 0750)) {
+    if (!runtime_set_mode($root, runtime_private_mode(0750))) {
         throw new RuntimeException('Unable to enforce asset quarantine permissions.');
     }
     $real = realpath($root);
@@ -225,10 +226,10 @@ function asset_lifecycle_ensure_quarantine_parent(string $root, string $relative
         if (is_link($parent) || (file_exists($parent) && !is_dir($parent))) {
             throw new RuntimeException('Asset quarantine hierarchy is unsafe.');
         }
-        if (!is_dir($parent) && !mkdir($parent, 0750)) {
+        if (!is_dir($parent) && !mkdir($parent, runtime_private_mode(0750))) {
             throw new RuntimeException('Unable to create asset quarantine hierarchy.');
         }
-        if (!chmod($parent, 0750)) {
+        if (!runtime_set_mode($parent, runtime_private_mode(0750))) {
             throw new RuntimeException('Unable to enforce asset quarantine permissions.');
         }
     }

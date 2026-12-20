@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/runtime_storage.php';
 
 /** Safe inspection and existing-file editing for registered installed themes. */
 final class ThemeSourceService
@@ -271,7 +272,7 @@ final class ThemeSourceService
             } finally {
                 umask($oldUmask);
             }
-            if (!chmod($temporary, 0600)) throw new RuntimeException('Could not protect source export.');
+            if (!runtime_set_mode($temporary, 0600)) throw new RuntimeException('Could not protect source export.');
             $stat = @lstat($temporary);
             if (!is_array($stat) || is_link($temporary) || (($stat['mode'] & 0170000) !== 0100000)
                 || ($stat['mode'] & 0777) !== 0600 || (int)$stat['nlink'] !== 1 || (int)$stat['ino'] < 1) {
@@ -488,13 +489,13 @@ final class ThemeSourceService
             if (($safeMode & 0002) !== 0) throw new RuntimeException('Existing PHP source permissions are unsafe.');
             $stageStat = @stat($temporary);
             if (!is_array($stageStat)) throw new RuntimeException('Could not inspect source stage.');
-            if ((int)$stageStat['uid'] !== (int)$current['stat']['uid'] && !@chown($temporary, (int)$current['stat']['uid'])) {
+            if ((int)$stageStat['uid'] !== (int)$current['stat']['uid'] && (!function_exists('chown') || !@chown($temporary, (int)$current['stat']['uid']))) {
                 throw new RuntimeException('Could not preserve source ownership.');
             }
-            if ((int)$stageStat['gid'] !== (int)$current['stat']['gid'] && !@chgrp($temporary, (int)$current['stat']['gid'])) {
+            if ((int)$stageStat['gid'] !== (int)$current['stat']['gid'] && (!function_exists('chgrp') || !@chgrp($temporary, (int)$current['stat']['gid']))) {
                 throw new RuntimeException('Could not preserve source group.');
             }
-            if (!chmod($temporary, $safeMode)) throw new RuntimeException('Could not preserve safe source permissions.');
+            if (!runtime_set_mode($temporary, $safeMode)) throw new RuntimeException('Could not preserve safe source permissions.');
             $stageIdentity = $this->captureStageIdentity($temporary, $directory, $resultHash,
                 (int)$current['stat']['uid'], (int)$current['stat']['gid'], $safeMode);
             $this->lintPhp($temporary);
@@ -642,9 +643,9 @@ final class ThemeSourceService
             }
             $rollbackStat = @stat($rollback);
             if (!is_array($rollbackStat)
-                || ((int)$rollbackStat['uid'] !== (int)$previous['stat']['uid'] && !@chown($rollback, (int)$previous['stat']['uid']))
-                || ((int)$rollbackStat['gid'] !== (int)$previous['stat']['gid'] && !@chgrp($rollback, (int)$previous['stat']['gid']))
-                || !@chmod($rollback, (int)$previous['stat']['mode'] & 0777)) return false;
+                || ((int)$rollbackStat['uid'] !== (int)$previous['stat']['uid'] && (!function_exists('chown') || !@chown($rollback, (int)$previous['stat']['uid'])))
+                || ((int)$rollbackStat['gid'] !== (int)$previous['stat']['gid'] && (!function_exists('chgrp') || !@chgrp($rollback, (int)$previous['stat']['gid'])))
+                || !runtime_set_mode($rollback, (int)$previous['stat']['mode'] & 0777)) return false;
             $rollbackIdentity = $this->captureStageIdentity($rollback, $directory, (string)$previous['sha256'],
                 (int)$previous['stat']['uid'], (int)$previous['stat']['gid'], (int)$previous['stat']['mode'] & 0777);
             clearstatcache(true, $target);
@@ -1191,12 +1192,11 @@ final class ThemeSourceService
         $this->assertSafeDirectory($cfg);
         $var = $cfg . '/var';
         if (is_link($var) || (file_exists($var) && !is_dir($var))) throw new RuntimeException('Private theme source storage is unavailable.');
-        if (!is_dir($var) && !@mkdir($var, 0770)) throw new RuntimeException('Private theme source storage is unavailable.');
+        if (!is_dir($var) && !runtime_private_directory($var)) throw new RuntimeException('Private theme source storage is unavailable.');
         $this->assertOwnedDirectory($var, false);
         $root = $var . '/theme-source';
         if (is_link($root) || (file_exists($root) && !is_dir($root))) throw new RuntimeException('Private theme source storage is unavailable.');
-        if (!is_dir($root) && !@mkdir($root, 0770)) throw new RuntimeException('Private theme source storage is unavailable.');
-        @chmod($root, 0770);
+        if (!runtime_private_directory($root)) throw new RuntimeException('Private theme source storage is unavailable.');
         $this->assertOwnedDirectory($root);
         $real = realpath($root);
         if ($real === false || dirname($real) !== realpath($var) || ($public !== false && $this->isWithin($public, $real))) {
@@ -1212,8 +1212,7 @@ final class ThemeSourceService
         $path = $root . '/' . $name;
         if (is_link($path) || (file_exists($path) && !is_dir($path))) throw new RuntimeException('Private theme source storage is unavailable.');
         if (!$create && !file_exists($path)) return $path;
-        if (!is_dir($path) && !@mkdir($path, 0770)) throw new RuntimeException('Private theme source storage is unavailable.');
-        @chmod($path, 0770);
+        if (!runtime_private_directory($path)) throw new RuntimeException('Private theme source storage is unavailable.');
         $this->assertOwnedDirectory($path);
         $real = realpath($path);
         if ($real === false || dirname($real) !== $root) throw new RuntimeException('Private theme source storage escaped its root.');
@@ -1227,8 +1226,7 @@ final class ThemeSourceService
         $parentReal = realpath($parent);
         $path = $parentReal . '/' . $name;
         if (is_link($path) || (file_exists($path) && !is_dir($path))) throw new RuntimeException('Private theme source storage is unavailable.');
-        if (!is_dir($path) && !@mkdir($path, 0770)) throw new RuntimeException('Private theme source storage is unavailable.');
-        @chmod($path, 0770);
+        if (!runtime_private_directory($path)) throw new RuntimeException('Private theme source storage is unavailable.');
         $this->assertPrivateDirectory($path, $parentReal);
         return (string)realpath($path);
     }
@@ -1246,7 +1244,7 @@ final class ThemeSourceService
         $this->assertSafeDirectory($path);
         $stat = @lstat($path);
         $mode = is_array($stat) ? ((int)$stat['mode'] & 0777) : -1;
-        if (($mode & 0007) !== 0 || ($exactMode && $mode !== 0770)) {
+        if (($mode & 0007) !== 0 || ($exactMode && $mode !== runtime_private_mode(0770))) {
             throw new RuntimeException('Private theme source storage permissions are unsafe.');
         }
     }
@@ -1283,12 +1281,8 @@ final class ThemeSourceService
 
     private function writeFileExclusive(string $path, string $content, int $mode): void
     {
-        $oldUmask = umask($mode === 0600 ? 0077 : 0007);
-        try {
-            $handle = @fopen($path, 'xb');
-        } finally {
-            umask($oldUmask);
-        }
+        $mode = runtime_private_mode($mode);
+        $handle = runtime_create_file($path, $mode);
         if (!is_resource($handle)) throw new RuntimeException('Could not create a protected theme source file.');
         $opened = false;
         try {
@@ -1326,14 +1320,14 @@ final class ThemeSourceService
         if (isset(self::$privateLocks[$path])) throw new RuntimeException('Private theme source lock is already held by this request.');
         if (is_link($path)) throw new RuntimeException('Private theme source lock is unsafe.');
         if (!file_exists($path)) {
-            $created = @fopen($path, 'x+b');
-            if (is_resource($created)) { @chmod($path, 0660); fclose($created); }
+            $created = runtime_create_file($path, runtime_private_mode(0660));
+            if (is_resource($created)) fclose($created);
         }
         $before = @lstat($path);
         $handle = @fopen($path, 'r+b');
         $opened = is_resource($handle) ? fstat($handle) : false;
         if (!is_array($before) || !is_resource($handle) || !is_array($opened) || is_link($path)
-            || (($opened['mode'] & 0170000) !== 0100000) || (($opened['mode'] & 0777) !== 0660) || (int)$opened['nlink'] !== 1
+            || !runtime_file_matches($opened, dirname($path))
             || (int)$before['dev'] !== (int)$opened['dev'] || (int)$before['ino'] !== (int)$opened['ino'] || !flock($handle, LOCK_EX)) {
             if (is_resource($handle)) fclose($handle);
             throw new RuntimeException('Could not acquire the private theme source lock.');
@@ -1341,7 +1335,7 @@ final class ThemeSourceService
         clearstatcache(true, $path);
         $locked = @lstat($path);
         if (!is_array($locked) || is_link($path) || (int)$locked['dev'] !== (int)$opened['dev']
-            || (int)$locked['ino'] !== (int)$opened['ino'] || (($locked['mode'] & 0777) !== 0660)
+            || (int)$locked['ino'] !== (int)$opened['ino'] || !runtime_file_matches($locked, dirname($path))
             || (int)($locked['nlink'] ?? 0) !== 1) {
             flock($handle, LOCK_UN);
             fclose($handle);

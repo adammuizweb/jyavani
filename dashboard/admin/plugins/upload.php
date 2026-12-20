@@ -9,29 +9,6 @@ require_once DASH_PATH . '/admin/_notify.php';
 [$uid] = adiwira_require_permission($pdo, 'core.plugins.manage', false);
 adiwira_require_site_owner($pdo, false);
 
-if (!function_exists('_rmdir_recursive')) {
-    function _rmdir_recursive(string $dir): bool {
-        if (!is_dir($dir)) return true;
-        $it = new RecursiveDirectoryIterator($dir, RecursiveDirectoryIterator::SKIP_DOTS);
-        foreach (new RecursiveIteratorIterator($it, RecursiveIteratorIterator::CHILD_FIRST) as $file) {
-            $path = $file->getPathname();
-            @chmod($path, $file->isDir() ? 0777 : 0666);
-            if ($file->isLink() || !$file->isDir()) {
-                @unlink($path);
-            } else {
-                @rmdir($path);
-            }
-        }
-        @chmod($dir, 0777);
-        if (@rmdir($dir) || !is_dir($dir)) return true;
-
-        if (function_exists('exec')) {
-            exec('rm -rf ' . escapeshellarg($dir) . ' 2>&1', $output, $code);
-        }
-        return !is_dir($dir);
-    }
-}
-
 $base = ADMIN_BASE_PATH;
 $selfUrl = $base . '/?page=admin/plugins/upload';
 $listUrl = $base . '/?page=admin/plugins/index';

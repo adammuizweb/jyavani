@@ -258,7 +258,7 @@ $relative_storage_path = $year . '/' . $month;
 if ($storage_disk === 'private') {
     $target_base_dir = rtrim($private_upload_base_dir, '/\\') . '/files';
     $target_dir = $target_base_dir . '/' . $relative_storage_path;
-    $dirMode = 0750;
+    $dirMode = runtime_private_mode(0750);
 } else {
     $target_base_dir = $public_upload_base_dir;
     $target_dir = $target_base_dir . '/' . $relative_storage_path;
@@ -279,11 +279,19 @@ $rand = bin2hex(random_bytes(4));
 $filename = $slug . '-' . $rand . '.' . $ext;
 $target_path = $target_dir . '/' . $filename;
 
-if (!move_uploaded_file($file['tmp_name'], $target_path)) {
+// PHP applies the process umask when moving an HTTP upload, even when the
+// host disables userland chmod. Start private and verify before publication.
+$uploadMask = umask(0077);
+try { $moved = move_uploaded_file($file['tmp_name'], $target_path); }
+finally { umask($uploadMask); }
+if (!$moved) {
     adiwira_json(['success' => false, 'ok' => false, 'error' => __('Failed to save file')], 500);
 }
 
-@chmod($target_path, $storage_disk === 'private' ? 0640 : 0644);
+if (!media_publish_permissions($target_path, $storage_disk === 'private')) {
+    @unlink($target_path);
+    adiwira_json(['success' => false, 'ok' => false, 'error' => __('Failed to save file')], 500);
+}
 
 $storage_path = $relative_storage_path . '/' . $filename;
 $public_url = rtrim($public_upload_base_url, '/') . '/' . $storage_path;

@@ -986,7 +986,7 @@ class ThemeStoreClient
             if (is_resource($lock)) fclose($lock);
             throw new RuntimeException('Unable to acquire the theme update transient lock.');
         }
-        @chmod($lockPath, 0660);
+        runtime_set_mode($lockPath, runtime_private_mode(0660));
         try {
             $current = self::readTransient();
             $next = $mutation($current);
@@ -994,13 +994,20 @@ class ThemeStoreClient
             $next['generation'] = bin2hex(random_bytes(16));
             $temporary = $dir . '/.theme-update-transient-' . bin2hex(random_bytes(12)) . '.tmp';
             $json = json_encode($next, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . PHP_EOL;
-            $handle = fopen($temporary, 'x+b');
+            $mode = runtime_private_mode(0640);
+            $mask = umask(0666 & ~$mode);
+            try { $handle = @fopen($temporary, 'x+b'); } finally { umask($mask); }
             if ($handle === false) throw new RuntimeException('Unable to create the theme update transient replacement.');
+            if (!runtime_set_mode($temporary, $mode)) {
+                fclose($handle);
+                @unlink($temporary);
+                throw new RuntimeException('Unable to protect the theme update transient.');
+            }
             $written = fwrite($handle, $json);
             $flushed = $written === strlen($json) && fflush($handle);
             $synced = $flushed && (!function_exists('fsync') || fsync($handle));
             fclose($handle);
-            if (!$synced || !chmod($temporary, 0640) || !rename($temporary, $file)) {
+            if (!$synced || !rename($temporary, $file)) {
                 if (is_file($temporary)) @unlink($temporary);
                 throw new RuntimeException('Unable to persist the theme update transient.');
             }

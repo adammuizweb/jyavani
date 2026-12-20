@@ -108,7 +108,18 @@ if (!defined('DEFAULT_THEME_FOLDER')) {
 // 6. Frontend helpers (widget sebelum theme, karena theme_helper bisa depend)
 require_once __DIR__ . '/helpers/widget_helper.php';
 require_once __DIR__ . '/helpers/theme_helper.php';
-if (PHP_SAPI !== 'cli' && !defined('UPDATE_PROCESS_CONTROL_REQUEST')) theme_lifecycle_reader_start();
+if (PHP_SAPI !== 'cli' && !defined('UPDATE_PROCESS_CONTROL_REQUEST')) {
+    try {
+        theme_lifecycle_reader_start();
+    } catch (Throwable $error) {
+        error_log('[runtime-storage] Lifecycle lock unavailable. Check RUNTIME_PERMISSION_MODEL, theme lock ownership, modes and flock.');
+        http_response_code(503);
+        header('Cache-Control: no-store');
+        header('Content-Type: text/plain; charset=utf-8');
+        header('Retry-After: 60');
+        app_emit_exclusive_response('Service temporarily unavailable.');
+    }
+}
 require_once __DIR__ . '/helpers/core_integrity.php';
 require_once __DIR__ . '/helpers/site_health.php';
 require_once __DIR__ . '/helpers/theme_source.php';

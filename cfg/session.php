@@ -1,6 +1,7 @@
 <?php
 // session.php — centralized session + stateless CSRF helpers
 declare(strict_types=1);
+require_once __DIR__ . '/helpers/runtime_storage.php';
 
 // --- Read & normalize environment
 $SESSION_NAME = getenv('SESSION_NAME') ?: 'app_session';
@@ -141,17 +142,9 @@ if ($SESSION_INTEGRITY_SECRET !== '' && !class_exists('JyavaniSessionIntegrityHa
     }
 }
 
-if (!is_dir($session_save_path)) {
-    if (!@mkdir($session_save_path, 0700, true)) {
-        sess_dbg("WARNING: could not create session save path: {$session_save_path}");
-    } else {
-        sess_dbg("created session save path: {$session_save_path}");
-    }
-}
-if (is_dir($session_save_path)) {
-    @chmod($session_save_path, 02770);
+if (runtime_private_directory($session_save_path)) {
     $save_user = getenv('SESSION_SAVE_USER') ?: null;
-    if ($save_user) {
+    if ($save_user && runtime_storage_model() === 'group' && function_exists('chown')) {
         @chown($session_save_path, $save_user);
         sess_dbg("attempted chown session dir to: {$save_user}");
     }
@@ -167,14 +160,13 @@ if (is_dir($session_save_path)) {
     }
     // Create session files group-writable immediately instead of repairing
     // their mode only on a later request.
-    $configuredSavePath = '0;0660;' . $session_save_path;
+    $configuredSavePath = runtime_storage_model() === 'single'
+        ? '0;0600;' . $session_save_path : '0;0660;' . $session_save_path;
     $savePathConfigured = session_save_path($configuredSavePath) !== false;
     $session_storage_ready = $savePathConfigured && is_readable($session_save_path) && is_writable($session_save_path)
         && $session_integrity_ready;
     sess_dbg("session.save_path set to: {$session_save_path} owner=" . @fileowner($session_save_path) . " perms=" . substr(sprintf('%o', @fileperms($session_save_path)), -4));
 
-    // Fix permissions of any existing session files (survives chown -R)
-    array_map(static fn(string $f) => @chmod($f, 0660), glob($session_save_path . '/sess_*'));
 } else {
     sess_dbg("session.save_path not set, directory unavailable: {$session_save_path}");
 }

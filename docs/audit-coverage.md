@@ -108,7 +108,7 @@ In the Keys column prepend the resource and a dot to each suffix.
 | h:settings_helpers h:audit_log h:audit_mutations | Low-level storage APIs have no independent actor/intent. Extensions own their settings, translations, data, API routes and event projections; use the existing plugin contract in `cms.md`. |
 | settings/health site_health_scan_ajax check_updates_ajax themes/update_preflight themes/source_export shortcodes/preview_layout settings/email_test h:core_integrity h:site_health h:update_metadata_http /app/controllers/UpdateStatusController | Scans, status checks, generated reports, temporary exports, previews and test delivery do not change managed resources. No email body/recipient, path or report capture. |
 | h:public_cache /tools/public-cache | Automatic hit/miss state, invalidation, worker progress, warming artifacts and GC are derived. Standalone CLI purge works offline without a CMS connection; only dashboard purge and bootstrapped CLI queue commands are audited. |
-| h:permission_helper /tools/fix-permissions /tools/build-demo-content /tools/build-package /tools/check-dashboard-i18n /tools/generate-manifest | Runtime directory repair and offline developer/build utilities have no application actor or guaranteed database. No runtime schema or release manifest change required. |
+| h:permission_helper h:runtime_storage /tools/fix-permissions /tools/build-demo-content /tools/build-package /tools/check-dashboard-i18n /tools/generate-manifest | Runtime directory preparation, temporary capability probes and offline developer/build utilities have no application actor or guaranteed database. The permission model is deployment configuration. |
 
 ## Test and failure contract
 

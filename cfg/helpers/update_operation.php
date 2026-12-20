@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/runtime_storage.php';
 
 final class UpdateOperationCancelled extends RuntimeException
 {
@@ -18,15 +19,7 @@ function update_operation_directory(): ?string
     if ($directory === '' || str_contains($directory, "\0")) return null;
     if (!str_starts_with($directory, '/') && preg_match('/\A[A-Za-z]:[\\\\\/]/', $directory) !== 1) return null;
 
-    if (!file_exists($directory) && !@mkdir($directory, 02770, true) && !is_dir($directory)) return null;
-    clearstatcache(true, $directory);
-    $stat = @lstat($directory);
-    if (!is_array($stat) || (($stat['mode'] ?? 0) & 0170000) !== 0040000
-        || (($stat['mode'] ?? 0) & 0002) !== 0 || is_link($directory)) return null;
-    if ((($stat['mode'] ?? 07777) & 07777) !== 02770 && !@chmod($directory, 02770)) return null;
-    clearstatcache(true, $directory);
-    $stat = @lstat($directory);
-    if (!is_array($stat) || (($stat['mode'] ?? 07777) & 07777) !== 02770) return null;
+    if (!function_exists('flock') || !runtime_private_directory($directory)) return null;
 
     return rtrim($directory, '/\\');
 }
@@ -42,18 +35,14 @@ function update_operation_open_lock(string $path)
 {
     clearstatcache(true, $path);
     $before = @lstat($path);
-    if ($before === false) {
-        $handle = @fopen($path, 'x+b');
-        if (is_resource($handle)) @chmod($path, 0660);
-    } else {
-        $handle = null;
-    }
+    if (!function_exists('flock') || is_link(dirname($path))) return null;
+    $handle = $before === false ? runtime_create_file($path, runtime_private_mode(0660)) : null;
 
     if (!is_resource($handle)) {
         clearstatcache(true, $path);
         $before = @lstat($path);
         if (!is_array($before) || (($before['mode'] ?? 0) & 0170000) !== 0100000
-            || (($before['mode'] ?? 0) & 0777) !== 0660 || ($before['nlink'] ?? 0) !== 1
+            || !runtime_file_matches($before, dirname($path))
             || is_link($path)) return null;
         $handle = @fopen($path, 'r+b');
     }
@@ -64,7 +53,7 @@ function update_operation_open_lock(string $path)
     $current = @lstat($path);
     $safe = is_array($descriptor) && is_array($current)
         && (($descriptor['mode'] ?? 0) & 0170000) === 0100000
-        && (($descriptor['mode'] ?? 0) & 0777) === 0660
+        && runtime_file_matches($descriptor, dirname($path))
         && ($descriptor['nlink'] ?? 0) === 1
         && ($descriptor['dev'] ?? null) === ($current['dev'] ?? null)
         && ($descriptor['ino'] ?? null) === ($current['ino'] ?? null)
@@ -141,7 +130,7 @@ function update_operation_read_locked(string $path): ?array
     $stat = @lstat($path);
     if ($stat === false) return null;
     if (!is_array($stat) || (($stat['mode'] ?? 0) & 0170000) !== 0100000
-        || (($stat['mode'] ?? 0) & 0777) !== 0660 || ($stat['nlink'] ?? 0) !== 1
+        || !runtime_file_matches($stat, dirname($path))
         || ($stat['size'] ?? 0) < 2 || ($stat['size'] ?? 0) > 65536 || is_link($path)) return null;
 
     $handle = @fopen($path, 'rb');
@@ -151,7 +140,7 @@ function update_operation_read_locked(string $path): ?array
     $current = @lstat($path);
     $safe = is_array($descriptor) && is_array($current)
         && (($descriptor['mode'] ?? 0) & 0170000) === 0100000
-        && (($descriptor['mode'] ?? 0) & 0777) === 0660
+        && runtime_file_matches($descriptor, dirname($path))
         && ($descriptor['nlink'] ?? 0) === 1
         && ($descriptor['size'] ?? 0) >= 2 && ($descriptor['size'] ?? 0) <= 65536
         && ($descriptor['dev'] ?? null) === ($current['dev'] ?? null)
@@ -178,15 +167,11 @@ function update_operation_write_locked(string $path, array $record): bool
         return false;
     }
     $temporary = $path . '.tmp-' . $suffix;
-    $handle = @fopen($temporary, 'x+b');
+    $handle = runtime_create_file($temporary, runtime_private_mode(0660));
     if (!is_resource($handle)) return false;
 
-    $ok = @chmod($temporary, 0660);
     $descriptor = @fstat($handle);
-    $ok = $ok && is_array($descriptor)
-        && (($descriptor['mode'] ?? 0) & 0170000) === 0100000
-        && (($descriptor['mode'] ?? 0) & 0777) === 0660
-        && ($descriptor['nlink'] ?? 0) === 1;
+    $ok = is_array($descriptor) && runtime_file_matches($descriptor, dirname($path));
     $offset = 0;
     $length = strlen($json);
     while ($ok && $offset < $length) {
@@ -201,7 +186,6 @@ function update_operation_write_locked(string $path, array $record): bool
     if ($ok && function_exists('fsync')) $ok = @fsync($handle);
     if (!@fclose($handle)) $ok = false;
     if ($ok) $ok = @rename($temporary, $path);
-    if ($ok) @chmod($path, 0660);
     if (!$ok) @unlink($temporary);
     return $ok;
 }

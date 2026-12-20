@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/helpers/runtime_storage.php';
 
 function pondasi_demo_path_is_within(string $path, string $root): bool
 {
@@ -138,10 +139,12 @@ function pondasi_demo_assets_publish(string $sourceDirectory, string $targetDire
                 continue;
             }
 
-            $temporary = tempnam(dirname($destination), '.pondasi-demo-');
-            if ($temporary === false) throw new RuntimeException('File sementara aset demo tidak dapat dibuat.');
+            $temporary = dirname($destination) . '/.pondasi-demo-' . bin2hex(random_bytes(12));
+            $handle = runtime_create_file($temporary, 0644);
+            if (!$handle) throw new RuntimeException('File sementara aset demo tidak dapat dibuat.');
+            fclose($handle);
             $operation['temporary_files'][] = $temporary;
-            if (!copy($sourceReal, $temporary) || !chmod($temporary, 0644)) {
+            if (!copy($sourceReal, $temporary) || !runtime_set_mode($temporary, 0644)) {
                 throw new RuntimeException('Aset demo tidak dapat dipublikasikan: ' . $relative);
             }
             $sourceHash = hash_file('sha256', $sourceReal);

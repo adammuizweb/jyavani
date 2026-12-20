@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/cms_manifest.php';
+require_once __DIR__ . '/runtime_storage.php';
 require_once __DIR__ . '/update_metadata_http.php';
 
 const CORE_INTEGRITY_SCHEMA = 1;
@@ -436,9 +437,9 @@ function core_integrity_write_report(array $report): bool
             return false;
         }
         if (strlen($json) > 1024 * 1024) return false;
-        $handle = @fopen($temporary, 'x+b');
+        $handle = runtime_create_file($temporary, runtime_private_mode(0640));
         if (!is_resource($handle)) return false;
-        $ok = @chmod($temporary, 0640);
+        $ok = true;
         $offset = 0;
         while ($ok && $offset < strlen($json)) {
             $written = @fwrite($handle, substr($json, $offset));
@@ -448,7 +449,7 @@ function core_integrity_write_report(array $report): bool
         if ($ok) $ok = @fflush($handle);
         if ($ok && function_exists('fsync')) $ok = @fsync($handle);
         if (!@fclose($handle)) $ok = false;
-        if ($ok) $ok = @rename($temporary, $path) && @chmod($path, 0640);
+        if ($ok) $ok = @rename($temporary, $path);
         if (!$ok) @unlink($temporary);
         return $ok;
     });

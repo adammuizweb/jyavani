@@ -47,6 +47,7 @@ if (is_installed()) {
     if (!defined('PUBLIC_PATH')) define('PUBLIC_PATH', $publicDir);
     chdir($publicDir);
     require $publicDir . '/router.php';
+    exit;
 }
 
 // ---------- helpers ----------
@@ -107,11 +108,7 @@ function installer_request_is_https(): bool {
 }
 
 function verify_session_storage(string $directory): void {
-    if (!is_dir($directory) && !mkdir($directory, 02770, true) && !is_dir($directory)) {
-        throw new RuntimeException('Direktori session tidak dapat dibuat. Gunakan path Linux yang dapat ditulis oleh PHP-FPM.');
-    }
-    @chmod($directory, 02770);
-    if (!is_readable($directory) || !is_writable($directory)) {
+    if (!runtime_private_directory($directory)) {
         throw new RuntimeException('Direktori session tidak dapat dibaca dan ditulis oleh PHP-FPM.');
     }
     if (session_status() !== PHP_SESSION_NONE) {
@@ -129,7 +126,7 @@ function verify_session_storage(string $directory): void {
 
     try {
         ini_set('session.save_handler', 'files');
-        ini_set('session.save_path', '0;0660;' . $directory);
+        ini_set('session.save_path', sprintf('0;%04o;%s', runtime_private_mode(0660), $directory));
         ini_set('session.use_cookies', '0');
         ini_set('session.use_strict_mode', '0');
         session_name('pondasi_storage_probe');
@@ -142,7 +139,8 @@ function verify_session_storage(string $directory): void {
             throw new RuntimeException('PHP session handler tidak dapat menyimpan session.');
         }
         $stored = @file_get_contents($probeFile);
-        if (!is_string($stored) || $stored === '' || !str_contains($stored, $marker)) {
+        if (!is_string($stored) || $stored === '' || !str_contains($stored, $marker)
+            || is_link($probeFile) || (fileperms($probeFile) & (runtime_storage_model() === 'single' ? 0077 : 0007))) {
             throw new RuntimeException('PHP session handler menghasilkan file kosong atau tidak dapat dibaca kembali.');
         }
     } finally {
@@ -177,7 +175,29 @@ $step = (int)($_POST['_step'] ?? 1);
 $error = '';
 $installerSiteUrlDefault = app_observed_request_origin() ?? '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+$storageModel = '';
+$storageWarnings = [];
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($step, [1, 2], true)) {
+    try {
+        $storageModel = runtime_install_model($cfgDir);
+        if (!putenv('RUNTIME_PERMISSION_MODEL=' . $storageModel)) throw new RuntimeException();
+        $lockDirectory = runtime_lock_directory($cfgDir);
+        if (!runtime_private_directory($cfgDir . '/var') || !str_starts_with($lockDirectory, '/')
+            || !is_dir(dirname($lockDirectory)) || (fileperms(dirname($lockDirectory)) & 0002)
+            || !runtime_private_directory($lockDirectory)) throw new RuntimeException();
+        verify_session_storage($sessionDir);
+        $checks = runtime_storage_checks($cfgDir, $publicDir, $sessionDir, true);
+        if (!$checks['runtime'] || !$checks['lock'] || !$checks['sessions'] || !$checks['replace']) throw new RuntimeException();
+        if (!$checks['updates']) $storageWarnings[] = 'Periksa izin direktori Core dan ZipArchive sebelum memperbarui dari dashboard.';
+        if (!$checks['extensions']) $storageWarnings[] = 'Pemasangan plugin atau tema melalui dashboard mungkin memerlukan bantuan penyedia hosting.';
+        if (!$checks['uploads']) $storageWarnings[] = 'Periksa izin penyimpanan unggahan dan file privat.';
+    } catch (Throwable $errorDetail) {
+        $step = 1;
+        $error = 'Pemeriksaan penyimpanan gagal. Periksa pemilik dan izin cfg/var, penyimpanan sesi, dukungan flock dan penggantian file di hosting Anda.';
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $error === '') {
     // step 1 → 2: DB config + schema + Site Owner
     if ($step === 1) {
         $dbHost = trim($_POST['DB_HOST'] ?? 'localhost');
@@ -447,7 +467,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $st->execute(['content_scheduling_enabled', '0']);
 
                 // write .env
-                verify_session_storage($sessionDir);
                 $sessionName = 'sess_' . bin2hex(random_bytes(4));
                 $isHttps = installer_request_is_https();
 
@@ -459,6 +478,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     . "\n# Optional deployment override for the canonical Site URL stored in the database\nAPP_SITE_URL=\n"
                     . "\n# reCAPTCHA (v2 checkbox)\nRECAPTCHA_SITEKEY=\nRECAPTCHA_SECRET=\n"
                     . "\n# Web Debug 1 for activate\nAPP_DEBUG=0\n"
+                    . "RUNTIME_PERMISSION_MODEL={$storageModel}\n"
                     . "\n# Session / Cookie (WSL /mnt projects use native Linux storage automatically)\nSESSION_SAVE_PATH={$sessionDir}\n"
                     . "SESSION_LIFETIME=604800\nSESSION_IDLE_TIMEOUT=1800\n"
                     . "SESSION_COOKIE_SAMESITE=Lax\n"
@@ -502,12 +522,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pdo->commit();
                 $demoAssetOperation = null;
 
-                $written = @file_put_contents($envFile, $envContent, LOCK_EX);
-                if ($written === false) {
+                $envStage = $cfgDir . '/.pondasi-env-' . bin2hex(random_bytes(12));
+                $handle = runtime_create_file($envStage, runtime_private_mode(0640));
+                $written = false;
+                if ($handle) {
+                    try {
+                        $written = fwrite($handle, $envContent) === strlen($envContent) && fflush($handle)
+                            && (!function_exists('fsync') || fsync($handle));
+                    } finally { fclose($handle); }
+                    $written = $written && !is_link($envFile) && !is_installed() && @rename($envStage, $envFile);
+                    if (!$written) @unlink($envStage);
+                }
+                if (!$written) {
                     $manualEnv = $envContent;
                     $step = 3; // show manual copy
                 } else {
-                    @chmod($envFile, 0640);
                     $step = 4; // done
                 }
             } catch (Throwable $e) {
@@ -600,6 +629,8 @@ if ($step === 1) {
         $hfields .= '<input type="hidden" name="' . h($k) . '" value="' . $v . '">';
     }
     $s = '<div class="steps"><span class="ok"></span><span class="on"></span><span></span></div>'
+        . ($storageModel !== '' ? '<p class="hint">Pemeriksaan sesi, penguncian dan penggantian file berhasil. Mode: ' . h($storageModel) . '.</p>' : '')
+        . ($storageWarnings ? '<div class="alert">' . h(implode(' ', $storageWarnings)) . '</div>' : '')
         . ($error ? '<div class="alert">' . h($error) . '</div>' : '<div class="alert ok">Database berhasil dibuat.</div>')
         . '<p style="margin-bottom:16px;font-size:.875rem;color:#475569;">Konfigurasi situs dan akun Site Owner pertama.</p>'
         . '<form method="post"><input type="hidden" name="_step" value="2">' . $hfields

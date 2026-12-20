@@ -8,6 +8,10 @@ if (!in_array($cmd,['status','purge','warm','expired','run','gc','stop'],true) |
 }
 $root = dirname(__DIR__);
 define('BACKEND_PATH',getenv('BACKEND_PATH') ?: $root.'/cfg');
+if (is_file(BACKEND_PATH.'/.env')) {
+    require_once BACKEND_PATH.'/env.php';
+    load_env(BACKEND_PATH.'/.env');
+}
 require_once BACKEND_PATH.'/helpers/public_cache.php';
 require_once BACKEND_PATH.'/helpers/public_cache_queue.php';
 try {

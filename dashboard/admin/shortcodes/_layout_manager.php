@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../../cfg/helpers/shortcode_builder.php';
+require_once __DIR__ . '/../../../cfg/helpers/runtime_storage.php';
 
 final class ShortcodeLayoutManagerException extends RuntimeException
 {
@@ -428,7 +429,7 @@ function shortcode_layout_quarantine_directory(): string
     if (!$projectRoot || !$publicRoot || is_link($configured)) {
         throw new ShortcodeLayoutManagerException(shortcode_layout_message('Layout quarantine is unavailable.'));
     }
-    if (!is_dir($configured) && !mkdir($configured, 0770, true) && !is_dir($configured)) {
+    if (!is_dir($configured) && !mkdir($configured, runtime_private_mode(0770), true) && !is_dir($configured)) {
         throw new ShortcodeLayoutManagerException(shortcode_layout_message('Layout quarantine is unavailable.'));
     }
 
@@ -451,7 +452,7 @@ function shortcode_layout_atomic_json_write(string $path, array $data): void
     try {
         for ($attempt = 0; $attempt < 10; $attempt++) {
             $candidate = $directory . DIRECTORY_SEPARATOR . '.manifest-' . bin2hex(random_bytes(8)) . '.tmp';
-            $handle = @fopen($candidate, 'x+b');
+            $handle = runtime_create_file($candidate, 0600);
             if (is_resource($handle)) {
                 $temporary = $candidate;
                 break;
@@ -469,7 +470,6 @@ function shortcode_layout_atomic_json_write(string $path, array $data): void
         }
         if (!fflush($handle)) throw new RuntimeException('Could not flush manifest.');
         if (function_exists('fsync') && !fsync($handle)) throw new RuntimeException('Could not sync manifest.');
-        @chmod($temporary, 0600);
         if (!fclose($handle)) throw new RuntimeException('Could not close manifest.');
         unset($handle);
         if (!rename($temporary, $path)) throw new RuntimeException('Could not publish manifest.');
@@ -674,7 +674,7 @@ function shortcode_layout_atomic_save(
             }
             if (!fflush($handle)) throw new RuntimeException('Could not flush layout.');
             if (function_exists('fsync') && !fsync($handle)) throw new RuntimeException('Could not sync layout.');
-            if (!chmod($temporary, $mode)) throw new RuntimeException('Could not set safe layout permissions.');
+            if (!runtime_set_mode($temporary, $mode)) throw new RuntimeException('Could not set safe layout permissions.');
             if (!fclose($handle)) throw new RuntimeException('Could not close layout.');
             unset($handle);
 

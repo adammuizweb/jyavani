@@ -830,7 +830,7 @@ class PluginStoreController
             if (is_resource($lock)) fclose($lock);
             throw new RuntimeException('Unable to acquire the plugin update transient lock.');
         }
-        @chmod($lockPath, 0660);
+        runtime_set_mode($lockPath, runtime_private_mode(0660));
         try {
             $current = self::readTransient();
             $next = $mutation($current);
@@ -838,13 +838,13 @@ class PluginStoreController
             $next['generation'] = bin2hex(random_bytes(16));
             $temporary = $dir . '/.plugin-update-transient-' . bin2hex(random_bytes(12)) . '.tmp';
             $json = json_encode($next, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . PHP_EOL;
-            $handle = fopen($temporary, 'x+b');
+            $handle = runtime_create_file($temporary, runtime_private_mode(0640));
             if ($handle === false) throw new RuntimeException('Unable to create the plugin update transient replacement.');
             $written = fwrite($handle, $json);
             $flushed = $written === strlen($json) && fflush($handle);
             $synced = $flushed && (!function_exists('fsync') || fsync($handle));
             fclose($handle);
-            if (!$synced || !chmod($temporary, 0640) || !rename($temporary, $file)) {
+            if (!$synced || !rename($temporary, $file)) {
                 @unlink($temporary);
                 throw new RuntimeException('Unable to persist the plugin update transient.');
             }
@@ -895,7 +895,7 @@ class PluginStoreController
     private static function chmodPluginTree(string $directory): bool
     {
         if (!is_dir($directory) || is_link($directory)) return false;
-        $ok = @chmod($directory, 0775);
+        $ok = runtime_set_mode($directory, runtime_public_mode(0775));
         $iterator = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($directory, RecursiveDirectoryIterator::SKIP_DOTS),
             RecursiveIteratorIterator::SELF_FIRST
@@ -903,7 +903,7 @@ class PluginStoreController
         foreach ($iterator as $entry) {
             if ($entry->isLink() || (!$entry->isDir() && !$entry->isFile())) return false;
             $mode = $entry->isDir() ? 0775 : (strtolower((string)pathinfo($entry->getFilename(), PATHINFO_EXTENSION)) === 'sh' ? 0775 : 0664);
-            if (!@chmod($entry->getPathname(), $mode)) $ok = false;
+            if (!runtime_set_mode($entry->getPathname(), runtime_public_mode($mode))) $ok = false;
         }
         return $ok;
     }

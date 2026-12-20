@@ -1,32 +1,18 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/runtime_storage.php';
 
 function ensure_writable_runtime(): void
 {
     $varDir = defined('BACKEND_PATH') ? rtrim(BACKEND_PATH, '/\\') . '/var' : null;
-    if ($varDir === null || !is_dir($varDir)) {
+    if ($varDir === null || !is_dir($varDir) || is_link($varDir)) {
         return;
     }
 
-    $dirMode = 02770;
-    $fileMode = 0660;
-
-    $currentDirPerms = fileperms($varDir) & 0777;
-    if (($currentDirPerms & $dirMode) !== $dirMode) {
-        @chmod($varDir, $dirMode);
-    }
-
-    $patternFiles = [
-        $varDir . '/*.json',
-    ];
-    foreach ($patternFiles as $pattern) {
-        foreach (glob($pattern) as $path) {
-            if (!is_file($path) || is_writable($path)) {
-                continue;
-            }
-            $mode = (fileperms($path) & 0777) | $fileMode;
-            @chmod($path, $mode);
-        }
+    // Never recursively change modes of existing state, uploads or session files.
+    if (!runtime_private_directory($varDir, false)) {
+        error_log('[runtime-storage] Check private runtime directory permissions.');
+        return;
     }
 
     $subDirs = [
@@ -39,9 +25,6 @@ function ensure_writable_runtime(): void
         if (!is_dir($dir)) {
             continue;
         }
-        $p = fileperms($dir) & 0777;
-        if (($p & $dirMode) !== $dirMode) {
-            @chmod($dir, $dirMode);
-        }
+        if (!runtime_private_directory($dir, false)) error_log('[runtime-storage] Check runtime subdirectory permissions.');
     }
 }

@@ -141,11 +141,18 @@ function cms_update_store_upload(array $currentVersion, string $selfUrl): void
     }
 
     $uploadDir = dirname(DASH_PATH) . '/cfg/var/uploads';
-    if (!is_dir($uploadDir) && !@mkdir($uploadDir, 0755, true)) {
+    if (!runtime_private_directory($uploadDir)) {
         adiwira_redirect_with_flash($selfUrl, 'error', __('Failed to store update package.'));
     }
     $storedZip = $uploadDir . '/cms-update-' . bin2hex(random_bytes(8)) . '.zip';
-    if (!@move_uploaded_file($temporaryZip, $storedZip)) {
+    $uploadMask = umask(0077);
+    try { $moved = @move_uploaded_file($temporaryZip, $storedZip); }
+    finally { umask($uploadMask); }
+    if (!$moved) {
+        adiwira_redirect_with_flash($selfUrl, 'error', __('Failed to store update package.'));
+    }
+    if (!runtime_set_mode($storedZip, 0600)) {
+        @unlink($storedZip);
         adiwira_redirect_with_flash($selfUrl, 'error', __('Failed to store update package.'));
     }
 

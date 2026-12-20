@@ -26,6 +26,7 @@ function jy_access_read(string $path): array
 
 function jy_access_save(string $path, array $old, array $next): void
 {
+    require_once dirname(__DIR__) . '/cfg/helpers/runtime_storage.php';
     if (!in_array($next['behavior'] ?? null, ['hard','soft'], true)
         || !in_array($next['mode'] ?? null, ['public','dev','archive'], true)) {
         throw new InvalidArgumentException('Invalid access mode');
@@ -38,7 +39,7 @@ function jy_access_save(string $path, array $old, array $next): void
     try {
         if (!flock($lock,LOCK_EX) || jy_access_read($path)!==$old) throw new RuntimeException('Access settings changed');
         $tmp = tempnam($dir, 'access-');
-        if (!$tmp || dirname($tmp)!==realpath($dir) || !chmod($tmp,0600)
+        if (!$tmp || dirname($tmp)!==realpath($dir) || !runtime_set_mode($tmp,0600)
             || file_put_contents($tmp,$json)!==strlen($json) || !rename($tmp,$path)) {
             throw new RuntimeException('Access settings unavailable');
         }

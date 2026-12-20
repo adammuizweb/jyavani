@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/runtime_storage.php';
 
 final class MediaUploadRejected extends RuntimeException
 {
@@ -138,7 +139,7 @@ function media_upload_descriptor(
 
 function media_upload_private_workspace(string $privateFilesRoot): string
 {
-    if (!is_dir($privateFilesRoot) && !@mkdir($privateFilesRoot, 0750, true) && !is_dir($privateFilesRoot)) {
+    if (!is_dir($privateFilesRoot) && !@mkdir($privateFilesRoot, runtime_private_mode(0750), true) && !is_dir($privateFilesRoot)) {
         throw new RuntimeException('Unable to create private media upload root.');
     }
     $root = realpath($privateFilesRoot);
@@ -167,6 +168,35 @@ function media_upload_remove_workspace(?string $workspace): bool
     return (@rmdir($workspace) || !is_dir($workspace)) && $ok;
 }
 
+/** A moved upload may still be 0600 on a host without chmod. Republish
+ * validated bytes using a sibling with the required mode and digest. */
+function media_publish_permissions(string $path, bool $private): bool
+{
+    $mode = $private ? runtime_private_mode(0640) : 0644;
+    if (runtime_set_mode($path, $mode)) return true;
+    $stat = @lstat($path);
+    if (!$stat || ($stat['mode'] & 0177777) !== 0100600 || $stat['nlink'] !== 1) return false;
+    $temp = dirname($path) . '/.publish-' . bin2hex(random_bytes(16));
+    $out = runtime_create_file($temp, $mode);
+    if (!$out) return false;
+    $in = @fopen($path, 'rb');
+    try {
+        if (!$in || ($private && $mode === 0640 && fstat($out)['gid'] !== filegroup(dirname($path)))
+            || !media_upload_same_identity($stat, fstat($in))
+            || stream_copy_to_stream($in, $out) !== $stat['size'] || !fflush($out)
+            || (function_exists('fsync') && !fsync($out))) return false;
+        $digest = @hash_file('sha256', $temp);
+        clearstatcache(true, $path);
+        $current = @lstat($path);
+        return is_string($digest) && $current && media_upload_same_identity($stat, $current)
+            && @hash_file('sha256', $path) === $digest && @rename($temp, $path);
+    } finally {
+        if ($in) fclose($in);
+        fclose($out);
+        if (is_file($temp)) @unlink($temp);
+    }
+}
+
 function media_upload_create_private_file(string $directory, string $prefix): array
 {
     $directoryReal = realpath($directory);
@@ -175,18 +205,8 @@ function media_upload_create_private_file(string $directory, string $prefix): ar
     }
     for ($attempt = 0; $attempt < 8; $attempt++) {
         $path = $directoryReal . '/.' . $prefix . '-' . bin2hex(random_bytes(16));
-        $oldUmask = umask(0077);
-        try {
-            $stream = @fopen($path, 'x+b');
-        } finally {
-            umask($oldUmask);
-        }
+        $stream = runtime_create_file($path, 0600);
         if (!is_resource($stream)) continue;
-        if (!@chmod($path, 0600)) {
-            fclose($stream);
-            @unlink($path);
-            throw new RuntimeException('Unable to protect media upload temporary file.');
-        }
         return [$path, $stream];
     }
     throw new RuntimeException('Unable to create media upload temporary file.');

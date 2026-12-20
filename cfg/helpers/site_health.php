@@ -990,9 +990,9 @@ function site_health_write_report(array $report): bool
         $existing = @lstat($path);
         if (strlen($json) > 2 * 1024 * 1024 || (is_array($existing)
             && ((($existing['mode'] ?? 0) & 0170000) !== 0100000 || ($existing['nlink'] ?? 0) !== 1 || is_link($path)))) return false;
-        $handle = @fopen($temporary, 'x+b');
+        $handle = runtime_create_file($temporary, runtime_private_mode(0640));
         if (!is_resource($handle)) return false;
-        $ok = @chmod($temporary, 0640);
+        $ok = true;
         $offset = 0;
         while ($ok && $offset < strlen($json)) {
             $written = @fwrite($handle, substr($json, $offset));

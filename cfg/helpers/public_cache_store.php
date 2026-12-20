@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/runtime_storage.php';
 
 /** Private, single-host storage. Files contain data only; never include them as PHP. */
 final class PublicCacheStore
@@ -21,11 +22,8 @@ final class PublicCacheStore
 
     private function directory(string $dir): void
     {
-        if (!is_dir($dir)) {
-            $mask = umask(0007);
-            try { @mkdir($dir, 02770, true); } finally { umask($mask); }
-        }
-        if (realpath($dir) !== $dir || !is_dir($dir) || (fileperms($dir) & 0007)) {
+        if (is_link($dir) || (is_dir($dir) && (realpath($dir) !== $dir || (fileperms($dir) & 0007)))
+            || !runtime_private_directory($dir) || realpath($dir) !== $dir) {
             throw new RuntimeException('Cache needs a private runtime directory');
         }
     }
@@ -59,11 +57,13 @@ final class PublicCacheStore
         if (!preg_match('/\A[a-z0-9-]{1,32}\z/', $name)) throw new InvalidArgumentException('lock');
         $path = $this->dir.'/'.$name.'.lock';
         if (is_link($path)) throw new RuntimeException('Unsafe lock');
-        $mask = umask(0007);
-        try { $f = @fopen($path, 'c+b'); } finally { umask($mask); }
+        $f = is_file($path) ? false : runtime_create_file($path, runtime_private_mode(0660));
+        if (!$f && !is_link($path) && is_file($path)) $f = @fopen($path, 'r+b');
         if (!$f) throw new RuntimeException('Cannot open cache lock');
         $s = fstat($f);
-        if (($s['mode'] & 0170000)!==0100000 || $s['nlink']!==1 || ($s['mode'] & 0007)) {
+        $named = @lstat($path);
+        if (!$s || !$named || $s['ino'] !== $named['ino'] || $s['dev'] !== $named['dev']
+            || !runtime_file_matches($s, $this->dir) || !function_exists('flock')) {
             fclose($f); throw new RuntimeException('Invalid cache lock');
         }
         if (flock($f, $flags)) return $f;
@@ -93,10 +93,10 @@ final class PublicCacheStore
         $this->directory($dir);
         $tmp = $dir.'/.tmp-'.bin2hex(random_bytes(12));
         try {
-            $f = @fopen($tmp,'xb');
+            $f = runtime_create_file($tmp, runtime_private_mode(0660));
             if (!$f) throw new RuntimeException('Cannot stage cache file');
             try { $ok = @fwrite($f,$raw)===strlen($raw) && fflush($f); } finally { fclose($f); }
-            if (!$ok || !@chmod($tmp,0660) || !@rename($tmp,$path)) {
+            if (!$ok || !@rename($tmp,$path)) {
                 throw new RuntimeException('Cannot publish cache file');
             }
         } finally { if (is_file($tmp)) @unlink($tmp); }

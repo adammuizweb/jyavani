@@ -1861,12 +1861,11 @@ function theme_operation_acquire(array $folders, int $mode = LOCK_EX, ?float $de
     });
     if ($normalized === []) throw new InvalidArgumentException('At least one theme folder is required.');
 
-    $configuredLockDir = trim((string)(getenv('THEME_OPERATION_LOCK_DIR') ?: ''));
-    if ($configuredLockDir !== '') {
-        if (!str_starts_with($configuredLockDir, DIRECTORY_SEPARATOR)) {
+    $lockDir = runtime_lock_directory(BACKEND_PATH);
+    if (trim((string)getenv('THEME_OPERATION_LOCK_DIR')) !== '') {
+        if (!str_starts_with($lockDir, DIRECTORY_SEPARATOR)) {
             throw new RuntimeException('Theme operation lock directory must be absolute.');
         }
-        $lockDir = rtrim($configuredLockDir, '/\\');
         $lockParent = dirname($lockDir);
         $lockContainmentRoot = realpath($lockParent);
         $lockParentStat = @lstat($lockParent);
@@ -1882,38 +1881,18 @@ function theme_operation_acquire(array $folders, int $mode = LOCK_EX, ?float $de
         if ($backendReal === false || is_link($backend) || is_link($varDir)) {
             throw new RuntimeException('Unsafe theme operation lock path.');
         }
-        if (!is_dir($varDir) && !@mkdir($varDir, 0750, true) && !is_dir($varDir)) {
+        if (!is_dir($varDir) && !runtime_private_directory($varDir)) {
             throw new RuntimeException('Unable to create the theme operation lock parent directory.');
         }
+        $parentStat = @lstat($varDir);
+        if (!$parentStat || ($parentStat['mode'] & 0002)) throw new RuntimeException('Unsafe theme operation lock parent directory.');
         $lockContainmentRoot = $backendReal;
-        $lockDir = $varDir . DIRECTORY_SEPARATOR . 'theme-operation-locks';
     }
-    if (is_link($lockDir) || (file_exists($lockDir) && !is_dir($lockDir))) {
+    if (!function_exists('flock') || !runtime_private_directory($lockDir)) {
         throw new RuntimeException('Unsafe theme operation lock directory.');
     }
-    if (is_dir($lockDir)) {
-        clearstatcache(true, $lockDir);
-        $existingLockDirStat = @lstat($lockDir);
-        if (!is_array($existingLockDirStat) || (($existingLockDirStat['mode'] ?? 0) & 0002) !== 0) {
-            throw new RuntimeException('Unsafe theme operation lock directory.');
-        }
-    }
-    if (!is_dir($lockDir)) {
-        $previousUmask = umask(0007);
-        try {
-            $created = @mkdir($lockDir, 02770);
-        } finally {
-            umask($previousUmask);
-        }
-        if (!$created && !is_dir($lockDir)) throw new RuntimeException('Unable to create the theme operation lock directory.');
-    }
-    @chmod($lockDir, 02770);
-    clearstatcache(true, $lockDir);
-    $lockDirStat = @lstat($lockDir);
     $lockDirReal = realpath($lockDir);
-    if (!is_array($lockDirStat) || (($lockDirStat['mode'] ?? 0) & 0170000) !== 0040000
-        || (($lockDirStat['mode'] ?? 0) & 02777) !== 02770 || is_link($lockDir)
-        || $lockDirReal === false || !str_starts_with($lockDirReal, $lockContainmentRoot . DIRECTORY_SEPARATOR)) {
+    if ($lockDirReal === false || !str_starts_with($lockDirReal, $lockContainmentRoot . DIRECTORY_SEPARATOR)) {
         throw new RuntimeException('Unsafe theme operation lock directory.');
     }
 
@@ -1939,25 +1918,17 @@ function theme_operation_acquire(array $folders, int $mode = LOCK_EX, ?float $de
             clearstatcache(true, $path);
             $before = @lstat($path);
             if (is_array($before)) {
-                if ((($before['mode'] ?? 0) & 0170000) !== 0100000 || (($before['mode'] ?? 0) & 0777) !== 0660
-                    || ($before['nlink'] ?? 0) !== 1 || is_link($path)) {
+                if (!runtime_file_matches($before, $lockDir) || is_link($path)) {
                     throw new RuntimeException('Unsafe theme operation lock file.');
                 }
                 $handle = @fopen($path, 'r+');
             } else {
-                $previousUmask = umask(0007);
-                try {
-                    $handle = @fopen($path, 'x+');
-                } finally {
-                    umask($previousUmask);
-                }
+                $handle = runtime_create_file($path, runtime_private_mode(0660));
                 // Another worker may create the file between lstat() and exclusive create.
                 if (!is_resource($handle)) {
                     clearstatcache(true, $path);
                     $raced = @lstat($path);
-                    if (is_array($raced) && (($raced['mode'] ?? 0) & 0170000) === 0100000
-                        && (($raced['mode'] ?? 0) & 0777) === 0660 && ($raced['nlink'] ?? 0) === 1
-                        && !is_link($path)) {
+                    if (is_array($raced) && runtime_file_matches($raced, $lockDir) && !is_link($path)) {
                         $handle = @fopen($path, 'r+');
                     }
                 }
@@ -1971,8 +1942,7 @@ function theme_operation_acquire(array $folders, int $mode = LOCK_EX, ?float $de
             $sameIdentity = is_array($identity)
                 && ($descriptor['dev'] ?? null) === ($identity['dev'] ?? null)
                 && ($descriptor['ino'] ?? null) === ($identity['ino'] ?? null);
-            if (!$regular || !$sameIdentity || (($descriptor['mode'] ?? 0) & 0777) !== 0660
-                || ($descriptor['nlink'] ?? 0) !== 1 || is_link($path)) {
+            if (!$regular || !$sameIdentity || !runtime_file_matches($descriptor, $lockDir) || is_link($path)) {
                 fclose($handle);
                 throw new RuntimeException('Unsafe theme operation lock descriptor.');
             }
@@ -1993,7 +1963,7 @@ function theme_operation_acquire(array $folders, int $mode = LOCK_EX, ?float $de
                 || ($descriptor['dev'] ?? null) !== ($lockedIdentity['dev'] ?? null)
                 || ($descriptor['ino'] ?? null) !== ($lockedIdentity['ino'] ?? null)
                 || (($lockedIdentity['mode'] ?? 0) & 0170000) !== 0100000
-                || (($lockedIdentity['mode'] ?? 0) & 0777) !== 0660 || ($lockedIdentity['nlink'] ?? 0) !== 1
+                || !runtime_file_matches($lockedIdentity, $lockDir)
                 || is_link($path)) {
                 flock($handle, LOCK_UN);
                 fclose($handle);

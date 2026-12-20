@@ -170,9 +170,14 @@ $uploadPhase = 'staging';
 try {
     $uploadState['workspace'] = media_upload_private_workspace($private_upload_base_dir);
     $stagePath = $uploadState['workspace'] . '/input';
-    if (!move_uploaded_file((string)$file['tmp_name'], $stagePath) || !@chmod($stagePath, 0600)) {
+    $uploadMask = umask(0077);
+    try { $moved = move_uploaded_file((string)$file['tmp_name'], $stagePath); }
+    finally { umask($uploadMask); }
+    if (!$moved) {
         throw new RuntimeException('Unable to move uploaded image into private staging.');
     }
+    if (function_exists('chmod') && (@fileperms($stagePath) & 0777) !== 0600) @chmod($stagePath, 0600);
+    media_upload_file_stat($stagePath);
     $descriptor = media_upload_descriptor($stagePath, $originalFilename);
 } catch (MediaUploadRejected $error) {
     $cleanupUpload(false);
@@ -267,15 +272,15 @@ try {
     $relative_storage_path = $year . '/' . $month;
     if ($storage_disk === 'private') {
         $target_dir = rtrim($private_upload_base_dir, '/\\') . '/media/' . $relative_storage_path;
-        $dirMode = 0750;
+        $dirMode = runtime_private_mode(0750);
     } else {
         $target_dir = $upload_base_dir . '/' . $relative_storage_path;
-        $dirMode = 0775;
+        $dirMode = runtime_public_mode(0775);
     }
     if (!is_dir($target_dir) && !@mkdir($target_dir, $dirMode, true) && !is_dir($target_dir)) {
         throw new RuntimeException('Failed to create upload folder.');
     }
-    @chmod($target_dir, $dirMode);
+    if (is_link($target_dir) || !is_writable($target_dir)) throw new RuntimeException('Upload folder unavailable.');
 
     $originalStem = pathinfo($originalFilename, PATHINFO_FILENAME);
     $slug = preg_replace('/[^\p{L}\p{N}\-]+/u', '-', mb_strtolower($originalStem, 'UTF-8'));
@@ -344,7 +349,9 @@ try {
     asset_lifecycle_rename($publicationStage, $target_path);
     $uploadState['publication_stage'] = null;
     $uploadState['published'] = true;
-    @chmod($target_path, $storage_disk === 'private' ? 0640 : 0644);
+    if (!media_publish_permissions($target_path, $storage_disk === 'private')) {
+        throw new RuntimeException('Cannot establish media permissions.');
+    }
 
     if ($auto_save) {
         $uploadPhase = 'insert';

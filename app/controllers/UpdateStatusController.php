@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once dirname(__DIR__, 2) . '/cfg/helpers/runtime_storage.php';
 require_once dirname(__DIR__, 2) . '/cfg/helpers/update_metadata_http.php';
 require_once dirname(__DIR__, 2) . '/cfg/helpers/product_descriptor.php';
 
@@ -90,7 +91,7 @@ final class UpdateStatusController
             }
             throw new RuntimeException('Unable to acquire the update status lock.');
         }
-        @chmod($lockPath, 0660);
+        runtime_set_mode($lockPath, runtime_private_mode(0660));
 
         try {
             $previous = self::readSnapshot();
@@ -537,7 +538,10 @@ final class UpdateStatusController
         $file = self::snapshotFile();
         $temporary = $file . '.tmp-' . bin2hex(random_bytes(6));
         $json = json_encode($snapshot, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . PHP_EOL;
-        if (file_put_contents($temporary, $json, LOCK_EX) !== strlen($json) || !chmod($temporary, 0644) || !rename($temporary, $file)) {
+        $handle = runtime_create_file($temporary, runtime_private_mode(0640));
+        if (!$handle) throw new RuntimeException('Unable to stage the update status snapshot.');
+        try { $ok = fwrite($handle, $json) === strlen($json) && fflush($handle); } finally { fclose($handle); }
+        if (!$ok || !rename($temporary, $file)) {
             if (is_file($temporary)) unlink($temporary);
             throw new RuntimeException('Unable to persist the update status snapshot.');
         }

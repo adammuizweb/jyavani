@@ -687,7 +687,7 @@ function _plugin_write_disabled_names_already_locked(array $disabled): bool {
     try {
         $json = json_encode($disabled, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . PHP_EOL;
         $temporary = $directory . '/.plugins-disabled-' . bin2hex(random_bytes(12)) . '.tmp';
-        $handle = @fopen($temporary, 'x+b');
+        $handle = runtime_create_file($temporary, runtime_private_mode(0640));
         if (!is_resource($handle)) return false;
         $written = fwrite($handle, $json);
         $flushed = $written === strlen($json) && fflush($handle);
@@ -695,7 +695,7 @@ function _plugin_write_disabled_names_already_locked(array $disabled): bool {
         $stat = fstat($handle);
         fclose($handle);
         if (!$synced || !is_array($stat) || (($stat['mode'] ?? 0) & 0170000) !== 0100000
-            || ($stat['nlink'] ?? 0) !== 1 || !@chmod($temporary, 0640) || !@rename($temporary, $file)) {
+            || ($stat['nlink'] ?? 0) !== 1 || !@rename($temporary, $file)) {
             @unlink($temporary);
             return false;
         }
@@ -1120,7 +1120,7 @@ function plugin_prepare_package_stage(string $zipPath, ?string $expectedName, bo
 
 function plugin_chmod_tree(string $directory): bool {
     if (!is_dir($directory) || is_link($directory)) return false;
-    $ok = @chmod($directory, 0775);
+    $ok = runtime_set_mode($directory, runtime_public_mode(0775));
     $iterator = new RecursiveIteratorIterator(
         new RecursiveDirectoryIterator($directory, RecursiveDirectoryIterator::SKIP_DOTS),
         RecursiveIteratorIterator::SELF_FIRST
@@ -1128,7 +1128,7 @@ function plugin_chmod_tree(string $directory): bool {
     foreach ($iterator as $entry) {
         if ($entry->isLink() || (!$entry->isDir() && !$entry->isFile())) return false;
         $mode = $entry->isDir() ? 0775 : (strtolower((string)pathinfo($entry->getFilename(), PATHINFO_EXTENSION)) === 'sh' ? 0775 : 0664);
-        if (!@chmod($entry->getPathname(), $mode)) $ok = false;
+        if (!runtime_set_mode($entry->getPathname(), runtime_public_mode($mode))) $ok = false;
     }
     return $ok;
 }
@@ -1284,12 +1284,10 @@ function plugin_static_copy(string $pluginDir, array $entries, array $oldEntries
         foreach ($validated as $item) {
             $destDir = dirname($item['dest']);
             $createdDestDir = !is_dir($destDir);
-            if ($createdDestDir && !@mkdir($destDir, 0775, true) && !is_dir($destDir)) throw new RuntimeException('Could not create static directory.');
+            if ($createdDestDir && !@mkdir($destDir, runtime_public_mode(0775), true) && !is_dir($destDir)) throw new RuntimeException('Could not create static directory.');
             if ($createdDestDir) {
-                @chmod($destDir, 02775);
-                $directoryStat = @lstat($destDir);
-                if (!is_array($directoryStat) || (($directoryStat['mode'] ?? 0) & 0020) === 0) {
-                    throw new RuntimeException('Could not establish shared static directory permissions.');
+                if (!runtime_set_mode($destDir, runtime_public_mode(02775))) {
+                    throw new RuntimeException('Could not establish static directory permissions.');
                 }
             }
             if (is_link($destDir) || is_link($item['dest'])) throw new RuntimeException('Static destination is a symlink.');
@@ -1307,7 +1305,10 @@ function plugin_static_copy(string $pluginDir, array $entries, array $oldEntries
             }
             fclose($input);
             fclose($output);
-            @chmod($temporary, 0664);
+            if (!runtime_set_mode($temporary, runtime_public_mode(0664))) {
+                @unlink($temporary);
+                throw new RuntimeException('Could not establish static file permissions.');
+            }
             $hadExisting = is_file($item['dest']);
             $backupHash = $hadExisting ? hash_file('sha256', $item['dest']) : null;
             if ($hadExisting && !rename($item['dest'], $backup)) {
@@ -1386,7 +1387,7 @@ function plugin_run_install_script(string $pluginDir, ?int $timeoutSeconds = nul
     if (!function_exists('proc_open')) {
         return ['success' => false, 'ran' => false, 'error' => plugin_message('Plugin install.sh could not run because process execution is unavailable.'), 'output' => '', 'timed_out' => false, 'truncated' => false, 'process_group' => false];
     }
-    if (!is_executable($script) && !@chmod($script, 0755)) {
+    if (!is_executable($script) && !runtime_set_mode($script, 0755)) {
         return ['success' => false, 'ran' => false, 'error' => plugin_message('Plugin install.sh is not executable.'), 'output' => '', 'timed_out' => false, 'truncated' => false, 'process_group' => false];
     }
 
