@@ -179,7 +179,7 @@ $check(substr_count($translations, "'Dashboard — Jyavani CMS'") === 2
 $check(str_contains($redirectionNavIcon, 'm15 14 5-5-5-5')
     && str_contains($redirectionNavIcon, 'M4 20v-7a4 4 0 0 1 4-4h12'), 'Core Lucide library provides the Redirection navigation icon');
 
-foreach (['jy_login_head', 'jy_login_before_form', 'jy_login_form', 'jy_login_after_form', 'jy_login_footer'] as $hook) {
+foreach (['jy_login_head', 'jy_login_before_main', 'jy_login_before_form', 'jy_login_form', 'jy_login_after_form', 'jy_login_footer', 'jy_login_after_main'] as $hook) {
     $check(str_contains($login, "do_action('{$hook}'"), "login exposes {$hook}");
 }
 foreach (['jy_login_title', 'jy_login_logo_url', 'jy_login_logo_link'] as $filter) {

@@ -214,6 +214,10 @@ $siteTitle = (string)(settings_get($pdo, 'site_title', 'Jyavani CMS') ?? 'Jyavan
 $loginTitle = (string)apply_filters('jy_login_title', __('Sign In'), $pdo);
 $loginLogoUrl = (string)apply_filters('jy_login_logo_url', '/static/img/jyavani.svg', $pdo);
 $loginLogoLink = (string)apply_filters('jy_login_logo_link', '/', $pdo);
+$loginFaviconUrl = trim((string)(settings_get($pdo, 'favicon_url', '') ?? ''));
+if ($loginFaviconUrl === '') {
+    $loginFaviconUrl = $loginLogoUrl;
+}
 ?>
 <!doctype html>
 <html lang="<?=h(get_locale())?>">
@@ -222,7 +226,7 @@ $loginLogoLink = (string)apply_filters('jy_login_logo_link', '/', $pdo);
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
 <title><?=h($loginTitle)?> &lsaquo; <?=h($siteTitle)?></title>
-<link rel="icon" href="<?=h($loginLogoUrl)?>" type="image/svg+xml">
+<link rel="icon" href="<?=h($loginFaviconUrl)?>">
 <link rel="stylesheet" href="/static/dashboard/css/login.css">
 <?php if ($recaptchaEnabled && $RECAPTCHA_SITEKEY !== ''): ?>
 <script src="https://www.google.com/recaptcha/api.js" async defer></script>
@@ -230,7 +234,8 @@ $loginLogoLink = (string)apply_filters('jy_login_logo_link', '/', $pdo);
 <?php do_action('jy_login_head', $pdo); ?>
 </head>
 <body class="jy-login-page">
-  <main class="jy-login" role="main" aria-labelledby="login-title">
+  <?php do_action('jy_login_before_main', $pdo); ?>
+  <main id="site-main" class="jy-login" role="main" aria-labelledby="login-title">
     <header class="jy-login__brand">
       <a class="jy-login__logo-link" href="<?=h($loginLogoLink)?>" aria-label="<?=h(__('Back to website'))?>">
         <img class="jy-login__logo" src="<?=h($loginLogoUrl)?>" alt="<?=h(__('Jyavani CMS'))?>">
@@ -307,6 +312,7 @@ $loginLogoLink = (string)apply_filters('jy_login_logo_link', '/', $pdo);
       <?php do_action('jy_login_footer', $pdo); ?>
     </footer>
   </main>
+  <?php do_action('jy_login_after_main', $pdo); ?>
   <script>
   (() => {
     const toggle = document.querySelector('.jy-login__password-toggle');

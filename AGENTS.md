@@ -156,7 +156,9 @@ add_filter('dashboard_home_notices', function (array $items, array $context, PDO
 - **Register:** `dashboard/auth/register/index.php` (outside web root) — standalone HTML page, can be disabled entirely (`registration_enabled`), supports optional admin approval (`is_locked`), and uses the shared reCAPTCHA verifier. Guard checks `register_path`.
 - Both use `get_admin_path($pdo)` for redirects after login/register.
 - Login customization filters: `jy_login_title`, `jy_login_logo_url`, and `jy_login_logo_link`.
-- Login extension actions: `jy_login_head`, `jy_login_before_form`, `jy_login_form`, `jy_login_after_form`, and `jy_login_footer`. Each receives the active `PDO` instance.
+- The login favicon uses the site's `favicon_url` setting. A missing or blank value falls back to the filtered login logo. The browser determines the image type.
+- Login extension actions in render order: `jy_login_head`, `jy_login_before_main`, `jy_login_before_form`, `jy_login_form`, `jy_login_after_form`, `jy_login_footer`, and `jy_login_after_main`. Each receives the active `PDO` instance.
+- The two main actions run inside the body immediately before and after `<main id="site-main">`. Extensions can render a header, navigation or footer there. Core keeps its standalone layout by default. Cover this contract with `php tests/login_render_contract.php`.
 
 ### Settings (`settings/auth.php`)
 

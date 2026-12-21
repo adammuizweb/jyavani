@@ -1,14 +1,14 @@
 {
     "name": "Jyavani",
-    "version": "2.5.1",
-    "build": "2026-12-20",
-    "changelog": "Jyavani now supports private storage for single-user hosting alongside trusted deployment groups. Pondasi checks storage before installation, and Site Owners can test locking and file replacement in Site Health. If a required lifecycle lock is unavailable, the site returns a controlled 503 response.",
+    "version": "2.5.2",
+    "build": "2026-12-21",
+    "changelog": "The sign-in page now uses the site favicon and falls back to the login logo when no icon is set. Two new actions let extensions add navigation and footer content around the sign-in form.",
     "edition": "Phoenix",
     "php_required": "8.1",
     "mysql_required": "5.7",
     "author": "Adam Muiz",
     "homepage": "https://jyavani.org",
-    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.5.1",
+    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.5.2",
     "product": {
         "schema_version": 1,
         "id": "org.jyavani",
@@ -20,7 +20,7 @@
         "distribution_id": "org.jyavani.php",
         "implementation_id": "org.jyavani.php.mysql",
         "name": "Jyavani PHP",
-        "version": "2.5.1",
+        "version": "2.5.2",
         "platform_contract": "1.0.0",
         "runtime": {
             "language": "PHP",
