@@ -204,9 +204,6 @@ ul.navigation-menu>li{margin:0}
 ul.navigation-menu>li>:is(a,.sc-group){padding-inline:clamp(7px,1vw,14px);white-space:nowrap}
 ul.navigation-menu>li>:is(a,.sc-group) .arrow{margin-left:7px}
 ul.navigation-menu ul{border-top-color:#008477}
-@media(min-width:993px){
- ul.navigation-menu>li:nth-last-child(-n+2)>ul .sub-expander .arrow{transform:rotate(180deg)}
-}
 ul.navigation-menu ul li :is(a,.sc-group){font-size:15px}
 :where(.navigation-wrapper,.sc-home,.sccr-ft) :focus-visible{outline:3px solid #ed9414;outline-offset:3px}
 .sccr-ft h3{font-size:18px;font-weight:600;margin:0 0 13px;color:#006e63}
@@ -279,30 +276,36 @@ ul.navigation-menu > li > :is(a, .sc-group):hover {
   color: var(--identity-accent);
   border-bottom-color: var(--identity-accent);
 }
-/* The chevron belongs to the button that opens the submenu. */
+/* The stroke is centered in its viewBox so reversing it keeps the same optical axis. */
 ul.navigation-menu .has-sub > button .arrow {
   display: inline-block;
-  box-sizing: border-box;
-  width: 8px;
-  height: 8px;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  vertical-align: .18em;
-  transform: rotate(45deg);
+  width: 14px;
+  height: 14px;
+  border: 0;
+  background-color: var(--identity-accent);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.5 5.25 8 10.75l5.5-5.5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  transform: rotate(0deg);
   pointer-events: none;
 }
-ul.navigation-menu .has-sub > button[aria-expanded="true"] .arrow {
-  transform: rotate(225deg);
+ul.navigation-menu > .has-sub > .sc-group {
+  display: flex;
+  align-items: center;
 }
+ul.navigation-menu .has-sub > .sc-group { position: relative; }
 ul.navigation-menu .has-sub > a:has(+ .sub-expander) { padding-inline-end: 46px; }
-ul.navigation-menu .sub-expander { color: inherit; }
+ul.navigation-menu ul .has-sub > button .arrow {
+  top: 50%;
+  translate: 0 -50%;
+}
+ul.navigation-menu ul .has-sub > .sc-group:hover .arrow { background-color: #fff; }
 @media (min-width: 993px) {
-  ul.navigation-menu > .has-sub:hover > button .arrow { transform: rotate(225deg); }
-  ul.navigation-menu ul .has-sub > button .arrow { transform: rotate(-45deg); }
-  ul.navigation-menu > li:nth-last-child(-n+2) > ul .has-sub > button .arrow { transform: rotate(135deg); }
+  ul.navigation-menu > .has-sub:is(:hover, .is-open) > button .arrow { transform: rotate(180deg); }
+  ul.navigation-menu ul .has-sub > button .arrow { transform: rotate(-90deg); }
+  ul.navigation-menu > li:nth-last-child(-n+2) > ul .has-sub > button .arrow { transform: rotate(90deg); }
 }
 @media (max-width: 992px) {
   ul.navigation-menu .has-sub > button .arrow { top: 50%; translate: 0 -50%; }
+  ul.navigation-menu .has-sub > button[aria-expanded="true"] .arrow { transform: rotate(180deg); }
 }
 .sc-nav-contact {
   display: inline-flex;
