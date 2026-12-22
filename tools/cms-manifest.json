@@ -1,8 +1,8 @@
 {
     "name": "Jyavani",
-    "version": "2.5.2",
-    "build": "2026-12-21",
-    "generated": "2026-12-21T14:58:33+00:00",
+    "version": "2.5.3",
+    "build": "2026-12-22",
+    "generated": "2026-12-22T14:53:48+00:00",
     "edition": "Phoenix",
     "php_required": "8.1",
     "mysql_required": "5.7",
@@ -17,7 +17,7 @@
         "distribution_id": "org.jyavani.php",
         "implementation_id": "org.jyavani.php.mysql",
         "name": "Jyavani PHP",
-        "version": "2.5.2",
+        "version": "2.5.3",
         "platform_contract": "1.0.0",
         "runtime": {
             "language": "PHP",
@@ -90,7 +90,7 @@
     "total_files": 658,
     "files": {
         "LICENSE": "4ba0e25eb85d7e6256fbcc3a86fa4909f8c20864884180bc7c8fbff658006ee2",
-        "VERSION": "8d093f990bc0fd8fc1299c6ddf1bd203e5ea75d208a6d38f8733a9c9b6f48c6a",
+        "VERSION": "8a81c718d7e78b74b27f8ec3313bbcec2a7acd1df926e6e72c71561996726595",
         "app/access_form.php": "e6917831a34ef4fe1c6c7769d45d46b764beeb1af3fcb110bf5580ef07aeb8e2",
         "app/access_settings.php": "cbecb32bfbe2c5572fe57184dbec22a79ab063ceda44866d491a758321ea3a2a",
         "app/archive_mode.php": "47441777e79db662e07a8ce669535900b1249fa8e5c1ab46c8939966f740c250",
@@ -111,7 +111,7 @@
         "app/controllers/UpdateStatusController.php": "6dc9f2619712b6e1b92298e7cb2b40746fa6dd489f619f93f5a171c08afcfe16",
         "app/dev_lock.php": "ab53a64f5e183041da51939d85085666e8b063d1218167e330bd23ae6fe81af7",
         "app/frontend_404.php": "28f863441b7a7ca91a6d0b429effc0ebf39f4f1ac19171cdb8963c85dfe2fd6d",
-        "app/layout.php": "e19198ed205821b0c26bf291ef41cf64bc0ce4d4689451e4497805ef6d3d3c38",
+        "app/layout.php": "a839a9f1f409d9acb4446ccb4fd9fda81a788f97d4602428116f24ed356e7586",
         "cfg/config.php": "031cf0d4e2cd3b62db5573df9492ccc888d576053998bf5fab341053977bff39",
         "cfg/db.php": "a7a60963407dc68e8e592bdee24aa1c589621994ed9327dd89c263585e35bdea",
         "cfg/env-sample": "6f57a11b249aa45cef8db3b3f4e20959d06d2cde56f7de12996cbf7f5d4c37f2",
@@ -386,7 +386,7 @@
         "public/static/assets/fonts/taviraj/taviraj-600.woff2": "f41ee7a71eb112fe528c90e2b88fbf0273237ac5540398c4b3a9833485cc019c",
         "public/static/assets/js/anime.js": "a918b7dd9083fe932b62f8626865bdc30816e7de21f319349744462d48471876",
         "public/static/assets/js/codemirror-blocks.js": "df39658df97c82981221917e1e479107b7a3e2fc1a27a736cbee88b201b89b40",
-        "public/static/assets/js/main.js": "5ba8ec7ad516ed1b4e153a132f4b5a3316350ef75b985daba659d9d8ced25c70",
+        "public/static/assets/js/main.js": "cdc879d8f1418ea5ec3dcc6cbcfe470579c5230758e991ab8b755a3de1d52d89",
         "public/static/assets/js/modal-img.js": "91cbbcd2b4c12d73dad114bdb0c625cf9e36e0cc04cd148339cf7fb66b8de384",
         "public/static/components/confirm/confirm.css": "4cb7e5da47c6e44ee2c60162b80e4873f680cbcd50adbf515cc57f9cdab3a4f3",
         "public/static/components/confirm/confirm.js": "52ff7b685b7a49a1ae27d8df3415b5e6d72c44c3cc1b93d37ab43142fdaacd8e",
@@ -565,8 +565,8 @@
         "public/views/partials/shortcodes/post_cat/sliderpage.php": "2d3815c2616045b6446b6240be826c5a1807c03fb682dc7d5d5788802a1fa011",
         "public/views/search.php": "87e70546f56c1976f2080389622db699fe4dc890cb4bcb445f07397527a87a53",
         "public/views/themes/default/assets/css/blocks.css": "70a8010254772dcb461da6ab5d3b26397162961bdd733052a56a158e9b64ea20",
-        "public/views/themes/default/assets/css/style.css": "6a8323a228bf9cb63fc6a42c8352e3101887ee72aca244a89ee5dfbdc9c52e44",
-        "public/views/themes/default/assets/js/script.js": "cd883c984198d4ca1f3fabe03fa2cccb4f05a2d54aa49143ba1e57f287cd7841",
+        "public/views/themes/default/assets/css/style.css": "654507c8f349c06bd56c320cbdc5e7a4d6efdd23f41ba0c14003fb9351a9999a",
+        "public/views/themes/default/assets/js/script.js": "08e48ac9e260bf2134b7badb48b1048804191a6b47f83fcbc57c597e16453238",
         "public/views/themes/default/footer.php": "5b872f75c1dc48231e873a525089859edf0fd86ad112b464f4b449522dfa8175",
         "public/views/themes/default/header.php": "33a1b808e6c3e8a267df0da2edff2d5c2643764b960070a001cd8d2594baab0a",
         "public/views/themes/default/img.png": "54a37921d955dac79aeee675f10e6597d10c9a14a9d9aa157f26c4f1ec4a135b",
@@ -746,6 +746,6 @@
         "tools/prune-access-log.php": "d4504706837cad2c5001d887c49d3bc07e4b941c416a3beb0ba1caad789d2e1f",
         "tools/public-cache.php": "350327c72a9f99f71a25653b2104ffff3135a642f33fdb77790277a8567bfb3b",
         "tools/publish-scheduled.php": "bd0c59590cd79e96c87edeaa9e0def6e9864b5c13fde4049426a7bc357726349",
-        "version.json": "3ecf79c023783e5cf482251082117a50b9915a73622a1c0fb8a4ce64a11100fa"
+        "version.json": "bef0255e407eb19991e3543b8cc63cbac4ae4a0d46517e542e96da4da3c940e4"
     }
 }
