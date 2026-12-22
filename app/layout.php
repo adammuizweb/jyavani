@@ -68,6 +68,15 @@ if (!empty($_COOKIE['site-theme'])) {
 if ($themeColorMode === 'light' && $themeClass === '') $themeClass = 'theme-light';
 if ($themeColorMode === 'dark' && $themeClass === '') $themeClass = 'theme-dark';
 
+// Tell browsers which color scheme is explicitly active. "only light" prevents
+// forced-dark implementations from recoloring a page after Light is selected.
+$themeColorScheme = 'light dark';
+if ($themeClass === 'theme-light' || $themeColorMode === 'light') {
+    $themeColorScheme = 'only light';
+} elseif ($themeClass === 'theme-dark' || $themeColorMode === 'dark') {
+    $themeColorScheme = 'dark';
+}
+
 // small helpers (kept local)
 if (!function_exists('ends_with')) {
     function ends_with(string $haystack, string $needle): bool {
@@ -174,6 +183,7 @@ if (!in_array($htmlDir, ['ltr', 'rtl'], true)) $htmlDir = 'ltr';
   <meta charset="utf-8">
   <title><?= htmlspecialchars($page_title, ENT_QUOTES, 'UTF-8') ?></title>
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="<?= htmlspecialchars($themeColorScheme, ENT_QUOTES, 'UTF-8') ?>">
 <?php
 $siteDesc = ($pdo instanceof PDO && function_exists('settings_get'))
     ? (settings_get($pdo, 'site_description', '') ?? '')

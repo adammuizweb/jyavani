@@ -10,7 +10,7 @@
 ========================================================= */
 
 :root{
-  color-scheme: light;
+  color-scheme: light dark;
 
   --bg: #ffffff;
   --text: #0b1220;
@@ -84,7 +84,7 @@ html.theme-dark{
   --let-accent-hover: var(--let-base);
 }
 
-html.theme-light{ color-scheme: light; }
+html.theme-light{ color-scheme: only light; }
 
 html{
   -webkit-text-size-adjust: 100%;

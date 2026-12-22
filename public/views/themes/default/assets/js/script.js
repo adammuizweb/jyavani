@@ -13,6 +13,17 @@
   const htmlEl = document.documentElement;
   const prefersDarkMQ = window.matchMedia('(prefers-color-scheme: dark)');
 
+  function syncColorScheme(theme) {
+    if (typeof window.JYAVANI_SYNC_COLOR_SCHEME === 'function') {
+      window.JYAVANI_SYNC_COLOR_SCHEME(theme);
+      return;
+    }
+    const scheme = theme === 'dark' ? 'dark' : (theme === 'light' ? 'only light' : 'light dark');
+    htmlEl.style.colorScheme = scheme;
+    const meta = document.querySelector('meta[name="color-scheme"]');
+    if (meta) meta.setAttribute('content', scheme);
+  }
+
   // Theme helpers
   function getSavedTheme() {
     try {
@@ -48,6 +59,7 @@
       // Optionally set a data attr to reflect effective theme for debugging:
       htmlEl.setAttribute('data-current-theme', prefersDarkMQ.matches ? 'dark' : 'light');
     }
+    syncColorScheme(theme);
   }
 
   // When system preference changes and user selected 'system', update effective display
