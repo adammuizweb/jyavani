@@ -149,3 +149,41 @@
     document.querySelectorAll('.countsccr-number').forEach(el=>observer.observe(el));
   }
 })();
+
+
+/* Sticky navigation scroll behavior. Keep it available while the menu or keyboard focus is active. */
+(() => {
+  const nav = document.querySelector('#main-navigation');
+  if (!nav) return;
+  const menu = nav.querySelector('.navigation-menu');
+  let lastY = Math.max(0, window.scrollY || 0);
+  let pending = false;
+  const show = () => nav.classList.remove('nav-is-hidden');
+  const hide = () => {
+    if (menu?.classList.contains('menu-is-active') || nav.querySelector('[aria-expanded="true"]')) {
+      show();
+      return;
+    }
+    nav.classList.add('nav-is-hidden');
+  };
+  const update = () => {
+    pending = false;
+    const currentY = Math.max(0, window.scrollY || 0);
+    if (currentY <= nav.offsetHeight || currentY < lastY - 4) show();
+    else if (currentY > lastY + 4) hide();
+    lastY = currentY;
+  };
+  const onScroll = () => {
+    if (pending) return;
+    pending = true;
+    window.requestAnimationFrame(update);
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  nav.addEventListener('focusin', show);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      lastY = Math.max(0, window.scrollY || 0);
+      show();
+    }
+  });
+})();

@@ -271,6 +271,9 @@ ul.navigation-menu > li > :is(a, .sc-group) {
   padding-inline: clamp(6px, .58vw, 11px);
   color: var(--identity-accent);
 }
+/* Keep every visible navigation label consistent across all submenu levels. */
+ul.navigation-menu :is(a, .sc-group) { text-transform: uppercase; }
+
 ul.navigation-menu li > a[aria-current],
 ul.navigation-menu > li > :is(a, .sc-group):hover {
   color: var(--identity-accent);
@@ -394,4 +397,16 @@ ul.navigation-menu ul .has-sub > .sc-group:hover .arrow { background-color: #fff
     padding-block: 36px;
   }
   .sccr-ft .footer-logo p { margin-top: 16px; }
+}
+
+/* Hide the sticky navigation while moving down, then reveal it on upward scroll. */
+nav.navigation-wrapper {
+  transition: transform 260ms ease;
+  will-change: transform;
+}
+nav.navigation-wrapper.nav-is-hidden {
+  transform: translateY(calc(-100% - 2px));
+}
+@media (prefers-reduced-motion: reduce) {
+  nav.navigation-wrapper { transition: none; }
 }
