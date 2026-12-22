@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500">
+  <defs>
+    <linearGradient id="fade" x1=".48" y1=".65" x2=".56" y2=".9" gradientUnits="objectBoundingBox">
+      <stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#fade)" d="M168.5 78 Q167 60 171 48 Q175 26 191 20 Q208 12 224 17 Q240 19 249 31 Q262 42 261 61 L259 79 Q267 78 265 89 Q264 99 258 106 Q258 112 252 112 L250 136 Q253 146 270 154 Q291 160 325 170 Q336 173 339 194 L347 258 Q351 302 340 337 Q337 350 326 362 L306 392 Q311 426 314 453 L319 500 H98 L102 444 Q96 440 94 426 Q85 401 84 371 Q79 369 80 355 Q75 350 77 338 Q70 331 75 307 Q77 287 86 268 L101 225 Q107 189 115 180 Q119 175 131 172 L174 157 L182 143 Q167 130 168 106 L167 96 Q163 91 167 84 Z"/>
+</svg>

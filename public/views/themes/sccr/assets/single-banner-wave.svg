@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 179" preserveAspectRatio="none">
+  <defs>
+    <path id="gold" d="M547 181C575 166 592 155 615 159C639 162 642 173 666 170C695 167 722 146 750 127C786 103 820 85 850 87C881 87 903 101 929 105C959 112 985 104 1007 93C1038 78 1065 54 1087 41C1116 25 1121 52 1131 74C1151 92 1174 68 1199 45C1221 25 1241 16 1261 24C1272 27 1278 29 1284 31V183H547Z"/>
+    <path id="white" d="M716 182C731 172 743 168 762 182ZM846 182C866 164 888 112 924 117C960 119 1003 149 1038 150C1077 151 1102 102 1125 76C1146 51 1173 56 1193 73C1225 100 1260 125 1284 126V183H846Z"/>
+    <path id="ribbon-line" d="M704 203C721 128 782 120 828 130C872 138 898 108 916 60C936 4 966-11 1006 3C1047 16 1085 52 1132 51C1174 50 1193 13 1223-2C1247-15 1269-11 1293-5"/>
+    <path id="detail-line" d="M676 188C731 158 786 116 825 142C856 164 865 143 895 127C943 101 995 149 1042 135C1091 121 1100 61 1140 66C1194 72 1234 128 1288 113"/>
+    <mask id="gold-detail" maskUnits="userSpaceOnUse" x="0" y="0" width="1280" height="179">
+      <use href="#gold" fill="#fff" stroke="#000" stroke-width="3"/>
+    </mask>
+    <mask id="white-detail" maskUnits="userSpaceOnUse" x="0" y="0" width="1280" height="179">
+      <use href="#white" fill="#fff" stroke="#000" stroke-width="3"/>
+    </mask>
+    <g id="detail-lines">
+      <use href="#detail-line" transform="translate(0 -51)"/>
+      <use href="#detail-line" transform="translate(0.38 -46.6)"/>
+      <use href="#detail-line" transform="translate(0.76 -42.2)"/>
+      <use href="#detail-line" transform="translate(1.1400000000000001 -37.8)"/>
+      <use href="#detail-line" transform="translate(1.52 -33.4)"/>
+      <use href="#detail-line" transform="translate(1.9 -29)"/>
+      <use href="#detail-line" transform="translate(2.2800000000000002 -24.599999999999998)"/>
+      <use href="#detail-line" transform="translate(2.66 -20.199999999999996)"/>
+      <use href="#detail-line" transform="translate(3.04 -15.799999999999997)"/>
+      <use href="#detail-line" transform="translate(3.42 -11.399999999999999)"/>
+      <use href="#detail-line" transform="translate(3.8 -7)"/>
+      <use href="#detail-line" transform="translate(4.18 -2.5999999999999943)"/>
+      <use href="#detail-line" transform="translate(4.5600000000000005 1.8000000000000043)"/>
+      <use href="#detail-line" transform="translate(4.94 6.200000000000003)"/>
+      <use href="#detail-line" transform="translate(5.32 10.600000000000009)"/>
+      <use href="#detail-line" transform="translate(5.7 15)"/>
+      <use href="#detail-line" transform="translate(6.08 19.400000000000006)"/>
+      <use href="#detail-line" transform="translate(6.46 23.80000000000001)"/>
+      <use href="#detail-line" transform="translate(6.84 28.200000000000003)"/>
+      <use href="#detail-line" transform="translate(7.22 32.60000000000001)"/>
+      <use href="#detail-line" transform="translate(7.6 37)"/>
+      <use href="#detail-line" transform="translate(7.98 41.400000000000006)"/>
+      <use href="#detail-line" transform="translate(8.36 45.80000000000001)"/>
+      <use href="#detail-line" transform="translate(8.74 50.2)"/>
+      <use href="#detail-line" transform="translate(9.120000000000001 54.60000000000001)"/>
+      <use href="#detail-line" transform="translate(9.5 59.000000000000014)"/>
+      <use href="#detail-line" transform="translate(9.88 63.400000000000006)"/>
+    </g>
+  </defs>
+  <g fill="none" stroke="#144745" stroke-width=".86" opacity=".18">
+    <use href="#ribbon-line" transform="translate(0 8)"/>
+    <use href="#ribbon-line" transform="translate(1.12 11.379999999999999)"/>
+    <use href="#ribbon-line" transform="translate(2.24 14.76)"/>
+    <use href="#ribbon-line" transform="translate(3.3600000000000003 18.14)"/>
+    <use href="#ribbon-line" transform="translate(4.48 21.52)"/>
+    <use href="#ribbon-line" transform="translate(5.6000000000000005 24.9)"/>
+    <use href="#ribbon-line" transform="translate(6.720000000000001 28.28)"/>
+    <use href="#ribbon-line" transform="translate(7.840000000000001 31.66)"/>
+    <use href="#ribbon-line" transform="translate(8.96 35.04)"/>
+    <use href="#ribbon-line" transform="translate(10.080000000000002 38.42)"/>
+    <use href="#ribbon-line" transform="translate(11.200000000000001 41.8)"/>
+    <use href="#ribbon-line" transform="translate(12.32 45.18)"/>
+    <use href="#ribbon-line" transform="translate(13.440000000000001 48.56)"/>
+    <use href="#ribbon-line" transform="translate(14.560000000000002 51.94)"/>
+    <use href="#ribbon-line" transform="translate(15.680000000000001 55.32)"/>
+    <use href="#ribbon-line" transform="translate(16.8 58.699999999999996)"/>
+    <use href="#ribbon-line" transform="translate(17.92 62.08)"/>
+    <use href="#ribbon-line" transform="translate(19.040000000000003 65.46000000000001)"/>
+    <use href="#ribbon-line" transform="translate(20.160000000000004 68.84)"/>
+    <use href="#ribbon-line" transform="translate(21.28 72.22)"/>
+    <use href="#ribbon-line" transform="translate(22.400000000000002 75.6)"/>
+    <use href="#ribbon-line" transform="translate(23.520000000000003 78.98)"/>
+  </g>
+  <use href="#gold" fill="#FFC54F"/>
+  <use href="#detail-lines" fill="none" stroke="#6C551D" stroke-width=".75" opacity=".38" mask="url(#gold-detail)"/>
+  <use href="#white" fill="#FFF"/>
+  <use href="#detail-lines" fill="none" stroke="#4F5355" stroke-width=".74" opacity=".40" mask="url(#white-detail)"/>
+</svg>

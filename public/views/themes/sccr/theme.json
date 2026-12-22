@@ -1,0 +1,12 @@
+{
+ "folder":"sccr","name":"SCCR Indonesia","version":"1.3.0","author":"SCCR Indonesia",
+ "screenshot":"screenshot.jpg",
+ "description":"Stem Cell and Cancer Research. Beranda lembaga, fasilitas, kegiatan dan publikasi.",
+ "php_required":"8.1","jyavani_required":"2.4.1","color_mode":"light","standalone":true,
+ "core_assets":["quill","swiper"],"styles":["assets/site.css","assets/theme.css","assets/inner.css"],"scripts":["assets/theme.js","assets/inner.js"],
+ "customizer":{"sections":{
+  "header":{"label":"Header","fields":{"logo":{"type":"image","label":"Logo"},"nav_menu":{"type":"menu","label":"Menu"},"show_search":{"type":"toggle","label":"Pencarian"}}},
+  "footer":{"label":"Kontak","fields":{"footer_text":{"type":"textarea","label":"Hak cipta"},"address":{"type":"textarea","label":"Alamat"},"email":{"type":"text","label":"Email"},"phone2":{"type":"text","label":"CS-2"},"phone3":{"type":"text","label":"CS-3"}}}
+ }},
+ "layout":{"header":{"positions":{"logo":{},"nav":{},"controls":{}}},"footer":{"positions":{"about":{},"contact":{},"social":{},"copyright":{"row":2}}},"single.page":{"positions":{"before_content":{},"after_content":{}}},"single.post":{"positions":{"before_content":{},"after_content":{}}}}
+}
