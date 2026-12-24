@@ -392,6 +392,9 @@ a.sc-writer:is(:hover,:focus-visible),a.sc-author:is(:hover,:focus-visible){colo
   filter: brightness(var(--portrait-light, 1));
   mix-blend-mode: var(--portrait-blend, normal);
 }
+:is(.sc-team .sc-roster .sc-portrait-frame, #sc-profile .sc-profile-portrait.sc-roster-photo) > img[src*="team-fikriya-novita-sari.webp"] {
+  --portrait-top: 7%;
+}
 .sc-team .sc-roster .sc-portrait-hover {
   position: absolute;
   inset: 0;
