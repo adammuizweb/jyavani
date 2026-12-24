@@ -1008,6 +1008,7 @@
           form.removeEventListener('reset', handleMountedFormReset);
         }
         if (quill) {
+          if (typeof quill.__jyavaniLinkEditorCleanup === 'function') quill.__jyavaniLinkEditorCleanup();
           quill.off('selection-change', handleMountedSelectionChange);
           quill.off('text-change', handleMountedTextChange);
           if (window.JyavaniQuillTable && typeof window.JyavaniQuillTable.destroy === 'function') {

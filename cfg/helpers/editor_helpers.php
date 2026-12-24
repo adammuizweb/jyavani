@@ -86,7 +86,17 @@ if (!function_exists('normalize_links_in_html')) {
                 continue;
             }
 
-            // default: biarkan apa adanya
+            // Rel SEO dan keamanan dikontrol secara terpusat agar hasil Code/Rich Editor sama.
+            $target = strtolower(trim($a->getAttribute('target')));
+            $tokens = preg_split('/\s+/', strtolower(trim($a->getAttribute('rel'))), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $rel = [];
+            foreach (['nofollow', 'sponsored', 'ugc'] as $token) {
+                if (in_array($token, $tokens, true)) $rel[] = $token;
+            }
+            if ($target === '_blank') $rel = array_merge($rel, ['noopener', 'noreferrer']);
+            if ($rel) $a->setAttribute('rel', implode(' ', array_unique($rel)));
+            else $a->removeAttribute('rel');
+            if ($target !== '_blank') $a->removeAttribute('target');
         }
 
         $out = $doc->saveHTML();

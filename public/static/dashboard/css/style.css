@@ -3785,6 +3785,23 @@ html.theme-dark .adam-category:visited{ color: hsl(var(--cat-h) 85% 80%); }
 }
 .adam-quill .ql-snow .ql-tooltip a{ color: var(--adam-primary); }
 
+/* Extended link editor: URL, title, SEO relation, and target behavior. */
+.jy-link-editor{position:fixed;z-index:130000;width:min(360px,calc(100vw - 32px));padding:14px;border:1px solid var(--adam-border);border-radius:12px;background:var(--adam-card);box-shadow:0 12px 32px rgba(15,23,42,.18);color:var(--adam-text);font:13px/1.4 inherit}
+.jy-link-editor[hidden]{display:none}
+.jy-link-selection-overlay{position:fixed;z-index:129999;pointer-events:none;background:rgba(37,99,235,.24);border-radius:2px}
+.jy-link-editor__heading{margin:0 0 10px;font-size:14px}
+.jy-link-editor__field{display:grid;gap:5px;margin:9px 0}
+.jy-link-editor__field label,.jy-link-editor__check{font-weight:600}
+.jy-link-editor__field input,.jy-link-editor__field select{box-sizing:border-box;width:100%;padding:8px 9px;border:1px solid var(--adam-border-2);border-radius:8px;background:var(--adam-surface-2);color:inherit}
+.jy-link-editor__hint{margin:4px 0 0;color:var(--adam-muted);font-size:11px;font-weight:400}
+.jy-link-editor__check{display:flex;gap:7px;align-items:center;margin:10px 0}
+.jy-link-editor__check input{accent-color:var(--adam-primary)}
+.jy-link-editor__actions{display:flex;gap:7px;align-items:center;margin-top:12px}
+.jy-link-editor__actions button{padding:7px 10px;border:1px solid var(--adam-border-2);border-radius:8px;background:transparent;color:inherit;cursor:pointer;font-weight:700}
+.jy-link-editor__actions .jy-link-editor__apply{margin-left:auto;border-color:var(--adam-primary);background:var(--adam-primary);color:var(--adam-on-primary)}
+.jy-link-editor__actions .jy-link-editor__remove{color:var(--adam-danger)}
+.jy-link-editor__error{min-height:16px;margin:3px 0 0;color:var(--adam-danger);font-size:11px}
+
 /* ===== DARK MODE icon fixes (Snow icons default gelap) ===== */
 html.theme-dark .adam-quill.adam-quill--auto .ql-snow .ql-stroke{ stroke: var(--adam-text-2); }
 html.theme-dark .adam-quill.adam-quill--auto .ql-snow .ql-fill{ fill: var(--adam-text-2); }

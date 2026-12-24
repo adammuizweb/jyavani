@@ -14,6 +14,7 @@ $postEdit = (string)file_get_contents($root . '/dashboard/admin/posts/edit.php')
 $pageEdit = (string)file_get_contents($root . '/dashboard/admin/pages/edit.php');
 $postSave = (string)file_get_contents($root . '/dashboard/admin/posts/save.php');
 $pageSave = (string)file_get_contents($root . '/dashboard/admin/pages/save.php');
+$customize = (string)file_get_contents($root . '/dashboard/admin/themes/customize.php');
 $sanitizer = (string)file_get_contents($root . '/cfg/helpers/cms_content.php');
 $dashboardCss = (string)file_get_contents($root . '/public/static/dashboard/css/style.css');
 $publicCss = (string)file_get_contents($root . '/public/static/vendor/quill/quill.snow.pub.css');
@@ -98,7 +99,9 @@ $check(str_contains($edit, "['link','image','video','table']")
     && str_contains($postAdd, '/static/js/edit/quill.js')
     && str_contains($pageAdd, '/static/js/edit/quill.js')
     && str_contains($postEdit, '/static/js/edit/quill.js')
-    && str_contains($pageEdit, '/static/js/edit/quill.js'),
+    && str_contains($pageEdit, '/static/js/edit/quill.js')
+    && str_contains($customize, '/static/js/edit/quill.js')
+    && str_contains($customize, 'configureInstance(q)'),
     'all Article and Page editors use the shared Quill table integration');
 $check(!is_file($root . '/public/static/js/add/quill-init.js')
     && substr_count($postAdd . $pageAdd, '<script src="/static/js/edit/codemirror.js') === 2
@@ -164,7 +167,11 @@ $check(!str_contains($cycledLegacyTable, '<?xml'),
     'repeated restricted load and save normalization remains XML-free');
 $check(substr_count($postAdd . $pageAdd . $postEdit . $pageEdit . $postSave . $pageSave, 'cms_strip_html_xml_preamble(') >= 6,
     'Article and Page editor load and submit paths clean legacy XML preambles for every HTML permission level');
-$check(str_contains($edit, "a: new Set(['href', 'target', 'rel'])")
+$check(str_contains($edit, "a: new Set(['href', 'title', 'target', 'rel'])")
+     && str_contains($edit, 'function installLinkEditor(instance)')
+     && str_contains($edit, 'nofollow')
+     && str_contains($edit, 'sponsored')
+     && str_contains($edit, 'ugc')
     && str_contains($edit, "rel.includes('noopener')")
     && str_contains($edit, 'function normalizeEditorLinks(root)')
     && substr_count($edit, 'normalizeEditorLinks(quill.root)') >= 4,
@@ -174,6 +181,14 @@ $check(str_contains($edit, "new Parchment.Attributor.Attribute('html-block-class
     && str_contains($edit, "op.attributes['html-image-class'] = classes")
     && !str_contains($edit, 'isQuillClassAllowed'),
     'Rich Editor preserves arbitrary classes on supported blocks, inline content, and images');
+$check(str_contains($edit, 'function installLinkEditor(instance)')
+    && str_contains($edit, 'data-link-field="seo"')
+    && str_contains($edit, 'data-link-field="target"')
+    && str_contains($edit, 'event.preventDefault();')
+    && str_contains($edit, 'let lastEditorRange = null;')
+    && str_contains($edit, '&& !(toolbarContainer && toolbarContainer.contains(event.target))) close();')
+    && str_contains($dashboardCss, '.jy-link-editor{'),
+    'link editor exposes URL, title, SEO relationship, and new-tab controls with dashboard styling');
 $check(str_contains($dashboardCss, '.jy-table-dialog{')
     && str_contains($dashboardCss, '.jy-table-tools{')
     && str_contains($dashboardCss, '.jy-table-list-ordered::before')

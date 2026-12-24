@@ -83,8 +83,18 @@ if (!function_exists('cms_sanitize_restricted_html')) {
           }
         }
         foreach (array_unique($remove) as $attributeName) $node->removeAttribute($attributeName);
-        if ($tag === 'a' && strtolower($node->getAttribute('target')) === '_blank') {
-          $node->setAttribute('rel', 'noopener noreferrer');
+        if ($tag === 'a') {
+          $target = strtolower(trim($node->getAttribute('target')));
+          $relTokens = preg_split('/\s+/', strtolower(trim($node->getAttribute('rel'))), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+          $allowedRel = ['nofollow' => true, 'sponsored' => true, 'ugc' => true];
+          $seoRel = [];
+          foreach ($relTokens as $token) {
+            if (isset($allowedRel[$token]) && !in_array($token, $seoRel, true)) $seoRel[] = $token;
+          }
+          if ($target === '_blank') $seoRel = array_merge($seoRel, ['noopener', 'noreferrer']);
+          if ($seoRel) $node->setAttribute('rel', implode(' ', array_unique($seoRel)));
+          else $node->removeAttribute('rel');
+          if ($target !== '_blank') $node->removeAttribute('target');
         }
       }
 

@@ -1103,6 +1103,7 @@ if (is_array($activeTheme) && function_exists('do_action_isolated_output')) {
 
 <script src="/static/js/add/modal-helpers.js"></script>
 <script src="/static/js/add/media-selector.js"></script>
+<script src="/static/js/edit/quill.js?v=<?= (int)(@filemtime(PUBLIC_PATH . '/static/js/edit/quill.js') ?: 0) ?>"></script>
 
 <script>
 window.TZ_SHORTCODE_PRESETS = <?= json_encode($scPresets, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
@@ -1179,6 +1180,9 @@ window.TZ_SHORTCODE_PRESETS = <?= json_encode($scPresets, JSON_UNESCAPED_UNICODE
       ta.style.display = 'none';
       ta.parentNode.insertBefore(div, ta.nextSibling);
       var q = new Quill(div, { theme: 'snow' });
+      if (window.ADIWIRA && window.ADIWIRA.quill && typeof window.ADIWIRA.quill.configureInstance === 'function') {
+        window.ADIWIRA.quill.configureInstance(q);
+      }
       q.on('text-change', function(){
         ta.value = div.querySelector('.ql-editor').innerHTML;
       });

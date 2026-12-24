@@ -256,6 +256,23 @@ window.jyavaniTableEditorI18n = <?= json_encode([
     'mediaLibrary' => __('Media Library'),
     'fileLibrary' => __('File Library'),
 ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+window.jyavaniLinkEditorI18n = <?= json_encode([
+    'title' => __('Edit link'),
+    'url' => __('URL'),
+    'titleField' => __('Link title'),
+    'seo' => __('SEO relationship'),
+    'follow' => __('Follow (dofollow)'),
+    'nofollow' => __('Nofollow'),
+    'sponsored' => __('Sponsored'),
+    'ugc' => __('User-generated (UGC)'),
+    'newTab' => __('Open in new tab'),
+    'newTabHint' => __('Adds secure noopener and noreferrer attributes.'),
+    'cancel' => __('Cancel'),
+    'apply' => __('Apply'),
+    'remove' => __('Remove link'),
+    'invalidUrl' => __('Enter a valid link URL.'),
+    'urlPlaceholder' => __('https://example.com/page'),
+], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 window.i18n_upd = <?= json_encode([
     'failed_to_check'   => __('Failed to check updates.'),
     'all_up_to_date'    => __('All up to date.'),

@@ -1,14 +1,14 @@
 {
     "name": "Jyavani",
-    "version": "2.5.3",
-    "build": "2026-12-22",
-    "changelog": "Light theme selection now prevents browser forced-dark recoloring by synchronizing color-scheme metadata, CSS, and server-rendered theme state.",
+    "version": "2.5.4",
+    "build": "2026-12-24",
+    "changelog": "Adds an SEO-aware Quill link editor with URL, title, rel relationship, new-tab controls, preserved selections, and viewport-safe UX.",
     "edition": "Phoenix",
     "php_required": "8.1",
     "mysql_required": "5.7",
     "author": "Adam Muiz",
     "homepage": "https://jyavani.org",
-    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.5.3",
+    "changelog_url": "https://github.com/adammuizweb/jyavani/releases/tag/v2.5.4",
     "product": {
         "schema_version": 1,
         "id": "org.jyavani",
@@ -20,7 +20,7 @@
         "distribution_id": "org.jyavani.php",
         "implementation_id": "org.jyavani.php.mysql",
         "name": "Jyavani PHP",
-        "version": "2.5.3",
+        "version": "2.5.4",
         "platform_contract": "1.0.0",
         "runtime": {
             "language": "PHP",

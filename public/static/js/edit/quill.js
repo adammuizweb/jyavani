@@ -13,7 +13,7 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
     'div', 'figure', 'figcaption'
   ]);
   const quillAttributes = {
-    a: new Set(['href', 'target', 'rel']),
+    a: new Set(['href', 'title', 'target', 'rel']),
     img: new Set(['src', 'alt', 'title', 'width', 'height', 'data-caption', 'data-media-id', 'data-media-usage', 'data-media-slug', 'data-media-removed', 'data-media-overrides']),
     ol: new Set(['data-checked']),
     ul: new Set(['data-checked']),
@@ -23,6 +23,8 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
     td: new Set(['colspan', 'rowspan'])
   };
   const quillStyleProperties = new Set(['color', 'background-color']);
+  const linkSeoRelTokens = new Set(['nofollow', 'sponsored', 'ugc']);
+  const linkRelTokens = new Set(['nofollow', 'sponsored', 'ugc', 'noopener', 'noreferrer']);
   const tableLimits = window.JyavaniQuillTable && window.JyavaniQuillTable.limits || {};
   const TABLE_MAX_ROWS = Number.isInteger(tableLimits.rows) && tableLimits.rows > 0 ? tableLimits.rows : 100;
   const TABLE_MAX_COLUMNS = Number.isInteger(tableLimits.columns) && tableLimits.columns > 0 ? tableLimits.columns : 12;
@@ -258,6 +260,279 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
     window.__jyavaniPreservedHtmlRegistered = true;
   }
 
+  function normalizeLinkRelValue(rel, target) {
+    const tokens = String(rel || '').toLowerCase().split(/\s+/).filter(Boolean);
+    const seo = [];
+    ['nofollow', 'sponsored', 'ugc'].forEach(function (token) {
+      if (tokens.includes(token)) seo.push(token);
+    });
+    if (String(target || '').toLowerCase() === '_blank') return seo.concat(['noopener', 'noreferrer']).join(' ');
+    return seo.join(' ');
+  }
+
+  function linkTargetValue(link) {
+    return link && String(link.getAttribute('target') || '').toLowerCase() === '_blank' ? '_blank' : '';
+  }
+
+  function linkSeoValue(link) {
+    if (!link) return '';
+    const rel = String(link.getAttribute('rel') || '').toLowerCase().split(/\s+/).filter(Boolean);
+    return ['nofollow', 'sponsored', 'ugc'].find(function (token) { return rel.includes(token); }) || '';
+  }
+
+  function registerSeoLinkFormat() {
+    if (typeof window.Quill !== 'function' || window.__jyavaniSeoLinkRegistered) return;
+    const Parchment = window.Quill.import('parchment');
+    const inlineScope = Parchment.Scope.INLINE_ATTRIBUTE;
+    window.Quill.register(new Parchment.Attributor.Attribute('linkTarget', 'target', { scope: inlineScope }), true);
+    window.Quill.register(new Parchment.Attributor.Attribute('linkRel', 'rel', { scope: inlineScope }), true);
+    window.Quill.register(new Parchment.Attributor.Attribute('linkTitle', 'title', { scope: inlineScope }), true);
+    window.__jyavaniSeoLinkRegistered = true;
+  }
+
+  function linkEditorStrings() {
+    return Object.assign({
+      title: 'Edit link',
+      url: 'URL',
+      titleField: 'Link title',
+      seo: 'SEO relationship',
+      follow: 'Follow (dofollow)',
+      nofollow: 'Nofollow',
+      sponsored: 'Sponsored',
+      ugc: 'User-generated (UGC)',
+      newTab: 'Open in new tab',
+      newTabHint: 'Adds secure noopener and noreferrer attributes.',
+      cancel: 'Cancel',
+      apply: 'Apply',
+      remove: 'Remove link',
+      invalidUrl: 'Enter a valid link URL.',
+      urlPlaceholder: 'https://example.com/page'
+    }, window.jyavaniLinkEditorI18n || {});
+  }
+
+  function safeEditorLinkUrl(value) {
+    const url = String(value || '').trim();
+    if (!url) return false;
+    if (/^(?:javascript|vbscript|data):/i.test(url)) return false;
+    if (/^(?:https?:|mailto:|tel:)/i.test(url)) return true;
+    return /^(?:\/|#|\?|\.\/?|\.\.\/|[^\s:]+(?:\/|\?|#))/i.test(url);
+  }
+
+  function installLinkEditor(instance) {
+    if (!instance || instance.__jyavaniLinkEditorInstalled) return;
+    const toolbar = instance.getModule && instance.getModule('toolbar');
+    if (!toolbar || !toolbar.addHandler) return;
+    const strings = linkEditorStrings();
+    const editorContainer = instance.container;
+    if (!editorContainer) return;
+    let panel = null;
+    let activeRange = null;
+    let savedRange = null;
+    let lastEditorRange = null;
+    let selectionOverlay = null;
+
+    function rememberSelection() {
+      const range = instance.getSelection();
+      if (range) {
+        savedRange = { index: range.index, length: range.length };
+        lastEditorRange = { index: range.index, length: range.length };
+      }
+    }
+
+    function close() {
+      if (!panel) return;
+      panel.hidden = true;
+      activeRange = null;
+      if (selectionOverlay) {
+        selectionOverlay.remove();
+        selectionOverlay = null;
+      }
+    }
+
+    function positionLinkEditor() {
+      if (!panel || panel.hidden || !activeRange) return;
+      const index = Math.max(0, activeRange.index);
+      const length = Math.max(0, activeRange.length);
+      const bounds = instance.getBounds(index, Math.max(length, 1));
+      const editorRect = editorContainer.getBoundingClientRect();
+      const viewportLeft = editorRect.left + bounds.left;
+      const viewportTop = editorRect.top + bounds.top;
+      const left = Math.max(8, Math.min(window.innerWidth - panel.offsetWidth - 8, viewportLeft));
+      const belowTop = viewportTop + bounds.height + 8;
+      const aboveTop = viewportTop - panel.offsetHeight - 8;
+      const top = belowTop + panel.offsetHeight <= window.innerHeight - 8
+        ? Math.max(8, belowTop)
+        : Math.max(8, aboveTop);
+      panel.style.left = left + 'px';
+      panel.style.top = top + 'px';
+
+      if (selectionOverlay && length > 0) {
+        const startBounds = instance.getBounds(index, 1);
+        const endBounds = instance.getBounds(index + length - 1, 1);
+        const startLeft = editorRect.left + startBounds.left;
+        const endRight = editorRect.left + endBounds.left + Math.max(2, endBounds.width);
+        selectionOverlay.style.left = Math.max(0, startLeft) + 'px';
+        selectionOverlay.style.top = Math.max(0, editorRect.top + startBounds.top) + 'px';
+        selectionOverlay.style.width = Math.max(2, endRight - startLeft) + 'px';
+        selectionOverlay.style.height = Math.max(18, startBounds.height) + 'px';
+      }
+    }
+
+    function open(rangeOverride) {
+      const currentRange = instance.getSelection(true);
+      activeRange = rangeOverride || savedRange || currentRange || lastEditorRange || activeRange || { index: 0, length: 0 };
+      savedRange = null;
+      const index = Math.max(0, activeRange.index);
+      const length = Math.max(0, activeRange.length);
+      const current = instance.getFormat(index, Math.max(length, 1));
+      const href = typeof current.link === 'string' ? current.link : '';
+      const target = current.linkTarget === '_blank' ? '_blank' : '';
+      const currentRel = String(current.linkRel || '').toLowerCase().split(/\s+/).filter(Boolean);
+      const seo = ['nofollow', 'sponsored', 'ugc'].find(function (token) { return currentRel.includes(token); }) || '';
+      panel.querySelector('[data-link-field="url"]').value = href;
+      panel.querySelector('[data-link-field="title"]').value = typeof current.linkTitle === 'string' ? current.linkTitle : '';
+      panel.querySelector('[data-link-field="seo"]').value = seo;
+      panel.querySelector('[data-link-field="target"]').checked = target === '_blank';
+      panel.querySelector('.jy-link-editor__error').textContent = '';
+      panel.hidden = false;
+      if (length > 0 && !selectionOverlay) {
+        selectionOverlay = document.createElement('span');
+        selectionOverlay.className = 'jy-link-selection-overlay';
+        selectionOverlay.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(selectionOverlay);
+      }
+      positionLinkEditor();
+    }
+
+    function apply(remove) {
+      if (!activeRange) return;
+      const index = activeRange.index;
+      const length = activeRange.length;
+      if (remove) {
+        if (length > 0) {
+          instance.formatText(index, length, 'link', false, 'user');
+          instance.formatText(index, length, 'linkTarget', false, 'user');
+          instance.formatText(index, length, 'linkRel', false, 'user');
+          instance.formatText(index, length, 'linkTitle', false, 'user');
+        } else {
+          instance.format('link', false, 'user');
+          instance.format('linkTarget', false, 'user');
+          instance.format('linkRel', false, 'user');
+          instance.format('linkTitle', false, 'user');
+        }
+        close();
+        return;
+      }
+      const url = panel.querySelector('[data-link-field="url"]').value.trim();
+      if (!safeEditorLinkUrl(url)) {
+        panel.querySelector('.jy-link-editor__error').textContent = strings.invalidUrl;
+        return;
+      }
+      const title = panel.querySelector('[data-link-field="title"]').value.trim();
+      const seo = panel.querySelector('[data-link-field="seo"]').value;
+      const target = panel.querySelector('[data-link-field="target"]').checked ? '_blank' : false;
+      const format = function (name, value) {
+        if (length > 0) instance.formatText(index, length, name, value, 'user');
+        else instance.format(name, value, 'user');
+      };
+      format('link', url);
+      format('linkTarget', target);
+      format('linkRel', seo || false);
+      format('linkTitle', title || false);
+      close();
+    }
+
+    panel = document.createElement('div');
+    panel.className = 'jy-link-editor';
+    panel.hidden = true;
+    panel.innerHTML = '<h3 class="jy-link-editor__heading"></h3>'
+      + '<div class="jy-link-editor__field"><label></label><input type="url" data-link-field="url" inputmode="url"></div>'
+      + '<div class="jy-link-editor__field"><label></label><input type="text" data-link-field="title"></div>'
+      + '<div class="jy-link-editor__field"><label></label><select data-link-field="seo"><option value=""></option><option value="nofollow"></option><option value="sponsored"></option><option value="ugc"></option></select></div>'
+      + '<label class="jy-link-editor__check"><input type="checkbox" data-link-field="target"><span></span></label>'
+      + '<p class="jy-link-editor__hint"></p><p class="jy-link-editor__error" role="alert"></p>'
+      + '<div class="jy-link-editor__actions"><button type="button" class="jy-link-editor__remove"></button><button type="button" class="jy-link-editor__cancel"></button><button type="button" class="jy-link-editor__apply"></button></div>';
+    document.body.appendChild(panel);
+    const repositionHandler = function () { positionLinkEditor(); };
+    window.addEventListener('resize', repositionHandler);
+    window.addEventListener('scroll', repositionHandler, true);
+    panel.querySelector('h3').textContent = strings.title;
+    panel.querySelectorAll('label')[0].textContent = strings.url;
+    panel.querySelectorAll('label')[1].textContent = strings.titleField;
+    panel.querySelectorAll('label')[2].textContent = strings.seo;
+    panel.querySelector('[data-link-field="url"]').placeholder = strings.urlPlaceholder;
+    panel.querySelector('[data-link-field="target"] + span').textContent = strings.newTab;
+    panel.querySelector('.jy-link-editor__hint').textContent = strings.newTabHint;
+    panel.querySelector('[data-link-field="seo"] option[value=""]').textContent = strings.follow;
+    panel.querySelector('[data-link-field="seo"] option[value="nofollow"]').textContent = strings.nofollow;
+    panel.querySelector('[data-link-field="seo"] option[value="sponsored"]').textContent = strings.sponsored;
+    panel.querySelector('[data-link-field="seo"] option[value="ugc"]').textContent = strings.ugc;
+    panel.querySelector('.jy-link-editor__remove').textContent = strings.remove;
+    panel.querySelector('.jy-link-editor__cancel').textContent = strings.cancel;
+    panel.querySelector('.jy-link-editor__apply').textContent = strings.apply;
+    panel.querySelector('.jy-link-editor__cancel').addEventListener('click', close);
+    panel.querySelector('.jy-link-editor__remove').addEventListener('click', function () { apply(true); });
+    panel.querySelector('.jy-link-editor__apply').addEventListener('click', function () { apply(false); });
+    panel.addEventListener('mousedown', function (event) { event.stopPropagation(); });
+    const toolbarContainer = toolbar.container;
+    const outsideHandler = function (event) {
+      if (!panel.hidden && !panel.contains(event.target)
+          && !(toolbarContainer && toolbarContainer.contains(event.target))) close();
+    };
+    document.addEventListener('mousedown', outsideHandler);
+    const selectionHandler = function (range) {
+      if (range) {
+        savedRange = { index: range.index, length: range.length };
+        lastEditorRange = { index: range.index, length: range.length };
+      }
+    };
+    instance.on('selection-change', selectionHandler);
+    const toolbarSelectionHandler = function (event) {
+      if (event.target.closest && event.target.closest('.ql-link')) {
+        if (lastEditorRange) savedRange = { index: lastEditorRange.index, length: lastEditorRange.length };
+        else rememberSelection();
+        event.preventDefault();
+        return;
+      }
+      rememberSelection();
+    };
+    toolbarContainer?.addEventListener('mousedown', toolbarSelectionHandler, true);
+    toolbarContainer?.addEventListener('touchstart', toolbarSelectionHandler, { capture: true, passive: true });
+    const linkClickHandler = function (event) {
+      const link = event.target.closest && event.target.closest('a');
+      if (!link || !instance.root.contains(link)) return;
+      event.preventDefault();
+      const blot = window.Quill.find(link);
+      if (blot && typeof blot.offset === 'function') {
+        const linkRange = {
+          index: blot.offset(instance.scroll),
+          length: typeof blot.length === 'function' ? blot.length() : 1
+        };
+        instance.setSelection(linkRange.index, linkRange.length, 'silent');
+        open(linkRange);
+        return;
+      }
+      open();
+    };
+    instance.root.addEventListener('click', linkClickHandler);
+    toolbar.addHandler('link', function () { open(); });
+    instance.__jyavaniLinkEditorPanel = panel;
+    instance.__jyavaniLinkEditorCleanup = function () {
+      close();
+      document.removeEventListener('mousedown', outsideHandler);
+      window.removeEventListener('resize', repositionHandler);
+      window.removeEventListener('scroll', repositionHandler, true);
+      instance.off('selection-change', selectionHandler);
+      toolbarContainer?.removeEventListener('mousedown', toolbarSelectionHandler, true);
+      toolbarContainer?.removeEventListener('touchstart', toolbarSelectionHandler, true);
+      instance.root.removeEventListener('click', linkClickHandler);
+      panel.remove();
+      instance.__jyavaniLinkEditorPanel = null;
+      instance.__jyavaniLinkEditorCleanup = null;
+    };
+    instance.__jyavaniLinkEditorInstalled = true;
+  }
+
   function configureInstance(instance) {
     if (!instance || !instance.clipboard || instance.__jyavaniPreservedHtmlConfigured) return;
     const Delta = window.Quill.import('delta');
@@ -299,6 +574,7 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
         return isSafeProtectedRoot(node) ? new Delta().insert({ 'protected-html': node.outerHTML }) : delta;
       });
     });
+    installLinkEditor(instance);
     instance.__jyavaniPreservedHtmlConfigured = true;
   }
 
@@ -405,8 +681,10 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
           if (tag === 'a' && name === 'target' && String(attribute.value || '').toLowerCase() !== '_blank') return true;
           if (tag === 'a' && name === 'rel') {
             const rel = String(attribute.value || '').toLowerCase().split(/\s+/).filter(Boolean);
-            return String(element.getAttribute('target') || '').toLowerCase() !== '_blank'
-              || rel.length !== 2 || !rel.includes('noopener') || !rel.includes('noreferrer');
+            return rel.some(function (token) { return !linkRelTokens.has(token); })
+              || (String(element.getAttribute('target') || '').toLowerCase() === '_blank'
+                ? (!rel.includes('noopener') || !rel.includes('noreferrer'))
+                : (rel.includes('noopener') || rel.includes('noreferrer')));
           }
           if ((tag === 'th' || tag === 'td') && (name === 'colspan' || name === 'rowspan')) {
             return String(attribute.value || '1') !== '1';
@@ -432,10 +710,13 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
 
   function normalizeEditorLinks(root) {
     if (!root || typeof root.querySelectorAll !== 'function') return;
-    Array.from(root.querySelectorAll('a[target]')).forEach(function (link) {
-      if (String(link.getAttribute('target') || '').toLowerCase() === '_blank') {
-        link.setAttribute('rel', 'noopener noreferrer');
-      }
+    Array.from(root.querySelectorAll('a')).forEach(function (link) {
+      const target = linkTargetValue(link);
+      const rel = normalizeLinkRelValue(link.getAttribute('rel'), target);
+      if (rel) link.setAttribute('rel', rel);
+      else link.removeAttribute('rel');
+      if (target) link.setAttribute('target', target);
+      else link.removeAttribute('target');
     });
   }
 
@@ -1111,6 +1392,7 @@ var ADMIN_PATH = window.ADMIN_PATH || '/adiwira';
   }
 
   registerPreservedHtmlFormats();
+  registerSeoLinkFormat();
 
   window.ADIWIRA.quill = {
     initQuill,
