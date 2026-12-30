@@ -168,6 +168,7 @@ require_once __DIR__ . '/helpers/redirct_helpers.php';
 
 // 18. helpers untuk Content
 require_once __DIR__ . '/helpers/cms_content.php';
+require_once __DIR__ . '/helpers/social_metadata.php';
 
 // 19. helpers untuk Widget
 require_once __DIR__ . '/helpers/widget_shortcodes_p.php';

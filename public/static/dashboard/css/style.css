@@ -9856,3 +9856,19 @@ html.theme-dark .ql-editor {
     margin:0 0 .75rem;
   }
 }
+
+.jy-social-preview { margin-block: 1rem; min-width: 0; }
+.jy-social-preview summary { cursor: pointer; font-weight: 600; }
+.jy-social-preview__card {
+  max-width: 30rem;
+  margin-block: .75rem .5rem;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: .75rem;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.jy-social-preview__card img:not([hidden]) { display: block; width: 100%; aspect-ratio: 1200 / 630; object-fit: cover; }
+.jy-social-preview__card img[hidden] { display: none; }
+.jy-social-preview__card > div { padding: .8rem 1rem; display: grid; gap: .25rem; }
+.jy-social-preview__card small { opacity: .8; }
+.jy-social-preview__card span { font-size: .9em; line-height: 1.45; }

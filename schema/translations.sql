@@ -7023,3 +7023,15 @@ INSERT IGNORE INTO `ui_translations` (`scope`, `source`, `value`, `locale`) VALU
 ('default', 'Return an empty 404 response. Hide the theme and site identity.', 'Eine leere 404-Antwort senden. Design und Website-Identität ausblenden.', 'de'),
 ('default', 'Edit the 404 - Not Found slot in Theme Customizer to use a Theme post. Its content will be public.', 'Pilih postingan Tema untuk slot 404 - Not Found di pengaturan tata letak tema. Isinya akan terlihat oleh publik.', 'id'),
 ('default', 'Edit the 404 - Not Found slot in Theme Customizer to use a Theme post. Its content will be public.', 'Im Design-Editor einen Theme-Beitrag für den Bereich 404 - Not Found wählen. Sein Inhalt wird öffentlich angezeigt.', 'de');
+
+INSERT IGNORE INTO `ui_translations` (`scope`, `source`, `value`, `locale`) VALUES
+('default', 'Enter an HTTP or HTTPS image URL or a path starting with a single slash.', 'Masukkan URL gambar HTTP atau HTTPS atau jalur yang diawali satu garis miring.', 'id'),
+('default', 'Enter an HTTP or HTTPS image URL or a path starting with a single slash.', 'Geben Sie eine HTTP- oder HTTPS-Bild-URL oder einen Pfad mit einem einzelnen Schrägstrich am Anfang ein.', 'de'),
+('default', 'Default social image (Open Graph)', 'Gambar bawaan media sosial (Open Graph)', 'id'),
+('default', 'Default social image (Open Graph)', 'Standardbild für soziale Medien (Open Graph)', 'de'),
+('default', 'Used when a post has no image. Enter a public image URL or a path starting with /. Recommended size is 1200 × 630 px.', 'Digunakan jika konten tidak memiliki gambar. Masukkan URL gambar publik atau jalur yang diawali /. Ukuran yang disarankan 1200 × 630 px.', 'id'),
+('default', 'Used when a post has no image. Enter a public image URL or a path starting with /. Recommended size is 1200 × 630 px.', 'Wird für Beiträge ohne Bild verwendet. Geben Sie eine öffentliche Bild-URL oder einen mit / beginnenden Pfad ein. Empfohlene Größe 1200 × 630 px.', 'de'),
+('default', 'Social media preview', 'Pratinjau media sosial', 'id'),
+('default', 'Social media preview', 'Vorschau für soziale Medien', 'de'),
+('default', 'Preview only. Plugins and social networks may change how the link appears.', 'Hanya pratinjau. Plugin dan jejaring sosial dapat mengubah tampilan tautan.', 'id'),
+('default', 'Preview only. Plugins and social networks may change how the link appears.', 'Nur Vorschau. Plugins und soziale Netzwerke können die Darstellung des Links ändern.', 'de');

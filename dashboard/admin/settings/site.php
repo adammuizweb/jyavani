@@ -91,6 +91,7 @@ $current_date_format_custom = $current_date_format_choice === 'custom' ? $curren
 $current_time_format_custom = $current_time_format_choice === 'custom' ? $current_time_format : app_time_format_default();
 $current_content_scheduling_enabled = content_scheduling_enabled($pdo);
 
+$current_og_image = (string)settings_get($pdo, 'default_og_image', '');
 $current_favicon_url = settings_get($pdo, 'favicon_url', '') ?? '';
 $current_search_engines_enabled = settings_get($pdo, 'search_engines_enabled', '1') !== '0';
 $current_search_engine_indexing = settings_get($pdo, 'search_engine_indexing', '1') !== '0';
@@ -173,6 +174,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $current_pages_list_path = $pages_list_path;
     $current_category_path = $category_path;
     $current_favicon_url = $favicon_url;
+    $ogImage = $_POST['default_og_image'] ?? $current_og_image;
+    $current_og_image = is_string($ogImage) ? trim($ogImage) : '';
+    if (!is_string($ogImage) || strlen($current_og_image) > 2048 ||
+        ($current_og_image !== '' && social_image_url($current_og_image, app_site_origin($pdo)) === '')) {
+        $errors[] = __('Enter an HTTP or HTTPS image URL or a path starting with a single slash.');
+    }
     $current_search_engines_enabled = $search_engines_enabled;
     $current_search_engine_indexing = $search_engine_indexing;
     $current_robots_txt_custom = $robots_txt_custom;
@@ -273,6 +280,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $enable_custom_meta = (string)($_POST['enable_custom_meta'] ?? '0') === '1' ? '1' : '0';
             $ok7  = settings_set($pdo, 'site_language', $current_site_language, 1);
             $ok8  = settings_set($pdo, 'favicon_url', $favicon_url, 1);
+            $okImage = settings_set($pdo, 'default_og_image', $current_og_image, 1);
             $ok9  = settings_set($pdo, 'enable_custom_meta', $enable_custom_meta, 1);
             $ok10 = settings_set($pdo, 'content_default_language', $current_content_language, 1);
             $ok11 = settings_set($pdo, 'site_description', $site_description, 1);
@@ -284,7 +292,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $ok17 = settings_set($pdo, 'time_format', $current_time_format, 1);
             $ok18 = settings_set($pdo, 'content_scheduling_enabled', $current_content_scheduling_enabled ? '1' : '0', 1);
 
-            if (!($ok1 && $ok2 && $ok3 && $ok4 && $ok5 && $ok6 && $ok7 && $ok8 && $ok9 && $ok10 && $ok11 && $ok12 && $ok13 && $ok14 && $ok15 && $ok16 && $ok17 && $ok18)) {
+            if (!($ok1 && $ok2 && $ok3 && $ok4 && $ok5 && $ok6 && $ok7 && $ok8 && $ok9 && $ok10 && $ok11 && $ok12 && $ok13 && $ok14 && $ok15 && $ok16 && $ok17 && $ok18 && $okImage)) {
                 throw new RuntimeException('Site settings write failed.');
             }
             $operation = audit_log_operation_id();
@@ -728,6 +736,13 @@ $show_inline_errors  = (!empty($errors) && !function_exists('adiwira_bootstrap_t
         <span class="chevron">▸</span>
       </button>
       <div class="settings-section-body">
+        <div class="metatags-card">
+          <label class="metatags-label" for="default_og_image"><?= _e('Default social image (Open Graph)') ?></label>
+          <input class="inp inp-w100" type="text" name="default_og_image" id="default_og_image"
+                 maxlength="2048" aria-describedby="og-image-hint"
+                 value="<?= htmlspecialchars($current_og_image, ENT_QUOTES, 'UTF-8') ?>">
+          <p class="metatags-desc" id="og-image-hint"><?= _e('Used when a post has no image. Enter a public image URL or a path starting with /. Recommended size is 1200 × 630 px.') ?></p>
+        </div>
         <div class="metatags-card">
           <div class="metatags-row">
             <div class="metatags-info">

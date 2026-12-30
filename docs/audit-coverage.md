@@ -88,7 +88,7 @@ In the Keys column prepend the resource and a dot to each suffix.
 | auth | /dashboard/auth/register/index | Public registration and initial role | registered | N | B | No authenticated actor yet; source public.register |
 | auth | settings/auth | Delete a login-attempt record | attempt_deleted | N | B | ID only |
 | auth | settings/auth | Login, registration, challenge and rate-limit configuration | settings_changed | W | B | Secret and paths redacted |
-| site | settings/site h:permalink_helpers | General, language, SEO, routes, time, schedules, icon | settings_changed | W | B | Site title exercised |
+| site | settings/site h:permalink_helpers | General, language, SEO (including default social image), routes, time, schedules, icon | settings_changed | W | B | Site title exercised |
 | site_access | settings/site /app/access_settings | Public, archive and maintenance gate | settings_changed | W | B | Archive/public round trip; compare-and-restore file compensation |
 | email | settings/email | Delivery configuration | settings_changed | W | B | Addresses redacted |
 | sidebar | settings/sidebar | Visibility, position, controller overrides | settings_changed | W | B | Overrides redacted |

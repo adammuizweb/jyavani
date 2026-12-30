@@ -300,6 +300,7 @@ if (function_exists('normalize_links_in_html') && class_exists('DOMDocument')) {
     <?php $editorMeta = content_editor_metadata_values(null, $_POST); ?>
     <?= content_editor_render_sidebar($profile, $editorMeta['sidebar_override'], content_sidebar_overrides_enabled($pdo)) ?>
     <?php if ($enable_custom_meta) echo content_editor_render_meta($profile, $editorMeta['meta_description']); ?>
+    <?= content_editor_render_social_preview($pdo) ?>
 
     <p style="margin-top:.8rem">
       <button type="submit" class="adam-button"><?=_e('Save')?></button>

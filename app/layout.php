@@ -189,46 +189,24 @@ $siteDesc = ($pdo instanceof PDO && function_exists('settings_get'))
     ? (settings_get($pdo, 'site_description', '') ?? '')
     : '';
 $siteDesc = apply_filters('site_description', (string)$siteDesc, $pdo);
-$metaDesc = $siteDesc;
-$metaImg = '';
-$metaImgAlt = '';
-$metaImgMime = '';
-$metaImgWidth = 0;
-$metaImgHeight = 0;
-$metaType = isset($post) && is_array($post) && ($post['type'] ?? '') === 'article' ? 'article' : 'website';
-if (isset($post) && is_array($post)) {
-    $customMetaUsed = false;
-
-    // A) Custom meta description — highest priority (from editor)
+$socialPost = is_array($post ?? null) ? $post : [];
+$customEnabled = $pdo instanceof PDO && function_exists('settings_get')
+    && settings_get($pdo, 'enable_custom_meta', '0') === '1';
+$metaDesc = social_description($socialPost, (string)$siteDesc, $customEnabled);
+$metaImgAlt = $metaImgMime = '';
+$metaImgWidth = $metaImgHeight = 0;
+$metaType = ($socialPost['type'] ?? '') === 'article' ? 'article' : 'website';
+$metaImg = social_image_url((string)($socialPost['display_image'] ?? ''), $site_base_url);
+if ($metaImg === '') {
+    $metaImg = social_image_url((string)($socialPost['thumbnail'] ?? ''), $site_base_url);
+}
+if ($metaImg === '') {
     if ($pdo instanceof PDO && function_exists('settings_get')) {
-        $customMetaEnabled = settings_get($pdo, 'enable_custom_meta', '0');
-        if ($customMetaEnabled === '1' && !empty($post['meta'])) {
-            $pm = is_string($post['meta']) ? json_decode($post['meta'], true) : $post['meta'];
-            if (is_array($pm) && !empty($pm['meta_tags']['description'])) {
-                $metaDesc = trim($pm['meta_tags']['description']);
-                $customMetaUsed = true;
-            }
-        }
+        $metaImg = social_image_url((string)settings_get($pdo, 'default_og_image', ''), $site_base_url);
+        $metaImgAlt = (string)$db_default_title;
     }
-
-    // B) Fallback: auto-generated excerpt from content
-    if (!$customMetaUsed && !empty($post['content']) && function_exists('safe_strip_tags')) {
-        $excerpt = safe_strip_tags((string)$post['content']);
-        $excerpt = html_entity_decode($excerpt, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $excerpt = trim(preg_replace('/\s+/', ' ', $excerpt));
-        if ($excerpt !== '') {
-            $metaDesc = mb_strimwidth($excerpt, 0, 160, '...');
-        }
-    }
-
-    $postImg = trim((string)(!empty($post['display_image']) ? $post['display_image'] : (!empty($post['thumbnail']) ? $post['thumbnail'] : '')));
-    if (str_starts_with($postImg, '/') && !str_starts_with($postImg, '//')) {
-        $metaImg = $site_base_url . $postImg;
-    } elseif (filter_var($postImg, FILTER_VALIDATE_URL)
-        && in_array(strtolower((string)parse_url($postImg, PHP_URL_SCHEME)), ['http', 'https'], true)) {
-        $metaImg = $postImg;
-    }
-    if ($metaImg !== '' && is_array($post['featured_media'] ?? null)) {
+} else {
+    if (is_array($post['featured_media'] ?? null)) {
         $featuredMedia = $post['featured_media'];
         $metaImgAlt = trim((string)($featuredMedia['alt'] ?? ''));
         $metaImgMime = trim((string)($featuredMedia['mime'] ?? ''));

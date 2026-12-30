@@ -25,6 +25,61 @@
     return { slug: record?.slug, ...data.dates };
   }
 
+  // Mirror social_excerpt without inserting draft markup into the page.
+  function socialExcerpt(html) {
+    const decoder = document.createElement('textarea');
+    decoder.innerHTML = html
+      .replace(/<\?[\s\S]*?(?:\?>|$)|<!--[\s\S]*?(?:-->|$)|<(script|style|template|noscript|svg)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, ' ')
+      .replace(/<\/?(?:address|article|aside|blockquote|br|div|figcaption|h[1-6]|hr|li|p|section|td|th|tr|ul|ol)\b[^>]*>/gi, ' ')
+      .replace(/<[^>]+>/g, '').replace(/</g, '&lt;');
+    const text = decoder.value
+      .replace(/\[\[\s*widget:[\s\S]*?\]\]|\[\/?(?:post_cat_shortcode|private_pdf|private_file|protected_file|video)\b[^\]]*\]/gi, ' ')
+      .replace(/[\s\u200b]+/gu, ' ').trim();
+    const chars = Array.from(text);
+    return chars.length > 160 ? chars.slice(0, 157).join('') + '...' : text;
+  }
+
+  function mountSocialPreview(form, editor, signal) {
+    const panel = form.querySelector('[data-social-preview]');
+    if (!panel || signal.aborted) return;
+    const config = panel.dataset;
+    const image = panel.querySelector('img');
+    const field = name => form.elements.namedItem(name)?.value?.trim();
+    let timer;
+    function render() {
+      if (!panel.open || signal.aborted) return;
+      panel.querySelector('[data-preview-title]').textContent = field('title') || config.title;
+      const custom = config.custom === '1' && field('meta_description');
+      panel.querySelector('[data-preview-description]').textContent = custom
+        || socialExcerpt(editor?.getContent() ?? field('content') ?? '') || config.description;
+      const value = field('thumbnail') ?? config.thumbnail;
+      let src = config.image;
+      if (/^(?:https?:\/\/|\/(?!\/))/i.test(value) && !/[\s\\]/.test(value)) {
+        try {
+          const url = new URL(value, config.origin);
+          if (!url.username && !url.password) src = url.href;
+        } catch { /* Keep the site default for incomplete URLs. */ }
+      }
+      if (src !== (image.getAttribute('src') || '')) {
+        image.hidden = true;
+        if (src) image.src = src;
+        else image.removeAttribute('src');
+      }
+    }
+    function schedule() {
+      clearTimeout(timer);
+      if (panel.open) timer = setTimeout(render, 150);
+    }
+    image.addEventListener('load', () => { image.hidden = false; }, { signal });
+    image.addEventListener('error', () => { image.hidden = true; }, { signal });
+    panel.addEventListener('toggle', render, { signal });
+    form.addEventListener('input', schedule, { signal });
+    form.addEventListener('change', schedule, { signal });
+    const off = editor?.on?.('change', schedule);
+    signal.addEventListener('abort', () => { clearTimeout(timer); off?.(); }, { once: true });
+    render();
+  }
+
   function mountForm(form, options = {}) {
     if (!(form instanceof HTMLFormElement)) throw new TypeError('Expected an editor form.');
     if (forms.has(form)) return forms.get(form);
@@ -199,6 +254,10 @@
     if (native) window.addEventListener('pageshow', event => {
       if (event.persisted && busy) { busy = false; if (button) button.disabled = false; }
     }, { signal: events.signal });
+    if (form.querySelector('[data-social-preview]')) {
+      const ready = primary ? api.ready() : Promise.resolve(options.editor);
+      ready.then(editor => mountSocialPreview(form, editor, events.signal));
+    }
     forms.set(form, handle);
     return handle;
   }

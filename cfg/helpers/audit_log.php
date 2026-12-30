@@ -428,7 +428,7 @@ function audit_settings_keys(string $section): array
         'email' => ['mail_transport', 'mail_fallback_transport', 'mail_from_name', 'mail_from_address', 'mail_reply_to', 'mail_log'],
         'sidebar' => ['sidebar_enabled', 'sidebar_position', 'sidebar_controller_overrides'],
         'site' => ['site_title', 'site_url', 'permalink_posts', 'permalink_pages', 'posts_list_path',
-            'pages_list_path', 'category_path', 'site_language', 'favicon_url', 'enable_custom_meta',
+            'pages_list_path', 'category_path', 'site_language', 'favicon_url', 'enable_custom_meta', 'default_og_image',
             'content_default_language', 'site_description', 'search_engines_enabled', 'search_engine_indexing',
             'robots_txt_custom', 'site_timezone', 'date_format', 'time_format', 'content_scheduling_enabled'],
     };

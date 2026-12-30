@@ -226,6 +226,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         </label>
 
         <?= content_editor_render_meta($profile, content_editor_metadata_values(null, $_POST)['meta_description']) ?>
+        <?= content_editor_render_social_preview($pdo) ?>
 
         <?= content_editor_render_publish_row($profile, $requestedStatus, $canPublish ? content_schedule_statuses() : ['draft'],
             content_scheduling_enabled($pdo), $scheduleAtIn) ?>

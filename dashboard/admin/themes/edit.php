@@ -150,6 +150,7 @@ if ($isReadOnly) {
         <?php if ($enable_custom_meta): ?>
         <?= content_editor_render_meta($profile, content_editor_metadata_values($theme['meta'] ?? null)['meta_description']) ?>
         <?php endif; ?>
+        <?= content_editor_render_social_preview($pdo, $theme) ?>
 
         <?= content_editor_render_publish_row($profile, $pref_status, $canPublish ? content_schedule_statuses() : ['draft'],
             content_scheduling_enabled($pdo), content_schedule_datetime_local($theme['publish_at_utc'] ?? null)) ?>

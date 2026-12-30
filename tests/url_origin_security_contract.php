@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 $root = dirname(__DIR__);
+require_once $root . '/cfg/helpers/social_metadata.php';
 $source = (string)file_get_contents($root . '/cfg/helpers/url_helpers.php');
 $router = (string)file_get_contents($root . '/public/router.php');
 $layout = (string)file_get_contents($root . '/app/layout.php');
@@ -54,9 +55,10 @@ $checks = [
     $fallbackOrigin === 'http://localhost',
     str_contains($router, 'app_site_origin($pdo)') && !str_contains($router, '$host = $_SERVER[\'HTTP_HOST\']'),
     str_contains($layout, 'app_site_origin($pdo)') && !str_contains($layout, 'HTTP_HOST'),
-    str_contains($layout, "\$metaImg = \$site_base_url . \$postImg")
-        && str_contains($layout, "str_starts_with(\$postImg, '/')")
-        && str_contains($layout, 'FILTER_VALIDATE_URL')
+    str_contains($layout, "social_image_url((string)(\$socialPost['display_image'] ?? ''), \$site_base_url)")
+        && social_image_url('/images/cover.jpg', 'https://example.test') === 'https://example.test/images/cover.jpg'
+        && social_image_url('//example.test/cover.jpg', 'https://example.org') === ''
+        && social_image_url('javascript:alert(1)', 'https://example.test') === ''
         && str_contains($layout, 'og:image:secure_url')
         && str_contains($layout, 'og:image:width')
         && str_contains($layout, 'twitter:image:alt'),

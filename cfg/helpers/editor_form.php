@@ -172,6 +172,34 @@ function content_editor_render_sidebar(array $profile, string $value, bool $enab
     return (string)ob_get_clean();
 }
 
+function content_editor_render_social_preview(PDO $pdo, array $post = []): string
+{
+    $origin = app_site_origin($pdo);
+    $image = social_image_url((string)settings_get($pdo, 'default_og_image', ''), $origin);
+    ob_start();
+    ?>
+    <details class="jy-social-preview" data-social-preview
+             data-origin="<?= content_editor_escape($origin) ?>"
+             data-title="<?= content_editor_escape((string)settings_get($pdo, 'site_title', '')) ?>"
+             data-description="<?= content_editor_escape(trim((string)settings_get($pdo, 'site_description', ''))) ?>"
+             data-custom="<?= settings_get($pdo, 'enable_custom_meta', '0') === '1' ? '1' : '0' ?>"
+             data-thumbnail="<?= content_editor_escape((string)($post['display_image'] ?? $post['thumbnail'] ?? '')) ?>"
+             data-image="<?= content_editor_escape($image) ?>">
+        <summary><?= _e('Social media preview') ?></summary>
+        <div class="jy-social-preview__card">
+            <img alt="" referrerpolicy="no-referrer" hidden>
+            <div>
+                <small><?= content_editor_escape((string)parse_url($origin, PHP_URL_HOST)) ?></small>
+                <strong data-preview-title></strong>
+                <span data-preview-description></span>
+            </div>
+        </div>
+        <small class="adam-muted"><?= _e('Preview only. Plugins and social networks may change how the link appears.') ?></small>
+    </details>
+    <?php
+    return (string)ob_get_clean();
+}
+
 function content_editor_render_meta(array $profile, string $description): string
 {
     $theme = $profile['resource_type'] === 'theme';
